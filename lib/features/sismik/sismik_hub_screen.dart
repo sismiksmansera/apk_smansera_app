@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../auth/domain/auth_state.dart';
 import '../auth/presentation/auth_controller.dart';
 import 'presentation/guru_poin_screen.dart';
 import 'presentation/guru_presensi_screen.dart';
