@@ -947,7 +947,7 @@ class _GuruInputPenilaianPageState extends ConsumerState<GuruInputPenilaianPage>
                 ),
                 Container(
                   padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     color: Colors.white,
                     border: Border(top: BorderSide(color: AppTheme.cardBorder)),
                   ),
@@ -1661,7 +1661,7 @@ class _EditSesiPageState extends ConsumerState<_EditSesiPage> {
                 ),
                 Container(
                   padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     color: Colors.white,
                     border: Border(top: BorderSide(color: AppTheme.cardBorder)),
                   ),
