@@ -60,24 +60,39 @@ class UserProfile {
     return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
   }
 
+  String? _toCorsMediaUrl(String? rawUrl) {
+    if (rawUrl == null || rawUrl.trim().isEmpty) return null;
+    final clean = rawUrl.trim();
+    if (clean.contains('/api/media')) return clean;
+    final storageMatch = RegExp(r'/storage/(.+)$').firstMatch(clean);
+    if (storageMatch != null) {
+      final path = Uri.encodeQueryComponent(storageMatch.group(1)!);
+      return '${ApiConfig.sismikOrigin}/api/media?path=$path';
+    }
+    if (clean.endsWith('/assets/images/logo-sekolah.png')) {
+      return '${ApiConfig.sismikOrigin}/api/media?path=assets%2Fimages%2Flogo-sekolah.png';
+    }
+    return clean;
+  }
+
   String? get resolvedFotoUrl {
-    if (fotoUrl != null && fotoUrl!.trim().isNotEmpty) return fotoUrl!.trim();
+    final direct = _toCorsMediaUrl(fotoUrl);
+    if (direct != null && direct.isNotEmpty) return direct;
     if (foto == null || foto!.trim().isEmpty) return null;
     final clean = foto!.trim();
-    if (clean.startsWith('http')) return clean;
+    if (clean.startsWith('http')) return _toCorsMediaUrl(clean);
     final folder = switch (role) {
       UserRole.siswa => 'siswa',
       UserRole.guruBk => 'guru_bk',
       UserRole.guru => 'guru',
     };
-    return '${ApiConfig.sismikOrigin}/storage/$folder/$clean';
+    return '${ApiConfig.sismikOrigin}/api/media?path=${Uri.encodeQueryComponent('$folder/$clean')}';
   }
 
   String get resolvedSekolahLogoUrl {
-    if (sekolahLogoUrl != null && sekolahLogoUrl!.trim().isNotEmpty) {
-      return sekolahLogoUrl!.trim();
-    }
-    return '${ApiConfig.sismikOrigin}/assets/images/logo-sekolah.png';
+    final direct = _toCorsMediaUrl(sekolahLogoUrl);
+    if (direct != null && direct.isNotEmpty) return direct;
+    return '${ApiConfig.sismikOrigin}/api/media?path=${Uri.encodeQueryComponent('assets/images/logo-sekolah.png')}';
   }
 
   UserProfile copyWith({
