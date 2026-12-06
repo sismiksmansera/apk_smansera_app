@@ -26,14 +26,14 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Ensure Gradle wrapper jar
+      - name: Sync Gradle wrapper & plugin versions with Flutter SDK
         run: |
-          if [ ! -f android/gradle/wrapper/gradle-wrapper.jar ]; then
-            flutter create --platforms=android --org id.sch.smansera --project-name smansera_app /tmp/flutter_wrap
-            cp /tmp/flutter_wrap/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/gradle-wrapper.jar
-            cp /tmp/flutter_wrap/android/gradlew android/gradlew
-            chmod +x android/gradlew
-          fi
+          flutter create --platforms=android --org id.sch.smansera --project-name smansera_app /tmp/flutter_wrap
+          cp /tmp/flutter_wrap/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/gradle-wrapper.jar
+          cp /tmp/flutter_wrap/android/gradle/wrapper/gradle-wrapper.properties android/gradle/wrapper/gradle-wrapper.properties
+          cp /tmp/flutter_wrap/android/settings.gradle.kts android/settings.gradle.kts
+          cp /tmp/flutter_wrap/android/gradlew android/gradlew
+          chmod +x android/gradlew
 
       - name: Install dependencies
         run: flutter pub get
