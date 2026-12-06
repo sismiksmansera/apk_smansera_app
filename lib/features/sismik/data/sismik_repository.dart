@@ -1,0 +1,210 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/config/api_config.dart';
+import '../../../core/network/connectivity_service.dart';
+import '../../../core/sync/offline_repository.dart';
+import '../../../core/sync/sync_engine.dart';
+import '../../auth/presentation/auth_controller.dart';
+
+final offlineRepositoryProvider = Provider<OfflineRepository>((ref) {
+  return OfflineRepository(
+    db: ref.watch(appDatabaseProvider),
+    clients: ref.watch(apiClientsProvider),
+    connectivity: ref.watch(connectivityServiceProvider),
+    syncEngine: ref.watch(syncEngineProvider.notifier),
+  );
+});
+
+class SismikRepository {
+  SismikRepository(this._offline, this._clients);
+
+  final OfflineRepository _offline;
+  final dynamic _clients;
+
+  // ==================== SISWA ====================
+
+  Future<CachedResult<Map<String, dynamic>>> fetchSiswaDashboard() {
+    return _offline.fetchJsonWithCache(
+      service: BackendService.sismik,
+      endpoint: '/siswa/dashboard',
+      cacheKey: 'sismik:siswa:dashboard',
+    );
+  }
+
+  Future<CachedResult<Map<String, dynamic>>> fetchSiswaSection(
+    String path,
+    String cacheKey, {
+    Map<String, dynamic>? query,
+  }) {
+    return _offline.fetchJsonWithCache(
+      service: BackendService.sismik,
+      endpoint: path,
+      cacheKey: cacheKey,
+      queryParameters: query,
+    );
+  }
+
+  Future<Map<String, dynamic>> fetchSholatToken(String sesi) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/siswa/sholat/token',
+      queryParameters: {'sesi': sesi},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<({bool syncedImmediately, String? clientUuid})> submitPengaduan({
+    required String kategori,
+    required String subjek,
+    required String deskripsi,
+  }) {
+    return _offline.writeWithSync(
+      service: BackendService.sismik,
+      method: 'POST',
+      endpoint: '/siswa/pengaduan',
+      payload: {
+        'kategori': kategori,
+        'subjek': subjek,
+        'deskripsi': deskripsi,
+      },
+      entityKey: 'siswa_pengaduan',
+      priority: 5,
+    );
+  }
+
+  Future<({bool syncedImmediately, String? clientUuid})> submitTkaMapel({
+    required String mapel1,
+    required String mapel2,
+  }) {
+    return _offline.writeWithSync(
+      service: BackendService.sismik,
+      method: 'POST',
+      endpoint: '/siswa/tka',
+      payload: {
+        'mapel_pilihan_1': mapel1,
+        'mapel_pilihan_2': mapel2,
+      },
+      entityKey: 'siswa_tka_mapel',
+      priority: 5,
+    );
+  }
+
+  Future<({bool syncedImmediately, String? clientUuid})> submitFormulir({
+    required String slug,
+    required Map<String, dynamic> answers,
+  }) {
+    return _offline.writeWithSync(
+      service: BackendService.sismik,
+      method: 'POST',
+      endpoint: '/siswa/formulir/$slug',
+      payload: answers,
+      entityKey: 'siswa_formulir:$slug',
+      priority: 6,
+    );
+  }
+
+  // ==================== PETUGAS SHOLAT ====================
+
+  Future<Map<String, dynamic>> fetchPetugasSholatStatus() async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>('/sholat/petugas/status');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> prosesScanSholat(String qr) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/sholat/petugas/scan',
+      data: {'qr': qr},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  // ==================== GURU ====================
+
+  Future<CachedResult<Map<String, dynamic>>> fetchGuruSection(
+    String path,
+    String cacheKey, {
+    Map<String, dynamic>? query,
+  }) {
+    return _offline.fetchJsonWithCache(
+      service: BackendService.sismik,
+      endpoint: path,
+      cacheKey: cacheKey,
+      queryParameters: query,
+    );
+  }
+
+  Future<({bool syncedImmediately, String? clientUuid})> submitPresensi({
+    required String mataPelajaran,
+    required dynamic idRombel,
+    required String jamKe,
+    required String tanggal,
+    required List<Map<String, dynamic>> data,
+  }) {
+    return _offline.writeWithSync(
+      service: BackendService.sismik,
+      method: 'POST',
+      endpoint: '/guru/presensi',
+      payload: {
+        'mata_pelajaran': mataPelajaran,
+        'id_rombel': idRombel,
+        'jam_ke': jamKe,
+        'tanggal': tanggal,
+        'data': data,
+      },
+      entityKey: 'guru_presensi:$idRombel:$tanggal:$jamKe',
+      priority: 2,
+    );
+  }
+
+  Future<({bool syncedImmediately, String? clientUuid})> submitPenilaian({
+    required Map<String, dynamic> payload,
+  }) {
+    return _offline.writeWithSync(
+      service: BackendService.sismik,
+      method: 'POST',
+      endpoint: '/guru/penilaian/store',
+      payload: payload,
+      entityKey: 'guru_penilaian',
+      priority: 3,
+    );
+  }
+
+  Future<({bool syncedImmediately, String? clientUuid})> submitPoinIndisipliner({
+    required List<int> siswaIds,
+    required List<int> butirIds,
+    required String tanggal,
+    String? keterangan,
+  }) {
+    return _offline.writeWithSync(
+      service: BackendService.sismik,
+      method: 'POST',
+      endpoint: '/guru/poin/simpan',
+      payload: {
+        'siswa_ids': siswaIds,
+        'butir_ids': butirIds,
+        'tanggal': tanggal,
+        'keterangan': keterangan,
+      },
+      entityKey: 'guru_poin:$tanggal',
+      priority: 4,
+    );
+  }
+
+  Future<({bool syncedImmediately, String? clientUuid})> submitCatatanPiket({
+    required Map<String, dynamic> payload,
+  }) {
+    return _offline.writeWithSync(
+      service: BackendService.sismik,
+      method: 'POST',
+      endpoint: '/guru/tugas-tambahan/catatan-piket/store',
+      payload: payload,
+      entityKey: 'guru_catatan_piket',
+      priority: 5,
+    );
+  }
+}
+
+final sismikRepositoryProvider = Provider<SismikRepository>((ref) {
+  return SismikRepository(
+    ref.watch(offlineRepositoryProvider),
+    ref.watch(apiClientsProvider),
+  );
+});

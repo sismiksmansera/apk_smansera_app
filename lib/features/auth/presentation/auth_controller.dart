@@ -1,0 +1,78 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/network/api_client.dart';
+import '../../../core/network/token_storage.dart';
+import '../data/auth_repository.dart';
+import '../domain/auth_state.dart';
+
+final tokenStorageProvider = Provider<TokenStorage>((ref) {
+  return TokenStorage();
+});
+
+final apiClientsProvider = Provider<ApiClientBundle>((ref) {
+  final storage = ref.watch(tokenStorageProvider);
+  return ApiClientBundle(storage);
+});
+
+final authRepositoryProvider = Provider<AuthRepository>((ref) {
+  return AuthRepository(
+    clients: ref.watch(apiClientsProvider),
+    tokenStorage: ref.watch(tokenStorageProvider),
+  );
+});
+
+class AuthController extends StateNotifier<AuthState> {
+  AuthController(this._repo) : super(const AuthState()) {
+    restore();
+  }
+
+  final AuthRepository _repo;
+
+  Future<void> restore() async {
+    final restored = await _repo.restoreSession();
+    state = restored;
+  }
+
+  Future<bool> login({
+    required String username,
+    required String password,
+    required UserRole role,
+  }) async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      final loggedIn = await _repo.login(
+        username: username,
+        password: password,
+        role: role,
+      );
+      state = loggedIn;
+      return true;
+    } catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: ApiClientBundle.extractErrorMessage(e),
+      );
+      return false;
+    }
+  }
+
+  Future<void> refreshSsoBridges() async {
+    if (!state.isAuthenticated) return;
+    final res = await _repo.exchangeSsoBridges();
+    state = state.copyWith(
+      deltaConnected: res.deltaConnected || state.deltaConnected,
+      pustakaConnected: res.pustakaConnected || state.pustakaConnected,
+      pustakaMember: res.pustakaMember ?? state.pustakaMember,
+      deltaTimeOffsetMs: res.deltaTimeOffsetMs,
+    );
+  }
+
+  Future<void> logout() async {
+    state = state.copyWith(isLoading: true);
+    await _repo.logout();
+    state = const AuthState(initialized: true);
+  }
+}
+
+final authControllerProvider = StateNotifierProvider<AuthController, AuthState>((ref) {
+  return AuthController(ref.watch(authRepositoryProvider));
+});
