@@ -26,12 +26,16 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Sync Gradle wrapper & plugin versions with Flutter SDK
+      - name: Sync Android Gradle config with Flutter SDK
         run: |
           flutter create --platforms=android --org id.sch.smansera --project-name smansera_app /tmp/flutter_wrap
           cp /tmp/flutter_wrap/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/gradle-wrapper.jar
           cp /tmp/flutter_wrap/android/gradle/wrapper/gradle-wrapper.properties android/gradle/wrapper/gradle-wrapper.properties
           cp /tmp/flutter_wrap/android/settings.gradle.kts android/settings.gradle.kts
+          cp /tmp/flutter_wrap/android/build.gradle.kts android/build.gradle.kts
+          cp /tmp/flutter_wrap/android/gradle.properties android/gradle.properties
+          cp /tmp/flutter_wrap/android/app/build.gradle.kts android/app/build.gradle.kts
+          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle.kts
           cp /tmp/flutter_wrap/android/gradlew android/gradlew
           chmod +x android/gradlew
 
