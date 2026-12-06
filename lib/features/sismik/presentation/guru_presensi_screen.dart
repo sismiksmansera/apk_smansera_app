@@ -1172,8 +1172,7 @@ class _DetailPresensiSiswaScreenState
                                                                         fontWeight:
                                                                             FontWeight
                                                                                 .w700,
-                                                                        color: AppTheme
-                                                                            .textPrimary,
+                                                                        color: AppTheme.ink,
                                                                       ),
                                                                     ),
                                                                   ),
@@ -1209,8 +1208,7 @@ class _DetailPresensiSiswaScreenState
                                                                         fontWeight:
                                                                             FontWeight
                                                                                 .w700,
-                                                                        color: AppTheme
-                                                                            .textSecondary,
+                                                                        color: AppTheme.muted,
                                                                       ),
                                                                     ),
                                                                   ),
@@ -1231,8 +1229,7 @@ class _DetailPresensiSiswaScreenState
                                                                     const TextStyle(
                                                                   fontSize:
                                                                       9.8,
-                                                                  color: AppTheme
-                                                                      .textSecondary,
+                                                                  color: AppTheme.muted,
                                                                 ),
                                                               ),
                                                             ],
@@ -2089,8 +2086,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                                                         fontSize: 9.2,
                                                         fontWeight:
                                                             FontWeight.w600,
-                                                        color: AppTheme
-                                                            .textSecondary,
+                                                        color: AppTheme.muted,
                                                       ),
                                                     ),
                                                     const SizedBox(width: 5),
@@ -2292,8 +2288,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                                                             .withValues(
                                                             alpha: 0.88,
                                                           )
-                                                        : AppTheme
-                                                            .textSecondary,
+                                                        : AppTheme.muted,
                                                   ),
                                                 ),
                                             ],
