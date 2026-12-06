@@ -452,108 +452,100 @@ class _GuruHasilAsesmenScreenState
       ),
       child: Column(
         children: [
-          DropdownButtonFormField<Map<String, dynamic>>(
-            initialValue: _selectedMapel,
-            isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Mata Pelajaran',
-              prefixIcon: Icon(Icons.menu_book_rounded, size: 17),
-            ),
-            items: _mapelList
+          AuroraPickerField<Map<String, dynamic>>(
+            label: 'Mata Pelajaran',
+            valueText: _selectedMapel?['nama_mapel']?.toString(),
+            placeholder: 'Pilih Mata Pelajaran',
+            prefixIcon: Icons.menu_book_rounded,
+            accentColor: AppTheme.primaryBlue,
+            currentValue: _selectedMapel,
+            modalTitle: 'Pilih Mata Pelajaran',
+            modalSubtitle: 'Pilih mata pelajaran hasil asesmen',
+            options: _mapelList
                 .map(
-                  (m) => DropdownMenuItem(
+                  (m) => AuroraPickerOption<Map<String, dynamic>>(
                     value: m,
-                    child: Text(
-                      m['nama_mapel']?.toString() ?? '-',
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12.5),
-                    ),
+                    label: m['nama_mapel']?.toString() ?? '-',
+                    icon: Icons.menu_book_rounded,
+                    accentColor: AppTheme.primaryBlue,
                   ),
                 )
                 .toList(),
-            onChanged: (v) {
-              if (v != null) _onSelectMapel(v);
-            },
+            onSelected: _onSelectMapel,
           ),
           const SizedBox(height: 10),
-          DropdownButtonFormField<Map<String, dynamic>>(
-            key: ValueKey('ha_rombel_${_selectedMapel?['id']}_${_rombelList.length}'),
-            initialValue: _selectedRombel,
-            isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Rombel / Kelas',
-              prefixIcon: Icon(Icons.groups_rounded, size: 17),
-            ),
-            items: _rombelList
+          AuroraPickerField<Map<String, dynamic>>(
+            label: 'Rombel / Kelas',
+            valueText: _selectedRombel?['nama_rombel']?.toString(),
+            placeholder: 'Pilih Rombel / Kelas',
+            prefixIcon: Icons.groups_rounded,
+            accentColor: AppTheme.emerald,
+            currentValue: _selectedRombel,
+            modalTitle: 'Pilih Rombel / Kelas',
+            modalSubtitle: _selectedMapel?['nama_mapel']?.toString(),
+            options: _rombelList
                 .map(
-                  (r) => DropdownMenuItem(
+                  (r) => AuroraPickerOption<Map<String, dynamic>>(
                     value: r,
-                    child: Text(
-                      r['nama_rombel']?.toString() ?? '-',
-                      style: const TextStyle(fontSize: 12.5),
-                    ),
+                    label: r['nama_rombel']?.toString() ?? '-',
+                    icon: Icons.groups_rounded,
+                    accentColor: AppTheme.emerald,
                   ),
                 )
                 .toList(),
-            onChanged: (v) {
-              if (v != null) _onSelectRombel(v);
-            },
+            onSelected: _onSelectRombel,
           ),
           const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
                 flex: 3,
-                child: DropdownButtonFormField<String>(
-                  key: ValueKey('ha_jenis_${_selectedRombel?['id']}_${_jenisList.length}'),
-                  initialValue: _selectedJenis,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Jenis Asesmen',
-                    prefixIcon: Icon(Icons.assignment_rounded, size: 16),
-                  ),
-                  items: _jenisList
+                child: AuroraPickerField<String>(
+                  label: 'Jenis Asesmen',
+                  valueText: _selectedJenis,
+                  placeholder: 'Jenis',
+                  prefixIcon: Icons.assignment_rounded,
+                  accentColor: const Color(0xFF7C3AED),
+                  currentValue: _selectedJenis,
+                  modalTitle: 'Pilih Jenis Asesmen',
+                  compact: true,
+                  options: _jenisList
                       .map(
-                        (j) => DropdownMenuItem(
+                        (j) => AuroraPickerOption<String>(
                           value: j,
-                          child: Text(
-                            j,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12),
-                          ),
+                          label: j,
+                          icon: Icons.assignment_rounded,
+                          accentColor: const Color(0xFF7C3AED),
                         ),
                       )
                       .toList(),
-                  onChanged: (v) {
-                    if (v != null) _onSelectJenis(v);
-                  },
+                  onSelected: _onSelectJenis,
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 flex: 2,
-                child: DropdownButtonFormField<String>(
-                  key: ValueKey('ha_sem_${_selectedJenis}_${_semesterList.length}'),
-                  initialValue: _selectedSemester,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Semester',
-                  ),
-                  items: _semesterList
+                child: AuroraPickerField<String>(
+                  label: 'Semester',
+                  valueText: _selectedSemester,
+                  placeholder: 'Semester',
+                  prefixIcon: Icons.calendar_view_week_rounded,
+                  accentColor: const Color(0xFF0891B2),
+                  currentValue: _selectedSemester,
+                  modalTitle: 'Pilih Semester',
+                  compact: true,
+                  searchable: false,
+                  options: _semesterList
                       .map(
-                        (s) => DropdownMenuItem(
+                        (s) => AuroraPickerOption<String>(
                           value: s,
-                          child: Text(
-                            s,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12),
-                          ),
+                          label: s,
+                          icon: Icons.calendar_view_week_rounded,
+                          accentColor: const Color(0xFF0891B2),
                         ),
                       )
                       .toList(),
-                  onChanged: (v) {
-                    if (v != null) _onSelectSemester(v);
-                  },
+                  onSelected: _onSelectSemester,
                 ),
               ),
             ],
@@ -934,75 +926,73 @@ class _InputAsesmenManualPageState
                     ),
                     child: Column(
                       children: [
-                        DropdownButtonFormField<Map<String, dynamic>>(
-                          initialValue: _kegiatan,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Kegiatan Asesmen Sekolah',
-                            prefixIcon: Icon(Icons.event_note_rounded, size: 17),
-                          ),
-                          items: widget.kegiatanList
+                        AuroraPickerField<Map<String, dynamic>>(
+                          label: 'Kegiatan Asesmen Sekolah',
+                          valueText: _kegiatan != null
+                              ? '${_kegiatan!['nama_kegiatan']} (${_kegiatan!['jenis_ujian']})'
+                              : null,
+                          placeholder: 'Pilih Kegiatan Asesmen Sekolah',
+                          prefixIcon: Icons.event_note_rounded,
+                          accentColor: AppTheme.primaryBlue,
+                          currentValue: _kegiatan,
+                          modalTitle: 'Pilih Kegiatan Asesmen',
+                          options: widget.kegiatanList
                               .map(
-                                (k) => DropdownMenuItem(
+                                (k) => AuroraPickerOption<Map<String, dynamic>>(
                                   value: k,
-                                  child: Text(
-                                    '${k['nama_kegiatan']} (${k['jenis_ujian']})',
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
+                                  label: '${k['nama_kegiatan']}',
+                                  subtitle: k['jenis_ujian']?.toString(),
+                                  icon: Icons.event_note_rounded,
+                                  accentColor: AppTheme.primaryBlue,
                                 ),
                               )
                               .toList(),
-                          onChanged: (v) {
+                          onSelected: (v) {
                             setState(() => _kegiatan = v);
                             _loadSiswa();
                           },
                         ),
                         const SizedBox(height: 10),
-                        DropdownButtonFormField<Map<String, dynamic>>(
-                          initialValue: _mapel,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Mata Pelajaran',
-                            prefixIcon: Icon(Icons.menu_book_rounded, size: 17),
-                          ),
-                          items: widget.mapelList
+                        AuroraPickerField<Map<String, dynamic>>(
+                          label: 'Mata Pelajaran',
+                          valueText: _mapel?['nama_mapel']?.toString(),
+                          placeholder: 'Pilih Mata Pelajaran',
+                          prefixIcon: Icons.menu_book_rounded,
+                          accentColor: const Color(0xFF0891B2),
+                          currentValue: _mapel,
+                          modalTitle: 'Pilih Mata Pelajaran',
+                          options: widget.mapelList
                               .map(
-                                (m) => DropdownMenuItem(
+                                (m) => AuroraPickerOption<Map<String, dynamic>>(
                                   value: m,
-                                  child: Text(
-                                    m['nama_mapel']?.toString() ?? '-',
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
+                                  label: m['nama_mapel']?.toString() ?? '-',
+                                  icon: Icons.menu_book_rounded,
+                                  accentColor: const Color(0xFF0891B2),
                                 ),
                               )
                               .toList(),
-                          onChanged: (v) {
-                            if (v != null) _loadRombel(v);
-                          },
+                          onSelected: _loadRombel,
                         ),
                         const SizedBox(height: 10),
-                        DropdownButtonFormField<Map<String, dynamic>>(
-                          key: ValueKey('im_rombel_${_mapel?['id']}_${_rombelList.length}'),
-                          initialValue: _rombel,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Rombel / Kelas',
-                            prefixIcon: Icon(Icons.groups_rounded, size: 17),
-                          ),
-                          items: _rombelList
+                        AuroraPickerField<Map<String, dynamic>>(
+                          label: 'Rombel / Kelas',
+                          valueText: _rombel?['nama_rombel']?.toString(),
+                          placeholder: 'Pilih Rombel / Kelas',
+                          prefixIcon: Icons.groups_rounded,
+                          accentColor: AppTheme.emerald,
+                          currentValue: _rombel,
+                          modalTitle: 'Pilih Rombel / Kelas',
+                          options: _rombelList
                               .map(
-                                (r) => DropdownMenuItem(
+                                (r) => AuroraPickerOption<Map<String, dynamic>>(
                                   value: r,
-                                  child: Text(
-                                    r['nama_rombel']?.toString() ?? '-',
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
+                                  label: r['nama_rombel']?.toString() ?? '-',
+                                  icon: Icons.groups_rounded,
+                                  accentColor: AppTheme.emerald,
                                 ),
                               )
                               .toList(),
-                          onChanged: (v) {
+                          onSelected: (v) {
                             setState(() => _rombel = v);
                             _loadSiswa();
                           },

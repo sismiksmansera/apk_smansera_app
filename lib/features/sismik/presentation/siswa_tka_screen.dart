@@ -183,22 +183,46 @@ class _SiswaTkaScreenState extends ConsumerState<SiswaTkaScreen> {
                         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                       ),
                       const SizedBox(height: 14),
-                      DropdownButtonFormField<String>(
-                        initialValue: mapelList.contains(_mapel1) ? _mapel1 : null,
-                        decoration: const InputDecoration(labelText: 'Mapel Pilihan 1'),
-                        items: mapelList
-                            .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+                      AuroraPickerField<String>(
+                        label: 'Mapel Pilihan 1',
+                        valueText: mapelList.contains(_mapel1) ? _mapel1 : null,
+                        placeholder: 'Pilih Mapel Pilihan 1',
+                        prefixIcon: Icons.looks_one_rounded,
+                        accentColor: AppTheme.primaryBlue,
+                        currentValue: mapelList.contains(_mapel1) ? _mapel1 : null,
+                        modalTitle: 'Pilih Mapel Pilihan 1',
+                        options: mapelList
+                            .map(
+                              (m) => AuroraPickerOption<String>(
+                                value: m,
+                                label: m,
+                                icon: Icons.menu_book_rounded,
+                                accentColor: AppTheme.primaryBlue,
+                              ),
+                            )
                             .toList(),
-                        onChanged: (v) => setState(() => _mapel1 = v),
+                        onSelected: (v) => setState(() => _mapel1 = v),
                       ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        initialValue: mapelList.contains(_mapel2) ? _mapel2 : null,
-                        decoration: const InputDecoration(labelText: 'Mapel Pilihan 2'),
-                        items: mapelList
-                            .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+                      const SizedBox(height: 10),
+                      AuroraPickerField<String>(
+                        label: 'Mapel Pilihan 2',
+                        valueText: mapelList.contains(_mapel2) ? _mapel2 : null,
+                        placeholder: 'Pilih Mapel Pilihan 2',
+                        prefixIcon: Icons.looks_two_rounded,
+                        accentColor: const Color(0xFF7C3AED),
+                        currentValue: mapelList.contains(_mapel2) ? _mapel2 : null,
+                        modalTitle: 'Pilih Mapel Pilihan 2',
+                        options: mapelList
+                            .map(
+                              (m) => AuroraPickerOption<String>(
+                                value: m,
+                                label: m,
+                                icon: Icons.menu_book_rounded,
+                                accentColor: const Color(0xFF7C3AED),
+                              ),
+                            )
                             .toList(),
-                        onChanged: (v) => setState(() => _mapel2 = v),
+                        onSelected: (v) => setState(() => _mapel2 = v),
                       ),
                       const SizedBox(height: 16),
                       FilledButton.icon(
@@ -254,44 +278,51 @@ class _SiswaTkaScreenState extends ConsumerState<SiswaTkaScreen> {
                       ),
                       if (_ptResults.isNotEmpty) ...[
                         const SizedBox(height: 8),
-                        DropdownButtonFormField<Map<String, dynamic>>(
-                          initialValue: _selectedPt,
-                          isExpanded: true,
-                          decoration: const InputDecoration(labelText: 'Pilih Perguruan Tinggi'),
-                          items: _ptResults
+                        AuroraPickerField<Map<String, dynamic>>(
+                          label: 'Pilih Perguruan Tinggi',
+                          valueText: _selectedPt?['nama']?.toString(),
+                          placeholder: 'Ketuk untuk memilih PT',
+                          prefixIcon: Icons.account_balance_rounded,
+                          accentColor: AppTheme.emerald,
+                          currentValue: _selectedPt,
+                          modalTitle: 'Pilih Perguruan Tinggi',
+                          options: _ptResults
                               .map(
-                                (pt) => DropdownMenuItem(
+                                (pt) => AuroraPickerOption<Map<String, dynamic>>(
                                   value: pt,
-                                  child: Text(
-                                    pt['nama']?.toString() ?? '-',
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                  label: pt['nama']?.toString() ?? '-',
+                                  icon: Icons.account_balance_rounded,
+                                  accentColor: AppTheme.emerald,
                                 ),
                               )
                               .toList(),
-                          onChanged: (v) {
-                            if (v != null) _loadProdi(v);
-                          },
+                          onSelected: _loadProdi,
                         ),
                       ],
                       if (_prodiResults.isNotEmpty) ...[
                         const SizedBox(height: 10),
-                        DropdownButtonFormField<Map<String, dynamic>>(
-                          initialValue: _selectedProdi,
-                          isExpanded: true,
-                          decoration: const InputDecoration(labelText: 'Pilih Program Studi'),
-                          items: _prodiResults
+                        AuroraPickerField<Map<String, dynamic>>(
+                          label: 'Pilih Program Studi',
+                          valueText: _selectedProdi != null
+                              ? '${_selectedProdi!['jenjang'] ?? ''} ${_selectedProdi!['nama'] ?? '-'}'.trim()
+                              : null,
+                          placeholder: 'Ketuk untuk memilih Program Studi',
+                          prefixIcon: Icons.school_rounded,
+                          accentColor: const Color(0xFF0891B2),
+                          currentValue: _selectedProdi,
+                          modalTitle: 'Pilih Program Studi',
+                          modalSubtitle: _selectedPt?['nama']?.toString(),
+                          options: _prodiResults
                               .map(
-                                (pr) => DropdownMenuItem(
+                                (pr) => AuroraPickerOption<Map<String, dynamic>>(
                                   value: pr,
-                                  child: Text(
-                                    '${pr['jenjang'] ?? ''} ${pr['nama'] ?? '-'}',
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                  label: '${pr['jenjang'] ?? ''} ${pr['nama'] ?? '-'}'.trim(),
+                                  icon: Icons.school_rounded,
+                                  accentColor: const Color(0xFF0891B2),
                                 ),
                               )
                               .toList(),
-                          onChanged: (v) => setState(() => _selectedProdi = v),
+                          onSelected: (v) => setState(() => _selectedProdi = v),
                         ),
                         const SizedBox(height: 12),
                         FilledButton.tonalIcon(

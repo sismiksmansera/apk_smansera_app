@@ -829,28 +829,26 @@ class _GuruRaportScreenState extends ConsumerState<GuruRaportScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          DropdownButtonFormField<Map<String, dynamic>>(
-            initialValue: _selectedMapel,
-            isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Mata Pelajaran',
-              prefixIcon: Icon(Icons.menu_book_rounded, size: 17),
-            ),
-            items: _mapelList
+          AuroraPickerField<Map<String, dynamic>>(
+            label: 'Mata Pelajaran',
+            valueText: _selectedMapel?['nama_mapel']?.toString(),
+            placeholder: 'Pilih Mata Pelajaran',
+            prefixIcon: Icons.menu_book_rounded,
+            accentColor: AppTheme.primaryBlue,
+            currentValue: _selectedMapel,
+            modalTitle: 'Pilih Mata Pelajaran',
+            modalSubtitle: 'Ketuk mata pelajaran untuk penilaian raport',
+            options: _mapelList
                 .map(
-                  (m) => DropdownMenuItem(
+                  (m) => AuroraPickerOption<Map<String, dynamic>>(
                     value: m,
-                    child: Text(
-                      m['nama_mapel']?.toString() ?? '-',
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12.5),
-                    ),
+                    label: m['nama_mapel']?.toString() ?? '-',
+                    icon: Icons.menu_book_rounded,
+                    accentColor: AppTheme.primaryBlue,
                   ),
                 )
                 .toList(),
-            onChanged: (v) {
-              if (v != null) _loadRombel(v);
-            },
+            onSelected: _loadRombel,
           ),
           if (_selectedMapel != null) ...[
             const SizedBox(height: 10),

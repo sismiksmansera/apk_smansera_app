@@ -5,10 +5,118 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/modern_widgets.dart';
 import '../data/sismik_repository.dart';
 
-/// Halaman utama Presensi Siswa Guru (menyerupai `/guru/presensi-selector` di web):
-/// 1. Pilih Mata Pelajaran & Rombel
-/// 2. Lihat rekap presensi yang telah dilakukan + ketuk siswa untuk lihat & ubah riwayat pertemuan
-/// 3. Tombol "Buat Presensi Baru" yang membuka halaman input presensi lengkap dengan JP & tanggal
+class _StatusMeta {
+  final String code;
+  final String label;
+  final String description;
+  final Color color;
+  final IconData icon;
+
+  const _StatusMeta({
+    required this.code,
+    required this.label,
+    required this.description,
+    required this.color,
+    required this.icon,
+  });
+}
+
+const List<_StatusMeta> _presensiStatusList = [
+  _StatusMeta(
+    code: 'H',
+    label: 'Hadir',
+    description: 'Mengikuti pembelajaran penuh',
+    color: Color(0xFF059669),
+    icon: Icons.check_circle_rounded,
+  ),
+  _StatusMeta(
+    code: 'D',
+    label: 'Dispensasi',
+    description: 'Tugas sekolah / kegiatan resmi',
+    color: Color(0xFF2563EB),
+    icon: Icons.verified_user_rounded,
+  ),
+  _StatusMeta(
+    code: 'I',
+    label: 'Izin',
+    description: 'Berhalangan dengan izin resmi',
+    color: Color(0xFF0891B2),
+    icon: Icons.info_rounded,
+  ),
+  _StatusMeta(
+    code: 'S',
+    label: 'Sakit',
+    description: 'Berhalangan karena sakit',
+    color: Color(0xFFD97706),
+    icon: Icons.healing_rounded,
+  ),
+  _StatusMeta(
+    code: 'A',
+    label: 'Alfa',
+    description: 'Tanpa keterangan',
+    color: Color(0xFFDC2626),
+    icon: Icons.cancel_rounded,
+  ),
+  _StatusMeta(
+    code: 'B',
+    label: 'Bolos',
+    description: 'Meninggalkan jam pelajaran',
+    color: Color(0xFF7C3AED),
+    icon: Icons.directions_run_rounded,
+  ),
+];
+
+_StatusMeta _metaForStatus(String code) {
+  final upper = code.trim().toUpperCase();
+  for (final item in _presensiStatusList) {
+    if (item.code == upper) return item;
+  }
+  return const _StatusMeta(
+    code: '-',
+    label: 'Kosong',
+    description: 'Tidak tercatat',
+    color: AppTheme.textMuted,
+    icon: Icons.remove_circle_outline_rounded,
+  );
+}
+
+const List<String> _hariId = [
+  'Senin',
+  'Selasa',
+  'Rabu',
+  'Kamis',
+  'Jumat',
+  'Sabtu',
+  'Minggu',
+];
+
+const List<String> _bulanId = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+String _formatTanggalId(String ymd) {
+  final dt = DateTime.tryParse(ymd);
+  if (dt == null) return ymd;
+  final hari = _hariId[(dt.weekday - 1).clamp(0, 6)];
+  final bln = _bulanId[(dt.month - 1).clamp(0, 11)];
+  return '$hari, ${dt.day} $bln ${dt.year}';
+}
+
+/// Halaman utama Presensi Siswa Guru (`/guru/presensi-selector`):
+/// 1. Pilih Mata Pelajaran & Rombel via modal Aurora
+/// 2. Lihat rekap presensi per siswa & ketuk untuk melihat/mengubah riwayat pertemuan
+/// 3. Buka form input presensi baru terintegrasi dengan jadwal JP aktif
 class GuruPresensiScreen extends ConsumerStatefulWidget {
   const GuruPresensiScreen({super.key});
 
@@ -20,10 +128,12 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
   List<Map<String, dynamic>> _mapelList = [];
   List<Map<String, dynamic>> _rombelList = [];
   List<Map<String, dynamic>> _rekapList = [];
+  Map<String, dynamic>? _periodik;
 
   Map<String, dynamic>? _selectedMapel;
   Map<String, dynamic>? _selectedRombel;
   bool _loadingInit = true;
+  bool _loadingRombel = false;
   bool _loadingRekap = false;
   String? _error;
 
@@ -31,6 +141,22 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
   void initState() {
     super.initState();
     _loadMapel();
+  }
+
+  (String, String) _semesterDateRange() {
+    final minServer = _periodik?['min_date']?.toString();
+    final maxServer = _periodik?['max_date']?.toString();
+    if (minServer != null &&
+        minServer.isNotEmpty &&
+        maxServer != null &&
+        maxServer.isNotEmpty) {
+      return (minServer, maxServer);
+    }
+    final now = DateTime.now();
+    if (now.month >= 7) {
+      return ('${now.year}-07-01', '${now.year}-12-31');
+    }
+    return ('${now.year}-01-01', '${now.year}-06-30');
   }
 
   Future<void> _loadMapel() async {
@@ -42,9 +168,13 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
       final list = (res.data['mapel_list'] as List? ?? const [])
           .whereType<Map<String, dynamic>>()
           .toList();
+      final periodikRaw = res.data['periodik'];
       if (mounted) {
         setState(() {
           _mapelList = list;
+          if (periodikRaw is Map) {
+            _periodik = Map<String, dynamic>.from(periodikRaw);
+          }
           _loadingInit = false;
         });
       }
@@ -64,6 +194,7 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
       _selectedRombel = null;
       _rombelList = [];
       _rekapList = [];
+      _loadingRombel = true;
       _error = null;
     });
     try {
@@ -77,10 +208,18 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
           .whereType<Map<String, dynamic>>()
           .toList();
       if (mounted) {
-        setState(() => _rombelList = list);
+        setState(() {
+          _rombelList = list;
+          _loadingRombel = false;
+        });
       }
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) {
+        setState(() {
+          _loadingRombel = false;
+          _error = e.toString();
+        });
+      }
     }
   }
 
@@ -93,7 +232,9 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
     try {
       final idRombel = _selectedRombel!['id'];
       final namaMapel =
-          _selectedMapel!['nama_mapel']?.toString() ?? _selectedMapel!['mapel']?.toString() ?? '';
+          _selectedMapel!['nama_mapel']?.toString() ??
+          _selectedMapel!['mapel']?.toString() ??
+          '';
       final res = await ref.read(sismikRepositoryProvider).fetchPresensiRekapData(
             idRombel: idRombel,
             mapel: namaMapel,
@@ -120,13 +261,22 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
   Future<void> _openCreatePresensi() async {
     if (_selectedMapel == null || _selectedRombel == null) return;
     final namaMapel =
-        _selectedMapel!['nama_mapel']?.toString() ?? _selectedMapel!['mapel']?.toString() ?? '';
+        _selectedMapel!['nama_mapel']?.toString() ??
+        _selectedMapel!['mapel']?.toString() ??
+        '';
+    final range = _semesterDateRange();
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => _BuatPresensiScreen(
           idRombel: _selectedRombel!['id'],
           namaRombel: _selectedRombel!['nama_rombel']?.toString() ?? '-',
           mapel: namaMapel,
+          tipeRombel: _selectedRombel!['tipe_rombel']?.toString() ?? 'reguler',
+          minDate: range.$1,
+          maxDate: range.$2,
+          periodLabel: _periodik != null
+              ? '${_periodik!['tahun_pelajaran'] ?? ''} • ${_periodik!['semester'] ?? ''}'
+              : null,
         ),
       ),
     );
@@ -138,13 +288,19 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
   Future<void> _openDetailSiswa(Map<String, dynamic> siswa) async {
     if (_selectedMapel == null || _selectedRombel == null) return;
     final namaMapel =
-        _selectedMapel!['nama_mapel']?.toString() ?? _selectedMapel!['mapel']?.toString() ?? '';
+        _selectedMapel!['nama_mapel']?.toString() ??
+        _selectedMapel!['mapel']?.toString() ??
+        '';
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => _DetailPresensiSiswaScreen(
-          siswaId: (siswa['siswa_id'] as num?)?.toInt() ?? (siswa['id'] as num).toInt(),
+          siswaId:
+              (siswa['siswa_id'] as num?)?.toInt() ??
+              (siswa['id'] as num).toInt(),
           namaSiswa: siswa['nama']?.toString() ?? '-',
+          initials: siswa['initials']?.toString() ?? 'S',
           idRombel: _selectedRombel!['id'],
+          namaRombel: _selectedRombel!['nama_rombel']?.toString() ?? '-',
           mapel: namaMapel,
         ),
       ),
@@ -167,19 +323,27 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final mapelLabel =
+        _selectedMapel?['nama_mapel']?.toString() ??
+        _selectedMapel?['mapel']?.toString();
     return Scaffold(
-      appBar: const AuroraGlassAppBar(
+      appBar: AuroraGlassAppBar(
         title: 'Presensi Siswa',
-        subtitle: 'Rekap per kelas & input JP mengajar',
+        subtitle: _periodik != null
+            ? '${_periodik!['tahun_pelajaran'] ?? ''} • ${_periodik!['semester'] ?? ''}'
+            : 'Rekap kelas & input JP aktif',
         gradient: AppTheme.sismikGradient,
       ),
       floatingActionButton: (_selectedMapel != null && _selectedRombel != null)
           ? FloatingActionButton.extended(
               onPressed: _openCreatePresensi,
-              backgroundColor: AppTheme.primary,
+              backgroundColor: AppTheme.emerald,
               foregroundColor: Colors.white,
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Buat Presensi', style: TextStyle(fontSize: 12.5)),
+              icon: const Icon(Icons.edit_calendar_rounded, size: 17),
+              label: const Text(
+                'Presensi Baru',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              ),
             )
           : null,
       body: _loadingInit
@@ -188,84 +352,131 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
               child: RefreshIndicator(
                 onRefresh: _loadRekap,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 80),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 86),
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(13),
                       decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppTheme.cardBorder),
-                        boxShadow: AppTheme.softShadow(),
+                        color: Colors.white.withValues(alpha: 0.94),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: AppTheme.emerald.withValues(alpha: 0.2),
+                        ),
+                        boxShadow: AppTheme.softShadow(AppTheme.emerald),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          DropdownButtonFormField<Map<String, dynamic>>(
-                            initialValue: _selectedMapel,
-                            isExpanded: true,
-                            decoration: const InputDecoration(
-                              labelText: 'Mata Pelajaran',
-                              prefixIcon: Icon(Icons.menu_book_rounded, size: 17),
-                            ),
-                            items: _mapelList
+                          AuroraPickerField<Map<String, dynamic>>(
+                            label: 'Mata Pelajaran',
+                            valueText: mapelLabel,
+                            placeholder: 'Ketuk untuk memilih mata pelajaran',
+                            prefixIcon: Icons.menu_book_rounded,
+                            accentColor: AppTheme.primaryBlue,
+                            currentValue: _selectedMapel,
+                            modalTitle: 'Pilih Mata Pelajaran',
+                            modalSubtitle: 'Daftar mapel pada jadwal aktif',
+                            compact: true,
+                            options: _mapelList
                                 .map(
-                                  (m) => DropdownMenuItem(
+                                  (m) => AuroraPickerOption<Map<String, dynamic>>(
                                     value: m,
-                                    child: Text(
-                                      m['nama_mapel']?.toString() ?? m['mapel']?.toString() ?? '-',
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 12.5),
-                                    ),
+                                    label:
+                                        m['nama_mapel']?.toString() ??
+                                        m['mapel']?.toString() ??
+                                        '-',
+                                    icon: Icons.menu_book_rounded,
+                                    accentColor: AppTheme.primaryBlue,
                                   ),
                                 )
                                 .toList(),
-                            onChanged: (v) {
-                              if (v != null) _loadRombel(v);
-                            },
+                            onSelected: _loadRombel,
                           ),
-                          const SizedBox(height: 10),
-                          DropdownButtonFormField<Map<String, dynamic>>(
-                            key: ValueKey('presensi_rombel_${_selectedMapel?['id']}_${_rombelList.length}'),
-                            initialValue: _selectedRombel,
-                            isExpanded: true,
-                            decoration: const InputDecoration(
-                              labelText: 'Rombel / Kelas',
-                              prefixIcon: Icon(Icons.groups_rounded, size: 17),
-                            ),
-                            items: _rombelList
+                          const SizedBox(height: 8),
+                          AuroraPickerField<Map<String, dynamic>>(
+                            label: _loadingRombel
+                                ? 'Memuat Rombel...'
+                                : 'Rombel / Kelas',
+                            valueText:
+                                _selectedRombel?['nama_rombel']?.toString(),
+                            placeholder: _selectedMapel == null
+                                ? 'Pilih mata pelajaran terlebih dahulu'
+                                : 'Ketuk untuk memilih rombel',
+                            prefixIcon: Icons.groups_rounded,
+                            accentColor: AppTheme.emerald,
+                            currentValue: _selectedRombel,
+                            modalTitle: 'Pilih Rombel / Kelas',
+                            modalSubtitle: mapelLabel,
+                            compact: true,
+                            enabled: !_loadingRombel && _rombelList.isNotEmpty,
+                            options: _rombelList
                                 .map(
-                                  (r) => DropdownMenuItem(
+                                  (r) => AuroraPickerOption<Map<String, dynamic>>(
                                     value: r,
-                                    child: Text(
-                                      r['nama_rombel']?.toString() ?? '-',
-                                      style: const TextStyle(fontSize: 12.5),
-                                    ),
+                                    label:
+                                        r['nama_rombel']?.toString() ?? '-',
+                                    subtitle: r['tipe_rombel']?.toString() ==
+                                            'sementara'
+                                        ? 'Rombel Sementara'
+                                        : 'Rombel Reguler',
+                                    icon: Icons.groups_rounded,
+                                    accentColor: AppTheme.emerald,
                                   ),
                                 )
                                 .toList(),
-                            onChanged: (v) {
+                            onSelected: (v) {
                               setState(() => _selectedRombel = v);
-                              if (v != null) _loadRekap();
+                              _loadRekap();
                             },
                           ),
-                          if (_selectedMapel != null && _selectedRombel != null) ...[
-                            const SizedBox(height: 11),
+                          if (_selectedMapel != null &&
+                              _selectedRombel != null) ...[
+                            const SizedBox(height: 10),
                             Row(
                               children: [
                                 Expanded(
                                   child: OutlinedButton.icon(
-                                    onPressed: _loadingRekap ? null : _loadRekap,
-                                    icon: const Icon(Icons.refresh_rounded, size: 16),
-                                    label: const Text('Muat Rekap', style: TextStyle(fontSize: 11.5)),
+                                    onPressed:
+                                        _loadingRekap ? null : _loadRekap,
+                                    style: OutlinedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 9,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(11),
+                                      ),
+                                    ),
+                                    icon: const Icon(
+                                      Icons.refresh_rounded,
+                                      size: 15,
+                                    ),
+                                    label: const Text(
+                                      'Muat Rekap',
+                                      style: TextStyle(fontSize: 11),
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: FilledButton.icon(
                                     onPressed: _openCreatePresensi,
-                                    icon: const Icon(Icons.edit_calendar_rounded, size: 16),
-                                    label: const Text('Presensi Baru', style: TextStyle(fontSize: 11.5)),
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: AppTheme.emerald,
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 9,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(11),
+                                      ),
+                                    ),
+                                    icon: const Icon(
+                                      Icons.edit_calendar_rounded,
+                                      size: 15,
+                                    ),
+                                    label: const Text(
+                                      'Presensi Baru',
+                                      style: TextStyle(fontSize: 11),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -285,44 +496,59 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
                         ),
                         child: Text(
                           _error!,
-                          style: const TextStyle(color: Color(0xFF991B1B), fontSize: 11.5),
+                          style: const TextStyle(
+                            color: Color(0xFF991B1B),
+                            fontSize: 11,
+                          ),
                         ),
                       ),
                     ],
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 13),
                     if (_loadingRekap)
-                      const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+                      const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(24),
+                          child: CircularProgressIndicator(),
+                        ),
+                      )
                     else if (_rekapList.isNotEmpty) ...[
                       ModernSectionHeader(
                         title: 'Rekap Presensi Siswa',
-                        subtitle: 'Ketuk kartu siswa untuk lihat & ubah riwayat pertemuan',
-                        accentColor: AppTheme.secondary,
+                        subtitle:
+                            'Ketuk kartu siswa untuk lihat & koreksi per pertemuan',
+                        accentColor: AppTheme.emerald,
                         trailing: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 3.5,
+                          ),
                           decoration: BoxDecoration(
-                            color: AppTheme.secondary.withValues(alpha: 0.12),
+                            color: AppTheme.emerald.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
                             '${_rekapList.length} Siswa',
                             style: const TextStyle(
-                              fontSize: 10.5,
+                              fontSize: 10,
                               fontWeight: FontWeight.w700,
-                              color: AppTheme.secondary,
+                              color: AppTheme.emerald,
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       ..._rekapList.map((s) {
-                        final pct = num.tryParse('${s['persentase'] ?? 0}') ?? 0;
+                        final pct =
+                            num.tryParse('${s['persentase'] ?? 0}') ?? 0;
                         final color = _badgeColor(s['warna_kartu']?.toString());
                         return Container(
-                          margin: const EdgeInsets.only(bottom: 9),
+                          margin: const EdgeInsets.only(bottom: 8),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: Colors.white.withValues(alpha: 0.95),
                             borderRadius: BorderRadius.circular(15),
-                            border: Border.all(color: AppTheme.cardBorder),
+                            border: Border.all(
+                              color: color.withValues(alpha: 0.22),
+                            ),
                             boxShadow: AppTheme.softShadow(color),
                           ),
                           child: Material(
@@ -331,40 +557,52 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
                               borderRadius: BorderRadius.circular(15),
                               onTap: () => _openDetailSiswa(s),
                               child: Padding(
-                                padding: const EdgeInsets.all(12),
+                                padding: const EdgeInsets.all(11),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
                                       children: [
                                         Container(
-                                          width: 38,
-                                          height: 38,
+                                          width: 34,
+                                          height: 34,
                                           decoration: BoxDecoration(
-                                            color: color.withValues(alpha: 0.12),
+                                            gradient: LinearGradient(
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                              colors: [
+                                                color.withValues(alpha: 0.18),
+                                                color.withValues(alpha: 0.08),
+                                              ],
+                                            ),
                                             shape: BoxShape.circle,
-                                            border: Border.all(color: color.withValues(alpha: 0.25)),
+                                            border: Border.all(
+                                              color: color.withValues(
+                                                alpha: 0.3,
+                                              ),
+                                            ),
                                           ),
                                           alignment: Alignment.center,
                                           child: Text(
                                             s['initials']?.toString() ?? 'S',
                                             style: TextStyle(
-                                              fontSize: 12,
+                                              fontSize: 11,
                                               fontWeight: FontWeight.w800,
                                               color: color,
                                             ),
                                           ),
                                         ),
-                                        const SizedBox(width: 10),
+                                        const SizedBox(width: 9),
                                         Expanded(
                                           child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
                                               Text(
                                                 s['nama']?.toString() ?? '-',
                                                 style: const TextStyle(
                                                   fontWeight: FontWeight.w700,
-                                                  fontSize: 12.8,
+                                                  fontSize: 11.8,
                                                   color: AppTheme.ink,
                                                 ),
                                                 maxLines: 1,
@@ -373,7 +611,7 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
                                               Text(
                                                 'Total ${s['total_presensi'] ?? 0}× pertemuan tercatat',
                                                 style: const TextStyle(
-                                                  fontSize: 10.5,
+                                                  fontSize: 9.8,
                                                   color: AppTheme.muted,
                                                 ),
                                               ),
@@ -381,15 +619,21 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
                                           ),
                                         ),
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3.5,
+                                          ),
                                           decoration: BoxDecoration(
-                                            color: color.withValues(alpha: 0.12),
-                                            borderRadius: BorderRadius.circular(20),
+                                            color: color.withValues(
+                                              alpha: 0.12,
+                                            ),
+                                            borderRadius:
+                                                BorderRadius.circular(20),
                                           ),
                                           child: Text(
                                             '$pct%',
                                             style: TextStyle(
-                                              fontSize: 11,
+                                              fontSize: 10.5,
                                               fontWeight: FontWeight.w800,
                                               color: color,
                                             ),
@@ -397,27 +641,51 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
                                         ),
                                       ],
                                     ),
-                                    const SizedBox(height: 9),
+                                    const SizedBox(height: 8),
                                     ClipRRect(
                                       borderRadius: BorderRadius.circular(4),
                                       child: LinearProgressIndicator(
                                         value: (pct.clamp(0, 100)) / 100.0,
-                                        minHeight: 4.5,
+                                        minHeight: 4,
                                         backgroundColor: const Color(0xFFF1F5F9),
                                         color: color,
                                       ),
                                     ),
-                                    const SizedBox(height: 8),
+                                    const SizedBox(height: 7),
                                     Wrap(
                                       spacing: 5,
                                       runSpacing: 4,
                                       children: [
-                                        _PresensiStatusPill(code: 'H', count: s['hadir'] ?? 0, color: const Color(0xFF059669)),
-                                        _PresensiStatusPill(code: 'D', count: s['dispen'] ?? 0, color: const Color(0xFF2563EB)),
-                                        _PresensiStatusPill(code: 'I', count: s['izin'] ?? 0, color: const Color(0xFF0891B2)),
-                                        _PresensiStatusPill(code: 'S', count: s['sakit'] ?? 0, color: const Color(0xFFD97706)),
-                                        _PresensiStatusPill(code: 'A', count: s['alfa'] ?? 0, color: const Color(0xFFDC2626)),
-                                        _PresensiStatusPill(code: 'B', count: s['bolos'] ?? 0, color: const Color(0xFF7C3AED)),
+                                        _PresensiStatusPill(
+                                          code: 'H',
+                                          count: s['hadir'] ?? 0,
+                                          color: const Color(0xFF059669),
+                                        ),
+                                        _PresensiStatusPill(
+                                          code: 'D',
+                                          count: s['dispen'] ?? 0,
+                                          color: const Color(0xFF2563EB),
+                                        ),
+                                        _PresensiStatusPill(
+                                          code: 'I',
+                                          count: s['izin'] ?? 0,
+                                          color: const Color(0xFF0891B2),
+                                        ),
+                                        _PresensiStatusPill(
+                                          code: 'S',
+                                          count: s['sakit'] ?? 0,
+                                          color: const Color(0xFFD97706),
+                                        ),
+                                        _PresensiStatusPill(
+                                          code: 'A',
+                                          count: s['alfa'] ?? 0,
+                                          color: const Color(0xFFDC2626),
+                                        ),
+                                        _PresensiStatusPill(
+                                          code: 'B',
+                                          count: s['bolos'] ?? 0,
+                                          color: const Color(0xFF7C3AED),
+                                        ),
                                       ],
                                     ),
                                   ],
@@ -431,14 +699,16 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
                       const EmptyModernState(
                         icon: Icons.event_available_rounded,
                         title: 'Belum Ada Rekap Presensi',
-                        subtitle: 'Tekan tombol "Presensi Baru" untuk mulai mencatat kehadiran siswa per JP.',
-                        color: AppTheme.secondary,
+                        subtitle:
+                            'Tekan tombol "Presensi Baru" untuk mulai mencatat kehadiran siswa per JP.',
+                        color: AppTheme.emerald,
                       )
                     else
                       const EmptyModernState(
                         icon: Icons.fact_check_outlined,
                         title: 'Pilih Mata Pelajaran & Rombel',
-                        subtitle: 'Rekap kehadiran dan form input presensi baru akan tersedia setelah rombel dipilih.',
+                        subtitle:
+                            'Rekap kehadiran dan form input presensi baru akan tersedia setelah rombel dipilih.',
                         color: AppTheme.primary,
                       ),
                   ],
@@ -453,13 +723,17 @@ class _DetailPresensiSiswaScreen extends ConsumerStatefulWidget {
   const _DetailPresensiSiswaScreen({
     required this.siswaId,
     required this.namaSiswa,
+    required this.initials,
     required this.idRombel,
+    required this.namaRombel,
     required this.mapel,
   });
 
   final int siswaId;
   final String namaSiswa;
+  final String initials;
   final dynamic idRombel;
+  final String namaRombel;
   final String mapel;
 
   @override
@@ -472,6 +746,7 @@ class _DetailPresensiSiswaScreenState
   bool _loading = true;
   bool _changed = false;
   List<Map<String, dynamic>> _detail = [];
+  final Set<int> _updatingIds = {};
   String? _error;
 
   @override
@@ -486,7 +761,9 @@ class _DetailPresensiSiswaScreenState
       _error = null;
     });
     try {
-      final res = await ref.read(sismikRepositoryProvider).fetchPresensiDetailSiswa(
+      final res = await ref
+          .read(sismikRepositoryProvider)
+          .fetchPresensiDetailSiswa(
             siswaId: widget.siswaId,
             idRombel: widget.idRombel,
             mapel: widget.mapel,
@@ -510,24 +787,220 @@ class _DetailPresensiSiswaScreenState
     }
   }
 
-  Future<void> _updateStatus(int presensiId, String newStatus) async {
+  Future<void> _pickAndUpdateStatus(Map<String, dynamic> row) async {
+    final presensiId = (row['id'] as num?)?.toInt();
+    if (presensiId == null || _updatingIds.contains(presensiId)) return;
+    final current = row['presensi']?.toString().trim().toUpperCase() ?? '';
+    final tgl = row['tanggal_presensi']?.toString() ?? '-';
+    final jam = row['jam_ke_str']?.toString() ?? '-';
+
+    final chosen = await showAuroraOptionPickerModal<String>(
+      context: context,
+      title: 'Pilih Status Presensi',
+      subtitle: '${_formatTanggalId(tgl)} • $jam',
+      headerIcon: Icons.fact_check_rounded,
+      accentColor: AppTheme.emerald,
+      currentValue: current,
+      searchable: false,
+      options: _presensiStatusList
+          .map(
+            (m) => AuroraPickerOption<String>(
+              value: m.code,
+              badge: m.code,
+              label: m.label,
+              subtitle: m.description,
+              accentColor: m.color,
+            ),
+          )
+          .toList(),
+    );
+
+    if (chosen == null || chosen == current || !mounted) return;
+
+    setState(() => _updatingIds.add(presensiId));
     try {
       await ref.read(sismikRepositoryProvider).updatePresensiStatus(
             presensiId: presensiId,
-            status: newStatus,
+            status: chosen,
           );
       _changed = true;
-      await _load();
       if (mounted) {
+        setState(() {
+          row['presensi'] = chosen;
+          _updatingIds.remove(presensiId);
+        });
+        final meta = _metaForStatus(chosen);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Status diubah menjadi $newStatus')),
+          SnackBar(
+            content: Text(
+              'Presensi ${_formatTanggalId(tgl)} diubah ke ${meta.label} (${meta.code})',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+        setState(() => _updatingIds.remove(presensiId));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal memperbarui status: $e')),
+        );
       }
     }
+  }
+
+  Widget _buildSummaryBanner() {
+    final counts = <String, int>{
+      for (final m in _presensiStatusList) m.code: 0,
+    };
+    var totalRecorded = 0;
+    for (final d in _detail) {
+      final isEmpty = d['is_empty'] == true || d['id'] == null;
+      if (isEmpty) continue;
+      final code = d['presensi']?.toString().trim().toUpperCase() ?? '';
+      if (counts.containsKey(code)) {
+        counts[code] = (counts[code] ?? 0) + 1;
+        totalRecorded++;
+      }
+    }
+    final hadirEffective = (counts['H'] ?? 0) + (counts['D'] ?? 0);
+    final pct = totalRecorded > 0 ? (hadirEffective * 100 / totalRecorded) : 0.0;
+    final pctColor = pct >= 85
+        ? const Color(0xFF059669)
+        : (pct >= 70 ? const Color(0xFFD97706) : const Color(0xFFDC2626));
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF065F46), Color(0xFF0F766E), Color(0xFF0E7490)],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F766E).withValues(alpha: 0.28),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.35),
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  widget.initials,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.namaSiswa,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    Text(
+                      '${widget.mapel} • ${widget.namaRombel} • $totalRecorded pertemuan',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: Colors.white.withValues(alpha: 0.85),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '${pct.toStringAsFixed(0)}%',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: pctColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: (pct.clamp(0, 100)) / 100.0,
+              minHeight: 5,
+              backgroundColor: Colors.white.withValues(alpha: 0.2),
+              color: const Color(0xFF6EE7B7),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 5,
+            children: _presensiStatusList.map((m) {
+              final count = counts[m.code] ?? 0;
+              return Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 3.5,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: count > 0 ? 0.22 : 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.24),
+                  ),
+                ),
+                child: Text(
+                  '${m.code}: $count',
+                  style: TextStyle(
+                    fontSize: 9.8,
+                    fontWeight: count > 0 ? FontWeight.w800 : FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -539,70 +1012,347 @@ class _DetailPresensiSiswaScreenState
       },
       child: Scaffold(
         appBar: AuroraGlassAppBar(
-          title: widget.namaSiswa,
-          subtitle: 'Riwayat & Koreksi Kehadiran',
+          title: 'Detail Kehadiran',
+          subtitle: '${widget.mapel} • ${widget.namaRombel}',
           gradient: AppTheme.sismikGradient,
+          leading: AuroraGlassIconButton(
+            icon: Icons.arrow_back_ios_new_rounded,
+            onPressed: () => Navigator.of(context).pop(_changed),
+          ),
+          actions: [
+            AuroraGlassIconButton(
+              icon: Icons.refresh_rounded,
+              tooltip: 'Muat Ulang',
+              onPressed: _load,
+            ),
+          ],
         ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : _error != null
-                ? Center(child: Text(_error!))
-                : ListView.builder(
-                    padding: const EdgeInsets.all(14),
-                    itemCount: _detail.length,
-                    itemBuilder: (_, idx) {
-                      final d = _detail[idx];
-                      final isEmpty = d['is_empty'] == true || d['id'] == null;
-                      final status = d['presensi']?.toString() ?? '-';
-                      final tgl = d['tanggal_presensi']?.toString() ?? '-';
-                      final jamStr = d['jam_ke_str']?.toString() ?? '-';
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Text(
+                        _error!,
+                        style: const TextStyle(color: AppTheme.danger),
+                      ),
+                    ),
+                  )
+                : ResponsiveBodyFrame(
+                    child: _detail.isEmpty
+                        ? const EmptyModernState(
+                            icon: Icons.history_toggle_off_rounded,
+                            title: 'Belum Ada Riwayat Presensi',
+                            subtitle:
+                                'Pertemuan yang dicatat guru akan muncul di sini.',
+                            color: AppTheme.emerald,
+                          )
+                        : Column(
+                            children: [
+                              _buildSummaryBanner(),
+                              Expanded(
+                                child: ListView.separated(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    14,
+                                    4,
+                                    14,
+                                    24,
+                                  ),
+                                  itemCount: _detail.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(height: 8),
+                                  itemBuilder: (_, idx) {
+                                    final d = _detail[idx];
+                                    final isEmpty =
+                                        d['is_empty'] == true ||
+                                        d['id'] == null;
+                                    final status =
+                                        d['presensi']?.toString() ?? '-';
+                                    final meta = _metaForStatus(status);
+                                    final tgl =
+                                        d['tanggal_presensi']?.toString() ??
+                                        '-';
+                                    final jamStr =
+                                        d['jam_ke_str']?.toString() ?? '-';
+                                    final presensiId =
+                                        (d['id'] as num?)?.toInt();
+                                    final updating = presensiId != null &&
+                                        _updatingIds.contains(presensiId);
+                                    final accent = isEmpty
+                                        ? AppTheme.textMuted
+                                        : meta.color;
 
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        child: ListTile(
-                          title: Text(
-                            '$tgl • $jamStr',
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
-                          ),
-                          subtitle: Text(
-                            isEmpty
-                                ? 'Belum diisi presensi'
-                                : '${d['guru_pengajar'] ?? '-'} • ${d['nama_rombel'] ?? '-'}',
-                            style: const TextStyle(fontSize: 11),
-                          ),
-                          trailing: isEmpty
-                              ? const Chip(
-                                  label: Text('Kosong', style: TextStyle(fontSize: 10.5)),
-                                  visualDensity: VisualDensity.compact,
-                                )
-                              : DropdownButton<String>(
-                                  value: ['H', 'D', 'I', 'S', 'A', 'B'].contains(status)
-                                      ? status
-                                      : 'H',
-                                  underline: const SizedBox.shrink(),
-                                  items: const ['H', 'D', 'I', 'S', 'A', 'B']
-                                      .map(
-                                        (s) => DropdownMenuItem(
-                                          value: s,
-                                          child: Text(
-                                            s,
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 12.5,
+                                    return Container(
+                                      decoration: BoxDecoration(
+                                        color: Colors.white
+                                            .withValues(alpha: 0.96),
+                                        borderRadius: BorderRadius.circular(15),
+                                        border: Border.all(
+                                          color: accent.withValues(alpha: 0.24),
+                                        ),
+                                        boxShadow: AppTheme.softShadow(accent),
+                                      ),
+                                      child: Material(
+                                        color: Colors.transparent,
+                                        child: InkWell(
+                                          borderRadius:
+                                              BorderRadius.circular(15),
+                                          onTap: isEmpty
+                                              ? null
+                                              : () => _pickAndUpdateStatus(d),
+                                          child: IntrinsicHeight(
+                                            child: Row(
+                                              children: [
+                                                Container(
+                                                  width: 4.5,
+                                                  decoration: BoxDecoration(
+                                                    color: accent,
+                                                    borderRadius:
+                                                        const BorderRadius.horizontal(
+                                                      left: Radius.circular(15),
+                                                    ),
+                                                  ),
+                                                ),
+                                                Expanded(
+                                                  child: Padding(
+                                                    padding:
+                                                        const EdgeInsets.fromLTRB(
+                                                      11,
+                                                      10,
+                                                      11,
+                                                      10,
+                                                    ),
+                                                    child: Row(
+                                                      children: [
+                                                        Container(
+                                                          width: 32,
+                                                          height: 32,
+                                                          decoration:
+                                                              BoxDecoration(
+                                                            color: accent
+                                                                .withValues(
+                                                              alpha: 0.12,
+                                                            ),
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                              10,
+                                                            ),
+                                                          ),
+                                                          child: Icon(
+                                                            meta.icon,
+                                                            size: 16,
+                                                            color: accent,
+                                                          ),
+                                                        ),
+                                                        const SizedBox(width: 9),
+                                                        Expanded(
+                                                          child: Column(
+                                                            crossAxisAlignment:
+                                                                CrossAxisAlignment
+                                                                    .start,
+                                                            children: [
+                                                              Row(
+                                                                children: [
+                                                                  Flexible(
+                                                                    child: Text(
+                                                                      _formatTanggalId(
+                                                                        tgl,
+                                                                      ),
+                                                                      maxLines:
+                                                                          1,
+                                                                      overflow:
+                                                                          TextOverflow
+                                                                              .ellipsis,
+                                                                      style:
+                                                                          const TextStyle(
+                                                                        fontSize:
+                                                                            11.5,
+                                                                        fontWeight:
+                                                                            FontWeight
+                                                                                .w700,
+                                                                        color: AppTheme
+                                                                            .textPrimary,
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                                  const SizedBox(
+                                                                    width: 6,
+                                                                  ),
+                                                                  Container(
+                                                                    padding:
+                                                                        const EdgeInsets
+                                                                            .symmetric(
+                                                                      horizontal:
+                                                                          6,
+                                                                      vertical:
+                                                                          1.5,
+                                                                    ),
+                                                                    decoration:
+                                                                        BoxDecoration(
+                                                                      color: const Color(
+                                                                        0xFFF1F5F9,
+                                                                      ),
+                                                                      borderRadius:
+                                                                          BorderRadius
+                                                                              .circular(
+                                                                        6,
+                                                                      ),
+                                                                    ),
+                                                                    child: Text(
+                                                                      jamStr,
+                                                                      style:
+                                                                          const TextStyle(
+                                                                        fontSize:
+                                                                            9.2,
+                                                                        fontWeight:
+                                                                            FontWeight
+                                                                                .w700,
+                                                                        color: AppTheme
+                                                                            .textSecondary,
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                                ],
+                                                              ),
+                                                              const SizedBox(
+                                                                height: 3,
+                                                              ),
+                                                              Text(
+                                                                isEmpty
+                                                                    ? 'Pertemuan kosong / belum tercatat'
+                                                                    : '${d['guru_pengajar'] ?? '-'} • ${d['nama_rombel'] ?? '-'}',
+                                                                maxLines: 1,
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
+                                                                style:
+                                                                    const TextStyle(
+                                                                  fontSize:
+                                                                      9.8,
+                                                                  color: AppTheme
+                                                                      .textSecondary,
+                                                                ),
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                        const SizedBox(width: 8),
+                                                        if (isEmpty)
+                                                          Container(
+                                                            padding:
+                                                                const EdgeInsets
+                                                                    .symmetric(
+                                                              horizontal: 8,
+                                                              vertical: 4,
+                                                            ),
+                                                            decoration:
+                                                                BoxDecoration(
+                                                              color: const Color(
+                                                                0xFFF1F5F9,
+                                                              ),
+                                                              borderRadius:
+                                                                  BorderRadius
+                                                                      .circular(
+                                                                8,
+                                                              ),
+                                                            ),
+                                                            child: const Text(
+                                                              '-',
+                                                              style: TextStyle(
+                                                                fontSize: 10.5,
+                                                                color: AppTheme
+                                                                    .muted,
+                                                              ),
+                                                            ),
+                                                          )
+                                                        else
+                                                          Container(
+                                                            padding:
+                                                                const EdgeInsets
+                                                                    .symmetric(
+                                                              horizontal: 9,
+                                                              vertical: 6,
+                                                            ),
+                                                            decoration:
+                                                                BoxDecoration(
+                                                              color: accent
+                                                                  .withValues(
+                                                                alpha: 0.12,
+                                                              ),
+                                                              borderRadius:
+                                                                  BorderRadius
+                                                                      .circular(
+                                                                10,
+                                                              ),
+                                                              border:
+                                                                  Border.all(
+                                                                color: accent
+                                                                    .withValues(
+                                                                  alpha: 0.4,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                            child: updating
+                                                                ? SizedBox(
+                                                                    width: 14,
+                                                                    height: 14,
+                                                                    child:
+                                                                        CircularProgressIndicator(
+                                                                      strokeWidth:
+                                                                          2,
+                                                                      color:
+                                                                          accent,
+                                                                    ),
+                                                                  )
+                                                                : Row(
+                                                                    mainAxisSize:
+                                                                        MainAxisSize
+                                                                            .min,
+                                                                    children: [
+                                                                      Text(
+                                                                        '${meta.code} • ${meta.label}',
+                                                                        style:
+                                                                            TextStyle(
+                                                                          fontSize:
+                                                                              10.2,
+                                                                          fontWeight:
+                                                                              FontWeight.w800,
+                                                                          color:
+                                                                              accent,
+                                                                        ),
+                                                                      ),
+                                                                      const SizedBox(
+                                                                        width:
+                                                                            3,
+                                                                      ),
+                                                                      Icon(
+                                                                        Icons
+                                                                            .expand_more_rounded,
+                                                                        size:
+                                                                            14,
+                                                                        color:
+                                                                            accent,
+                                                                      ),
+                                                                    ],
+                                                                  ),
+                                                          ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
                                             ),
                                           ),
                                         ),
-                                      )
-                                      .toList(),
-                                  onChanged: (val) {
-                                    if (val != null && val != status) {
-                                      _updateStatus((d['id'] as num).toInt(), val);
-                                    }
+                                      ),
+                                    );
                                   },
                                 ),
-                        ),
-                      );
-                    },
+                              ),
+                            ],
+                          ),
                   ),
       ),
     );
@@ -614,165 +1364,474 @@ class _BuatPresensiScreen extends ConsumerStatefulWidget {
     required this.idRombel,
     required this.namaRombel,
     required this.mapel,
+    this.tipeRombel = 'reguler',
+    required this.minDate,
+    required this.maxDate,
+    this.periodLabel,
   });
 
   final dynamic idRombel;
   final String namaRombel;
   final String mapel;
+  final String tipeRombel;
+  final String minDate;
+  final String maxDate;
+  final String? periodLabel;
 
   @override
-  ConsumerState<_BuatPresensiScreen> createState() => _BuatPresensiScreenState();
+  ConsumerState<_BuatPresensiScreen> createState() =>
+      _BuatPresensiScreenState();
 }
 
 class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
-  DateTime _selectedDate = DateTime.now();
-  List<Map<String, dynamic>> _jpBlocks = [];
+  String _selectedDateStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+  List<String> _tanggalAktif = [];
+  Set<String> _tanggalAktifSet = {};
+  List<Map<String, dynamic>> _jpList = [];
   Map<String, dynamic>? _selectedJp;
-  final _manualJamCtrl = TextEditingController(text: '1,2');
+  List<int> _manualJam = [1, 2];
 
-  List<Map<String, dynamic>> _siswaList = [];
+  List<Map<String, dynamic>> _siswa = [];
   final Map<String, String> _statusByNisn = {};
-  bool _loadingJp = true;
-  bool _loadingSiswa = true;
-  bool _alreadySaved = false;
-  bool _saving = false;
 
-  String get _tanggalStr => DateFormat('yyyy-MM-dd').format(_selectedDate);
+  bool _loadingInit = true;
+  bool _loadingJp = false;
+  bool _loadingExisting = false;
+  bool _saving = false;
+  bool _hasExistingRecord = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    _initData();
+    _initScreen();
   }
 
-  @override
-  void dispose() {
-    _manualJamCtrl.dispose();
-    super.dispose();
+  String _pickDefaultDate(List<String> activeDates) {
+    final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    if (activeDates.isEmpty) return todayStr;
+    if (activeDates.contains(todayStr)) return todayStr;
+    String? latestPast;
+    for (final d in activeDates) {
+      if (d.compareTo(todayStr) <= 0) {
+        latestPast = d;
+      }
+    }
+    return latestPast ?? activeDates.first;
   }
 
-  Future<void> _initData() async {
-    await Future.wait([_loadJpForDate(), _loadSiswa()]);
-  }
-
-  Future<void> _loadJpForDate() async {
-    setState(() => _loadingJp = true);
+  Future<void> _initScreen() async {
+    setState(() {
+      _loadingInit = true;
+      _error = null;
+    });
     try {
-      final blocks = await ref.read(sismikRepositoryProvider).fetchJpUntukTanggal(
-            idRombel: widget.idRombel,
-            mapel: widget.mapel,
-            tanggal: _tanggalStr,
-          );
+      final repo = ref.read(sismikRepositoryProvider);
+      final results = await Future.wait([
+        repo.fetchTanggalAktifPresensi(
+          idRombel: widget.idRombel,
+          mapel: widget.mapel,
+          tipe: widget.tipeRombel,
+          min: widget.minDate,
+          max: widget.maxDate,
+        ),
+        repo.fetchGuruSection(
+          '/guru/presensi/siswa',
+          'sismik:guru:presensi_siswa:${widget.idRombel}:${widget.mapel}',
+          query: {'id_rombel': widget.idRombel, 'mapel': widget.mapel},
+        ),
+      ]);
+
+      final activeDates = List<String>.from(results[0] as List<String>)..sort();
+      final siswaRes = results[1] as dynamic;
+      final siswaRaw = (siswaRes.data['siswa'] as List? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
+
+      final initialDate = _pickDefaultDate(activeDates);
+
+      if (!mounted) return;
+      setState(() {
+        _tanggalAktif = activeDates;
+        _tanggalAktifSet = activeDates.toSet();
+        _selectedDateStr = initialDate;
+        _siswa = siswaRaw;
+        for (final s in siswaRaw) {
+          final nisn = s['nisn']?.toString() ?? '';
+          if (nisn.isNotEmpty) {
+            _statusByNisn[nisn] = 'H';
+          }
+        }
+        _loadingInit = false;
+      });
+      await _loadJpUntukTanggal();
+    } catch (e) {
       if (mounted) {
         setState(() {
-          _jpBlocks = blocks;
-          _selectedJp = blocks.isNotEmpty ? blocks.first : null;
-          _loadingJp = false;
+          _loadingInit = false;
+          _error = e.toString();
         });
-        await _checkExistingForDate();
       }
-    } catch (_) {
-      if (mounted) setState(() => _loadingJp = false);
     }
   }
 
-  String _currentJamKe() {
+  String _currentJamCommaString() {
     if (_selectedJp != null) {
       final list = _selectedJp!['jam_list'] as List?;
       if (list != null && list.isNotEmpty) {
         return list.join(',');
       }
     }
-    return _manualJamCtrl.text.trim();
+    if (_manualJam.isNotEmpty) {
+      final sorted = [..._manualJam]..sort();
+      return sorted.join(',');
+    }
+    return '';
   }
 
-  Future<void> _loadSiswa() async {
-    setState(() => _loadingSiswa = true);
+  String _currentJamDisplayText() {
+    if (_selectedJp != null) {
+      return _selectedJp!['jam_text']?.toString() ??
+          'Jam ke-${_currentJamCommaString()}';
+    }
+    if (_manualJam.isNotEmpty) {
+      final sorted = [..._manualJam]..sort();
+      return 'Jam ke-${sorted.join(', ')}';
+    }
+    return 'Pilih Jam Pelajaran';
+  }
+
+  Future<void> _loadJpUntukTanggal() async {
+    setState(() {
+      _loadingJp = true;
+      _jpList = [];
+      _selectedJp = null;
+      _hasExistingRecord = false;
+    });
     try {
-      final res = await ref.read(sismikRepositoryProvider).fetchGuruSection(
-        '/guru/presensi/siswa',
-        'sismik:guru:presensi_siswa:${widget.idRombel}:${widget.mapel}',
-        query: {
-          'id_rombel': widget.idRombel,
-          'mapel': widget.mapel,
-          'tanggal': _tanggalStr,
-          'jam_ke': _currentJamKe(),
-        },
-      );
-      final raw = (res.data['siswa'] as List? ?? const [])
-          .whereType<Map<String, dynamic>>()
-          .toList();
+      final list = await ref
+          .read(sismikRepositoryProvider)
+          .fetchJpUntukTanggal(
+            idRombel: widget.idRombel,
+            mapel: widget.mapel,
+            tipe: widget.tipeRombel,
+            tanggal: _selectedDateStr,
+          );
+      if (!mounted) return;
+      setState(() {
+        _jpList = list;
+        _selectedJp = list.isNotEmpty ? list.first : null;
+        _loadingJp = false;
+      });
+      await _loadExistingData();
+    } catch (_) {
       if (mounted) {
         setState(() {
-          _siswaList = raw;
-          for (final s in raw) {
-            final nisn = s['nisn']?.toString() ?? '';
-            final ex = (s['existing_presensi'] as Map?)?['presensi']?.toString();
-            _statusByNisn[nisn] = ex ?? 'H';
-          }
-          _loadingSiswa = false;
+          _loadingJp = false;
+          _jpList = [];
+          _selectedJp = null;
         });
-        await _checkExistingForDate();
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loadingSiswa = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
       }
     }
   }
 
-  Future<void> _checkExistingForDate() async {
-    final jam = _currentJamKe();
-    if (jam.isEmpty) return;
+  Future<void> _loadExistingData() async {
+    final jamStr = _currentJamCommaString();
+    if (jamStr.isEmpty || _siswa.isEmpty) return;
+    setState(() => _loadingExisting = true);
     try {
-      final res = await ref.read(sismikRepositoryProvider).fetchDataPresensiTanggal(
+      final res = await ref
+          .read(sismikRepositoryProvider)
+          .fetchDataPresensiTanggal(
             idRombel: widget.idRombel,
             mapel: widget.mapel,
-            tanggal: _tanggalStr,
-            jam: jam,
+            tipe: widget.tipeRombel,
+            tanggal: _selectedDateStr,
+            jam: jamStr,
           );
       final ada = res['ada'] == true;
       final raw = res['data'];
-      if (mounted) {
-        setState(() {
-          _alreadySaved = ada;
-          if (ada && raw is Map) {
-            for (final s in _siswaList) {
-              final sid = s['id']?.toString() ?? '';
-              final nisn = s['nisn']?.toString() ?? '';
-              final rec = raw[sid] ?? raw[nisn];
-              if (rec is Map && rec['presensi'] != null) {
-                _statusByNisn[nisn] = rec['presensi'].toString();
-              } else if (rec is String) {
-                _statusByNisn[nisn] = rec;
-              }
+      if (!mounted) return;
+      setState(() {
+        _hasExistingRecord = ada;
+        if (ada && raw is Map) {
+          for (final s in _siswa) {
+            final sid = s['id']?.toString() ?? '';
+            final nisn = s['nisn']?.toString() ?? '';
+            final rec = raw[sid] ?? raw[nisn];
+            if (rec is Map && rec['presensi'] != null) {
+              _statusByNisn[nisn] = rec['presensi'].toString();
             }
           }
-        });
-      }
-    } catch (_) {}
+        } else {
+          for (final s in _siswa) {
+            final nisn = s['nisn']?.toString() ?? '';
+            if (nisn.isNotEmpty) _statusByNisn[nisn] = 'H';
+          }
+        }
+        _loadingExisting = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingExisting = false);
+    }
   }
 
-  Future<void> _pickDate() async {
+  Future<void> _openScheduledDatesModal() async {
+    if (_tanggalAktif.isEmpty) {
+      await _pickCalendarDate();
+      return;
+    }
+    final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final ordered = _tanggalAktif.reversed.toList();
+    final chosen = await showAuroraOptionPickerModal<String>(
+      context: context,
+      title: 'Pilih Tanggal Jadwal Aktif',
+      subtitle:
+          '${widget.mapel} • ${widget.namaRombel} (${ordered.length} pertemuan)',
+      headerIcon: Icons.event_available_rounded,
+      accentColor: AppTheme.emerald,
+      currentValue: _selectedDateStr,
+      options: ordered.map((d) {
+        final isToday = d == todayStr;
+        final isFuture = d.compareTo(todayStr) > 0;
+        return AuroraPickerOption<String>(
+          value: d,
+          label: _formatTanggalId(d),
+          subtitle: isToday
+              ? '$d • Hari Ini'
+              : (isFuture ? '$d • Jadwal Mendatang' : '$d • Pertemuan Terjadwal'),
+          icon: isToday ? Icons.today_rounded : Icons.calendar_today_rounded,
+          accentColor: isToday
+              ? const Color(0xFF059669)
+              : (isFuture ? AppTheme.primaryBlue : const Color(0xFF0891B2)),
+        );
+      }).toList(),
+    );
+
+    if (chosen != null && chosen != _selectedDateStr && mounted) {
+      setState(() => _selectedDateStr = chosen);
+      await _loadJpUntukTanggal();
+    }
+  }
+
+  Future<void> _pickCalendarDate() async {
+    final minDt = DateTime.tryParse(widget.minDate) ?? DateTime(2024);
+    final maxDt = DateTime.tryParse(widget.maxDate) ?? DateTime(2030);
+    var initial = DateTime.tryParse(_selectedDateStr) ?? DateTime.now();
+    if (initial.isBefore(minDt)) initial = minDt;
+    if (initial.isAfter(maxDt)) initial = maxDt;
+
     final picked = await showDatePicker(
       context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(DateTime.now().year - 1),
-      lastDate: DateTime.now().add(const Duration(days: 7)),
+      initialDate: initial,
+      firstDate: minDt,
+      lastDate: maxDt,
+      selectableDayPredicate: _tanggalAktifSet.isEmpty
+          ? null
+          : (dt) =>
+              _tanggalAktifSet.contains(DateFormat('yyyy-MM-dd').format(dt)),
     );
-    if (picked != null) {
-      setState(() => _selectedDate = picked);
-      await _loadJpForDate();
+    if (picked != null && mounted) {
+      final newStr = DateFormat('yyyy-MM-dd').format(picked);
+      setState(() => _selectedDateStr = newStr);
+      await _loadJpUntukTanggal();
+    }
+  }
+
+  Future<void> _openManualJamModal() async {
+    final selected = Set<int>.from(_manualJam);
+    final result = await showModalBottomSheet<List<int>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return Container(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 22),
+              decoration: const BoxDecoration(
+                color: Color(0xFFF7FAFF),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppTheme.textMuted.withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD97706).withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: const Icon(
+                          Icons.schedule_rounded,
+                          size: 18,
+                          color: Color(0xFFD97706),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Pilih Jam Pelajaran (1 - 11)',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              'Pilih satu atau lebih jam untuk pertemuan di luar jadwal',
+                              style: TextStyle(
+                                fontSize: 10.2,
+                                color: AppTheme.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 4,
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      childAspectRatio: 1.9,
+                    ),
+                    itemCount: 11,
+                    itemBuilder: (_, idx) {
+                      final jp = idx + 1;
+                      final active = selected.contains(jp);
+                      return InkWell(
+                        onTap: () {
+                          setModalState(() {
+                            if (active) {
+                              selected.remove(jp);
+                            } else {
+                              selected.add(jp);
+                            }
+                          });
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 140),
+                          decoration: BoxDecoration(
+                            gradient: active
+                                ? const LinearGradient(
+                                    colors: [
+                                      Color(0xFF059669),
+                                      Color(0xFF0D9488),
+                                    ],
+                                  )
+                                : null,
+                            color: active ? null : Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: active
+                                  ? Colors.transparent
+                                  : AppTheme.border,
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (active) ...[
+                                const Icon(
+                                  Icons.check_rounded,
+                                  size: 13,
+                                  color: Colors.white,
+                                ),
+                                const SizedBox(width: 3),
+                              ],
+                              Text(
+                                'Jam $jp',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: active
+                                      ? Colors.white
+                                      : AppTheme.textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: selected.isEmpty
+                        ? null
+                        : () {
+                            final sorted = selected.toList()..sort();
+                            Navigator.of(ctx).pop(sorted);
+                          },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppTheme.emerald,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                    ),
+                    icon: const Icon(Icons.check_circle_rounded, size: 17),
+                    label: Text(
+                      selected.isEmpty
+                          ? 'Pilih minimal 1 jam'
+                          : 'Terapkan Jam (${(selected.toList()..sort()).join(', ')})',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (result != null && result.isNotEmpty && mounted) {
+      setState(() => _manualJam = result);
+      await _loadExistingData();
     }
   }
 
   Future<void> _save() async {
-    final jamKe = _currentJamKe();
-    if (_siswaList.isEmpty || jamKe.isEmpty) return;
+    final jamKe = _currentJamCommaString();
+    if (jamKe.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pilih jam pelajaran terlebih dahulu')),
+      );
+      return;
+    }
     setState(() => _saving = true);
     try {
-      final payloadList = _siswaList.map((s) {
+      final data = _siswa.map((s) {
         final nisn = s['nisn']?.toString() ?? '';
         return {
           'siswa_id': s['id'],
@@ -782,165 +1841,746 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
         };
       }).toList();
 
-      final res = await ref.read(sismikRepositoryProvider).submitPresensi(
+      final result = await ref.read(sismikRepositoryProvider).submitPresensi(
             mataPelajaran: widget.mapel,
             idRombel: widget.idRombel,
             jamKe: jamKe,
-            tanggal: _tanggalStr,
-            data: payloadList,
+            tanggal: _selectedDateStr,
+            data: data,
           );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              res.syncedImmediately
-                  ? 'Presensi berhasil disimpan.'
-                  : 'Offline: presensi masuk antrean sync otomatis.',
+              result.syncedImmediately
+                  ? 'Presensi berhasil disimpan ke server'
+                  : 'Tersimpan offline & masuk antrean sinkronisasi',
             ),
+            behavior: SnackBarBehavior.floating,
           ),
         );
         Navigator.of(context).pop(true);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal menyimpan presensi: $e')),
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
+  Map<String, int> _statusCounts() {
+    final map = <String, int>{for (final m in _presensiStatusList) m.code: 0};
+    for (final s in _siswa) {
+      final nisn = s['nisn']?.toString() ?? '';
+      final code = _statusByNisn[nisn] ?? 'H';
+      map[code] = (map[code] ?? 0) + 1;
+    }
+    return map;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isScheduledDate = _tanggalAktifSet.contains(_selectedDateStr);
+    final counts = _statusCounts();
+
     return Scaffold(
       appBar: AuroraGlassAppBar(
         title: '${widget.mapel} • ${widget.namaRombel}',
-        subtitle: 'Catat Kehadiran Pertemuan Baru',
+        subtitle: widget.periodLabel ?? 'Catat Kehadiran Pertemuan',
         gradient: AppTheme.sismikGradient,
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: TextButton(
-              style: TextButton.styleFrom(
-                backgroundColor: Colors.white.withValues(alpha: 0.16),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          TextButton.icon(
+            onPressed: _siswa.isEmpty
+                ? null
+                : () {
+                    setState(() {
+                      for (final s in _siswa) {
+                        final nisn = s['nisn']?.toString() ?? '';
+                        if (nisn.isNotEmpty) _statusByNisn[nisn] = 'H';
+                      }
+                    });
+                  },
+            icon: const Icon(
+              Icons.done_all_rounded,
+              size: 16,
+              color: Colors.white,
+            ),
+            label: const Text(
+              'Semua H',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
               ),
-              onPressed: () {
-                setState(() {
-                  for (final s in _siswaList) {
-                    _statusByNisn[s['nisn']?.toString() ?? ''] = 'H';
-                  }
-                });
-              },
-              child: const Text('Semua H', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
             ),
           ),
         ],
       ),
-      body: _loadingSiswa
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(14),
-              children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: _pickDate,
-                                icon: const Icon(Icons.calendar_today, size: 15),
-                                label: Text(_tanggalStr, style: const TextStyle(fontSize: 12)),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            if (_alreadySaved)
-                              Chip(
-                                label: const Text('Sudah Tersimpan (Edit)', style: TextStyle(fontSize: 10.5)),
-                                backgroundColor: Colors.teal.shade50,
-                                visualDensity: VisualDensity.compact,
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        if (_loadingJp)
-                          const LinearProgressIndicator()
-                        else if (_jpBlocks.isNotEmpty)
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: _jpBlocks.map((b) {
-                              final selected = _selectedJp == b;
-                              return ChoiceChip(
-                                label: Text(
-                                  'JP ${b['jam_text']} (${b['jam_waktu'] ?? ''})',
-                                  style: const TextStyle(fontSize: 11),
-                                ),
-                                selected: selected,
-                                visualDensity: VisualDensity.compact,
-                                onSelected: (_) {
-                                  setState(() => _selectedJp = b);
-                                  _checkExistingForDate();
-                                },
-                              );
-                            }).toList(),
-                          )
-                        else
-                          TextField(
-                            controller: _manualJamCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Jam Pelajaran (Manual, mis. 1,2)',
-                            ),
-                          ),
-                      ],
+      bottomNavigationBar: _loadingInit || _siswa.isEmpty
+          ? null
+          : SafeArea(
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.96),
+                  border: Border(
+                    top: BorderSide(
+                      color: AppTheme.border.withValues(alpha: 0.8),
                     ),
                   ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x140F172A),
+                      blurRadius: 12,
+                      offset: Offset(0, -3),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                ..._siswaList.map((s) {
-                  final nisn = s['nisn']?.toString() ?? '';
-                  final nama = s['nama']?.toString() ?? '-';
-                  final current = _statusByNisn[nisn] ?? 'H';
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Row(
+                  children: [
+                    Expanded(
                       child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            nama,
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                            _formatTanggalId(_selectedDateStr),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.textPrimary,
+                            ),
                           ),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 6,
-                            children: ['H', 'D', 'I', 'S', 'A', 'B'].map((code) {
-                              return ChoiceChip(
-                                label: Text(code, style: const TextStyle(fontSize: 11)),
-                                selected: current == code,
-                                visualDensity: VisualDensity.compact,
-                                onSelected: (_) => setState(() => _statusByNisn[nisn] = code),
-                              );
-                            }).toList(),
+                          Text(
+                            '${_currentJamDisplayText()} • ${_siswa.length} siswa',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 9.8,
+                              color: AppTheme.textSecondary,
+                            ),
                           ),
                         ],
                       ),
                     ),
-                  );
-                }),
-                const SizedBox(height: 14),
-                FilledButton.icon(
-                  onPressed: _saving ? null : _save,
-                  icon: const Icon(Icons.save_outlined, size: 18),
-                  label: Text(
-                    _saving ? 'Menyimpan...' : 'Simpan Presensi (${_siswaList.length} Siswa)',
+                    const SizedBox(width: 10),
+                    FilledButton.icon(
+                      onPressed: _saving ? null : _save,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.emerald,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 11,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: _saving
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.save_rounded, size: 16),
+                      label: Text(
+                        _saving
+                            ? 'Menyimpan...'
+                            : (_hasExistingRecord
+                                ? 'Perbarui Presensi'
+                                : 'Simpan Presensi'),
+                        style: const TextStyle(
+                          fontSize: 11.8,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+      body: _loadingInit
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Text(
+                      _error!,
+                      style: const TextStyle(color: AppTheme.danger),
+                    ),
+                  ),
+                )
+              : ResponsiveBodyFrame(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+                    children: [
+                      // Aurora Schedule & JP Picker Card
+                      Container(
+                        padding: const EdgeInsets.all(13),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.96),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: AppTheme.emerald.withValues(alpha: 0.25),
+                          ),
+                          boxShadow: AppTheme.softShadow(AppTheme.emerald),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: _openScheduledDatesModal,
+                                    borderRadius: BorderRadius.circular(13),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 11,
+                                        vertical: 9,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF0FDF4),
+                                        borderRadius: BorderRadius.circular(13),
+                                        border: Border.all(
+                                          color: AppTheme.emerald.withValues(
+                                            alpha: 0.35,
+                                          ),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            width: 30,
+                                            height: 30,
+                                            decoration: BoxDecoration(
+                                              color: AppTheme.emerald
+                                                  .withValues(alpha: 0.14),
+                                              borderRadius:
+                                                  BorderRadius.circular(9),
+                                            ),
+                                            child: const Icon(
+                                              Icons.calendar_month_rounded,
+                                              size: 16,
+                                              color: AppTheme.emerald,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 9),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
+                                                  children: [
+                                                    const Text(
+                                                      'Tanggal Pertemuan',
+                                                      style: TextStyle(
+                                                        fontSize: 9.2,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: AppTheme
+                                                            .textSecondary,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 5),
+                                                    Container(
+                                                      padding:
+                                                          const EdgeInsets
+                                                              .symmetric(
+                                                        horizontal: 5,
+                                                        vertical: 1,
+                                                      ),
+                                                      decoration: BoxDecoration(
+                                                        color: isScheduledDate
+                                                            ? AppTheme.emerald
+                                                                .withValues(
+                                                                alpha: 0.14,
+                                                              )
+                                                            : const Color(
+                                                                0xFFFEF3C7,
+                                                              ),
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(6),
+                                                      ),
+                                                      child: Text(
+                                                        isScheduledDate
+                                                            ? 'Terjadwal'
+                                                            : 'Di luar jadwal',
+                                                        style: TextStyle(
+                                                          fontSize: 8.2,
+                                                          fontWeight:
+                                                              FontWeight.w800,
+                                                          color: isScheduledDate
+                                                              ? AppTheme.emerald
+                                                              : const Color(
+                                                                  0xFFB45309,
+                                                                ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  _formatTanggalId(
+                                                    _selectedDateStr,
+                                                  ),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontSize: 11.8,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: AppTheme.textPrimary,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const Icon(
+                                            Icons.unfold_more_rounded,
+                                            size: 16,
+                                            color: AppTheme.emerald,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Tooltip(
+                                  message: 'Buka Kalender',
+                                  child: InkWell(
+                                    onTap: _pickCalendarDate,
+                                    borderRadius: BorderRadius.circular(13),
+                                    child: Container(
+                                      height: 50,
+                                      width: 46,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF8FAFC),
+                                        borderRadius: BorderRadius.circular(13),
+                                        border: Border.all(
+                                          color: AppTheme.border,
+                                        ),
+                                      ),
+                                      child: const Icon(
+                                        Icons.date_range_rounded,
+                                        size: 18,
+                                        color: AppTheme.primaryBlue,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 11),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  _jpList.isNotEmpty
+                                      ? 'Jam Pelajaran Sesuai Jadwal Aktif'
+                                      : 'Jam Pelajaran Pertemuan',
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.textSecondary,
+                                  ),
+                                ),
+                                if (_loadingJp)
+                                  const SizedBox(
+                                    width: 13,
+                                    height: 13,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 7),
+                            if (_jpList.isNotEmpty)
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: _jpList.map((b) {
+                                  final selected = identical(_selectedJp, b) ||
+                                      _selectedJp?['jam_text'] == b['jam_text'];
+                                  final jamWaktu =
+                                      b['jam_waktu']?.toString() ?? '';
+                                  return InkWell(
+                                    onTap: () {
+                                      setState(() => _selectedJp = b);
+                                      _loadExistingData();
+                                    },
+                                    borderRadius: BorderRadius.circular(13),
+                                    child: AnimatedContainer(
+                                      duration:
+                                          const Duration(milliseconds: 160),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        gradient: selected
+                                            ? const LinearGradient(
+                                                colors: [
+                                                  Color(0xFF059669),
+                                                  Color(0xFF0D9488),
+                                                ],
+                                              )
+                                            : null,
+                                        color: selected
+                                            ? null
+                                            : const Color(0xFFF8FAFC),
+                                        borderRadius: BorderRadius.circular(13),
+                                        border: Border.all(
+                                          color: selected
+                                              ? Colors.transparent
+                                              : AppTheme.emerald.withValues(
+                                                  alpha: 0.3,
+                                                ),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            selected
+                                                ? Icons.check_circle_rounded
+                                                : Icons.schedule_rounded,
+                                            size: 14,
+                                            color: selected
+                                                ? Colors.white
+                                                : AppTheme.emerald,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                b['jam_text']?.toString() ??
+                                                    '-',
+                                                style: TextStyle(
+                                                  fontSize: 11.2,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: selected
+                                                      ? Colors.white
+                                                      : AppTheme.textPrimary,
+                                                ),
+                                              ),
+                                              if (jamWaktu.isNotEmpty)
+                                                Text(
+                                                  jamWaktu,
+                                                  style: TextStyle(
+                                                    fontSize: 9.2,
+                                                    color: selected
+                                                        ? Colors.white
+                                                            .withValues(
+                                                            alpha: 0.88,
+                                                          )
+                                                        : AppTheme
+                                                            .textSecondary,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              )
+                            else
+                              InkWell(
+                                onTap: _openManualJamModal,
+                                borderRadius: BorderRadius.circular(13),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 11,
+                                    vertical: 9,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFFBEB),
+                                    borderRadius: BorderRadius.circular(13),
+                                    border: Border.all(
+                                      color: const Color(0xFFFDE68A),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.schedule_rounded,
+                                        size: 17,
+                                        color: Color(0xFFD97706),
+                                      ),
+                                      const SizedBox(width: 9),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              _currentJamDisplayText(),
+                                              style: const TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: Color(0xFF92400E),
+                                              ),
+                                            ),
+                                            const Text(
+                                              'Tidak ada jadwal di tanggal ini — ketuk untuk pilih Jam 1–11',
+                                              style: TextStyle(
+                                                fontSize: 9.5,
+                                                color: Color(0xFFB45309),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const Icon(
+                                        Icons.unfold_more_rounded,
+                                        size: 16,
+                                        color: Color(0xFFD97706),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            const SizedBox(height: 10),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _hasExistingRecord
+                                    ? const Color(0xFFECFDF5)
+                                    : const Color(0xFFEFF6FF),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: _hasExistingRecord
+                                      ? AppTheme.emerald.withValues(alpha: 0.35)
+                                      : AppTheme.primaryBlue.withValues(
+                                          alpha: 0.25,
+                                        ),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    _hasExistingRecord
+                                        ? Icons.edit_note_rounded
+                                        : Icons.fiber_new_rounded,
+                                    size: 15,
+                                    color: _hasExistingRecord
+                                        ? AppTheme.emerald
+                                        : AppTheme.primaryBlue,
+                                  ),
+                                  const SizedBox(width: 7),
+                                  Expanded(
+                                    child: Text(
+                                      _loadingExisting
+                                          ? 'Memeriksa data tersimpan...'
+                                          : (_hasExistingRecord
+                                              ? 'Presensi tanggal & jam ini sudah tercatat (Mode Perbarui)'
+                                              : 'Pertemuan baru • Belum tercatat di server'),
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: _hasExistingRecord
+                                            ? const Color(0xFF065F46)
+                                            : const Color(0xFF1E40AF),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 5,
+                              runSpacing: 4,
+                              children: _presensiStatusList.map((m) {
+                                return _PresensiStatusPill(
+                                  code: m.code,
+                                  count: counts[m.code] ?? 0,
+                                  color: m.color,
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      ..._siswa.map((s) {
+                        final nisn = s['nisn']?.toString() ?? '';
+                        final nama = s['nama']?.toString() ?? '-';
+                        final selected = _statusByNisn[nisn] ?? 'H';
+                        final activeMeta = _metaForStatus(selected);
+                        final initials = nama.trim().isNotEmpty
+                            ? nama
+                                .trim()
+                                .split(RegExp(r'\s+'))
+                                .take(2)
+                                .map((p) => p[0].toUpperCase())
+                                .join()
+                            : 'S';
+
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(11),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.96),
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(
+                              color: activeMeta.color.withValues(alpha: 0.25),
+                            ),
+                            boxShadow: AppTheme.softShadow(activeMeta.color),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 30,
+                                    height: 30,
+                                    decoration: BoxDecoration(
+                                      color: activeMeta.color.withValues(
+                                        alpha: 0.14,
+                                      ),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      initials,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: activeMeta.color,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          nama,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 11.4,
+                                            color: AppTheme.ink,
+                                          ),
+                                        ),
+                                        if (nisn.isNotEmpty)
+                                          Text(
+                                            'NISN: $nisn',
+                                            style: const TextStyle(
+                                              fontSize: 9.2,
+                                              color: AppTheme.textSecondary,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: activeMeta.color.withValues(
+                                        alpha: 0.12,
+                                      ),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      activeMeta.label,
+                                      style: TextStyle(
+                                        fontSize: 9.2,
+                                        fontWeight: FontWeight.w800,
+                                        color: activeMeta.color,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: _presensiStatusList.map((m) {
+                                  final isSel = selected == m.code;
+                                  return Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 2,
+                                      ),
+                                      child: InkWell(
+                                        onTap: () => setState(
+                                          () => _statusByNisn[nisn] = m.code,
+                                        ),
+                                        borderRadius: BorderRadius.circular(9),
+                                        child: AnimatedContainer(
+                                          duration: const Duration(
+                                            milliseconds: 140,
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 6.5,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: isSel
+                                                ? m.color
+                                                : const Color(0xFFF8FAFC),
+                                            borderRadius:
+                                                BorderRadius.circular(9),
+                                            border: Border.all(
+                                              color: isSel
+                                                  ? m.color
+                                                  : AppTheme.cardBorder,
+                                            ),
+                                          ),
+                                          alignment: Alignment.center,
+                                          child: Text(
+                                            m.code,
+                                            style: TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: isSel
+                                                  ? Colors.white
+                                                  : AppTheme.textSecondary,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
                   ),
                 ),
-              ],
-            ),
     );
   }
 }
@@ -972,7 +2612,7 @@ class _PresensiStatusPill extends StatelessWidget {
       child: Text(
         '$code:$numVal',
         style: TextStyle(
-          fontSize: 10,
+          fontSize: 9.5,
           fontWeight: FontWeight.w700,
           color: active ? color : const Color(0xFF94A3B8),
         ),

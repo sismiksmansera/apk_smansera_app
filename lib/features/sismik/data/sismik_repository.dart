@@ -201,9 +201,36 @@ class SismikRepository {
     return resp.data ?? const <String, dynamic>{};
   }
 
+  Future<List<String>> fetchTanggalAktifPresensi({
+    required dynamic idRombel,
+    required String mapel,
+    String tipe = 'reguler',
+    required String min,
+    required String max,
+  }) async {
+    final resp = await _clients.sismik.get<dynamic>(
+      '/guru/presensi/tanggal-aktif',
+      queryParameters: {
+        'id_rombel': idRombel,
+        'mapel': mapel,
+        'tipe': tipe,
+        'min': min,
+        'max': max,
+      },
+    );
+    if (resp.data is Map) {
+      final raw = (resp.data as Map)['tanggal'];
+      if (raw is List) {
+        return raw.map((e) => e.toString()).toList();
+      }
+    }
+    return const [];
+  }
+
   Future<List<Map<String, dynamic>>> fetchJpUntukTanggal({
     required dynamic idRombel,
     required String mapel,
+    String tipe = 'reguler',
     required String tanggal,
   }) async {
     final resp = await _clients.sismik.get<dynamic>(
@@ -211,16 +238,23 @@ class SismikRepository {
       queryParameters: {
         'id_rombel': idRombel,
         'mapel': mapel,
+        'tipe': tipe,
         'tanggal': tanggal,
       },
     );
-    final raw = resp.data is List ? resp.data as List : const [];
+    final dynamic payload = resp.data;
+    final raw = payload is List
+        ? payload
+        : (payload is Map && payload['data'] is List
+            ? payload['data'] as List
+            : const []);
     return raw.whereType<Map<String, dynamic>>().toList();
   }
 
   Future<Map<String, dynamic>> fetchDataPresensiTanggal({
     required dynamic idRombel,
     required String mapel,
+    String tipe = 'reguler',
     required String tanggal,
     required String jam,
   }) async {
@@ -229,6 +263,7 @@ class SismikRepository {
       queryParameters: {
         'id_rombel': idRombel,
         'mapel': mapel,
+        'tipe': tipe,
         'tanggal': tanggal,
         'jam': jam,
       },

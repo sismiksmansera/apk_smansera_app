@@ -32,10 +32,14 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
   String _searchQuery = '';
   String _statusFilter = 'all'; // all | sudah | belum
   final _searchCtrl = TextEditingController();
+  final Set<String> _expandedKeys = {};
 
   bool _loading = true;
   bool _loadingRombel = false;
   bool _loadingData = false;
+
+  String _studentKey(Map<String, dynamic> siswa) =>
+      '${siswa['siswa_id'] ?? siswa['id'] ?? siswa['nisn'] ?? siswa['nama'] ?? ''}';
 
   @override
   void initState() {
@@ -82,6 +86,7 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
       _selectedRombel = null;
       _rombelList = [];
       _siswaData = [];
+      _expandedKeys.clear();
       _loadingRombel = true;
       _totalSiswa = 0;
       _sudahDinilai = 0;
@@ -429,56 +434,51 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
       ),
       child: Column(
         children: [
-          DropdownButtonFormField<Map<String, dynamic>>(
-            initialValue: _selectedMapel,
-            isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Mata Pelajaran',
-              prefixIcon: Icon(Icons.menu_book_rounded, size: 17),
-              isDense: true,
-            ),
-            style: const TextStyle(fontSize: 12.5, color: AppTheme.ink),
-            items: _mapelList
+          AuroraPickerField<Map<String, dynamic>>(
+            label: 'Mata Pelajaran',
+            valueText: _selectedMapel?['nama_mapel']?.toString(),
+            placeholder: 'Pilih Mata Pelajaran',
+            prefixIcon: Icons.menu_book_rounded,
+            accentColor: const Color(0xFF0891B2),
+            currentValue: _selectedMapel,
+            modalTitle: 'Pilih Mata Pelajaran',
+            modalSubtitle: 'Pilih mapel untuk melihat atau menginput penilaian',
+            compact: true,
+            options: _mapelList
                 .map(
-                  (m) => DropdownMenuItem(
+                  (m) => AuroraPickerOption<Map<String, dynamic>>(
                     value: m,
-                    child: Text(
-                      m['nama_mapel']?.toString() ?? '-',
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12.5),
-                    ),
+                    label: m['nama_mapel']?.toString() ?? '-',
+                    icon: Icons.menu_book_rounded,
+                    accentColor: const Color(0xFF0891B2),
                   ),
                 )
                 .toList(),
-            onChanged: (v) {
-              if (v != null) _loadRombel(v);
-            },
+            onSelected: _loadRombel,
           ),
-          const SizedBox(height: 10),
-          DropdownButtonFormField<Map<String, dynamic>>(
-            key: ValueKey('rombel_${_selectedMapel?['id']}_${_rombelList.length}'),
-            initialValue: _selectedRombel,
-            isExpanded: true,
-            decoration: InputDecoration(
-              labelText: _loadingRombel ? 'Memuat Rombel...' : 'Rombel / Kelas',
-              prefixIcon: const Icon(Icons.groups_rounded, size: 17),
-              isDense: true,
-            ),
-            style: const TextStyle(fontSize: 12.5, color: AppTheme.ink),
-            items: _rombelList
+          const SizedBox(height: 8),
+          AuroraPickerField<Map<String, dynamic>>(
+            label: _loadingRombel ? 'Memuat Rombel...' : 'Rombel / Kelas',
+            valueText: _selectedRombel?['nama_rombel']?.toString(),
+            placeholder: 'Pilih Rombel / Kelas',
+            prefixIcon: Icons.groups_rounded,
+            accentColor: const Color(0xFF059669),
+            currentValue: _selectedRombel,
+            modalTitle: 'Pilih Rombel / Kelas',
+            modalSubtitle: _selectedMapel?['nama_mapel']?.toString(),
+            compact: true,
+            enabled: !_loadingRombel,
+            options: _rombelList
                 .map(
-                  (r) => DropdownMenuItem(
+                  (r) => AuroraPickerOption<Map<String, dynamic>>(
                     value: r,
-                    child: Text(
-                      r['nama_rombel']?.toString() ?? '-',
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12.5),
-                    ),
+                    label: r['nama_rombel']?.toString() ?? '-',
+                    icon: Icons.groups_rounded,
+                    accentColor: const Color(0xFF059669),
                   ),
                 )
                 .toList(),
-            onChanged: (v) {
-              if (v == null) return;
+            onSelected: (v) {
               setState(() => _selectedRombel = v);
               _loadData();
             },
@@ -519,31 +519,86 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
   }
 
   Widget _buildDaftarHeader(int shownCount) {
+    final allExpanded =
+        _siswaData.isNotEmpty && _expandedKeys.length >= _siswaData.length;
     return ModernSectionHeader(
       title: 'Daftar Nilai Siswa',
       subtitle: _namaRombel.isNotEmpty
           ? '$_namaRombel · ${_selectedMapel?['nama_mapel'] ?? ''}'
           : null,
       accentColor: const Color(0xFF0284C7),
-      trailing: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFFE0F2FE), Color(0xFFCCFBF1)],
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_siswaData.isNotEmpty) ...[
+            InkWell(
+              onTap: () {
+                setState(() {
+                  if (allExpanded) {
+                    _expandedKeys.clear();
+                  } else {
+                    for (final s in _siswaData) {
+                      _expandedKeys.add(_studentKey(s));
+                    }
+                  }
+                });
+              },
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: const Color(0xFF0284C7).withValues(alpha: 0.28),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      allExpanded
+                          ? Icons.unfold_less_rounded
+                          : Icons.unfold_more_rounded,
+                      size: 13,
+                      color: const Color(0xFF0369A1),
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      allExpanded ? 'Tutup' : 'Buka Semua',
+                      style: const TextStyle(
+                        fontSize: 9.2,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF0369A1),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFE0F2FE), Color(0xFFCCFBF1)],
+              ),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: const Color(0xFF0891B2).withValues(alpha: 0.25),
+              ),
+            ),
+            child: Text(
+              '$shownCount Siswa',
+              style: const TextStyle(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF0E7490),
+              ),
+            ),
           ),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: const Color(0xFF0891B2).withValues(alpha: 0.25),
-          ),
-        ),
-        child: Text(
-          '$shownCount Siswa',
-          style: const TextStyle(
-            fontSize: 10.8,
-            fontWeight: FontWeight.w800,
-            color: Color(0xFF0E7490),
-          ),
-        ),
+        ],
       ),
     );
   }
@@ -599,8 +654,7 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
     );
   }
 
-  /// Kartu Penilaian Proses tiap siswa bernuansa Aurora Glass
-  /// (Ocean Sapphire -> Cyan Glass ketika sudah dinilai, Dusk Indigo-Slate saat belum dinilai).
+  /// Kartu Penilaian Proses tiap siswa bernuansa Aurora Glass (Collapsible per siswa)
   Widget _buildStudentAuroraCard(Map<String, dynamic> siswa) {
     final nilaiList = (siswa['nilai'] as List? ?? const [])
         .whereType<Map<String, dynamic>>()
@@ -612,6 +666,8 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
         ((siswa['nama']?.toString() ?? '?').isNotEmpty
             ? siswa['nama'].toString()[0].toUpperCase()
             : '?');
+    final key = _studentKey(siswa);
+    final isExpanded = _expandedKeys.contains(key);
 
     final cardTint =
         sudahDinilai ? const Color(0xFF0284C7) : const Color(0xFF475569);
@@ -620,7 +676,7 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
         : const [Color(0xFF1E293B), Color(0xFF334155), Color(0xFF475569)];
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 13),
+      margin: const EdgeInsets.only(bottom: 9),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: sudahDinilai
@@ -629,7 +685,7 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(15),
         border: Border.all(
           color: cardTint.withValues(alpha: sudahDinilai ? 0.24 : 0.2),
         ),
@@ -639,318 +695,360 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Aurora Glass Student Header Banner
-          Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: headerColors,
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Stack(
-              children: [
-                const Positioned.fill(
-                  child: CustomPaint(painter: AuroraBackdropPainter()),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 13,
-                    vertical: 11,
+          // Aurora Glass Student Header Banner (tap to collapse/expand)
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () {
+                setState(() {
+                  if (isExpanded) {
+                    _expandedKeys.remove(key);
+                  } else {
+                    _expandedKeys.add(key);
+                  }
+                });
+              },
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: headerColors,
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-                  child: Row(
-                    children: [
-                      GestureDetector(
-                        onTap: () => _showPhotoPreview(siswa),
-                        child: Container(
-                          padding: const EdgeInsets.all(2),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.22),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.14),
-                                blurRadius: 8,
-                              ),
-                            ],
-                          ),
-                          child: PenilaianStudentAvatar(
-                            fotoExists: fotoExists,
-                            fotoPath: fotoPath,
-                            initials: initials,
-                            size: 40,
-                          ),
-                        ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Stack(
+                  children: [
+                    const Positioned.fill(
+                      child: CustomPaint(painter: AuroraBackdropPainter()),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 9,
                       ),
-                      const SizedBox(width: 11),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              siswa['nama']?.toString() ?? '-',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13,
-                                letterSpacing: -0.2,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'NISN ${siswa['nisn'] ?? '-'}',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.85),
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 4.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.3),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 7,
-                              height: 7,
+                      child: Row(
+                        children: [
+                          GestureDetector(
+                            onTap: () => _showPhotoPreview(siswa),
+                            child: Container(
+                              padding: const EdgeInsets.all(1.5),
                               decoration: BoxDecoration(
-                                color: sudahDinilai
-                                    ? const Color(0xFF6EE7B7)
-                                    : const Color(0xFFFCD34D),
                                 shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: (sudahDinilai
-                                            ? const Color(0xFF6EE7B7)
-                                            : const Color(0xFFFCD34D))
-                                        .withValues(alpha: 0.6),
-                                    blurRadius: 4,
+                                color: Colors.white.withValues(alpha: 0.22),
+                              ),
+                              child: PenilaianStudentAvatar(
+                                fotoExists: fotoExists,
+                                fotoPath: fotoPath,
+                                initials: initials,
+                                size: 33,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  siswa['nama']?.toString() ?? '-',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 11.4,
+                                    letterSpacing: -0.2,
                                   ),
-                                ],
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 1.5),
+                                Text(
+                                  sudahDinilai
+                                      ? 'NISN ${siswa['nisn'] ?? '-'} · ${nilaiList.length} sesi · Rata ${formatStatNilai(siswa['avg_nilai'])}'
+                                      : 'NISN ${siswa['nisn'] ?? '-'} · Belum ada nilai',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.85),
+                                    fontSize: 9.2,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.28),
                               ),
                             ),
-                            const SizedBox(width: 5),
-                            Text(
-                              sudahDinilai ? 'Sudah Dinilai' : 'Belum Dinilai',
-                              style: const TextStyle(
-                                fontSize: 9.8,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: BoxDecoration(
+                                    color: sudahDinilai
+                                        ? const Color(0xFF6EE7B7)
+                                        : const Color(0xFFFCD34D),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  sudahDinilai ? 'Sudah' : 'Belum',
+                                  style: const TextStyle(
+                                    fontSize: 8.8,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            isExpanded
+                                ? Icons.keyboard_arrow_up_rounded
+                                : Icons.keyboard_arrow_down_rounded,
+                            color: Colors.white.withValues(alpha: 0.9),
+                            size: 18,
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
 
-          // Frosted Aurora Glass Stat Mini Row
-          if (sudahDinilai)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    const Color(0xFF0284C7).withValues(alpha: 0.05),
-                    const Color(0xFF0D9488).withValues(alpha: 0.04),
-                  ],
-                ),
-                border: Border(
-                  bottom: BorderSide(
-                    color: const Color(0xFF0284C7).withValues(alpha: 0.12),
-                  ),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _AuroraStatTile(
-                      icon: Icons.show_chart_rounded,
-                      colors: const [Color(0xFF2563EB), Color(0xFF0284C7)],
-                      value: formatStatNilai(siswa['avg_nilai']),
-                      label: 'RATA-RATA',
+          // Collapsible Detail Section
+          AnimatedCrossFade(
+            duration: const Duration(milliseconds: 180),
+            crossFadeState: isExpanded
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            firstChild: const SizedBox.shrink(),
+            secondChild: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (sudahDinilai)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _AuroraStatTile(
-                      icon: Icons.arrow_upward_rounded,
-                      colors: const [Color(0xFF059669), Color(0xFF0D9488)],
-                      value: formatStatNilai(siswa['max_nilai']),
-                      label: 'TERTINGGI',
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _AuroraStatTile(
-                      icon: Icons.arrow_downward_rounded,
-                      colors: const [Color(0xFFD97706), Color(0xFFF59E0B)],
-                      value: formatStatNilai(siswa['min_nilai']),
-                      label: 'TERENDAH',
-                    ),
-                  ),
-                ],
-              ),
-            )
-          else
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              decoration: const BoxDecoration(
-                color: Color(0xFFF8FAFC),
-                border: Border(bottom: BorderSide(color: AppTheme.cardBorder)),
-              ),
-              child: const Column(
-                children: [
-                  Icon(
-                    Icons.bar_chart_rounded,
-                    size: 22,
-                    color: Color(0xFF94A3B8),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    'Belum ada sesi penilaian tercatat',
-                    style: TextStyle(fontSize: 11, color: AppTheme.muted),
-                  ),
-                ],
-              ),
-            ),
-
-          // Riwayat Penilaian (N sesi) — Glass Detail Cards
-          if (nilaiList.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 11, 12, 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(4.5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0284C7).withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(7),
-                        ),
-                        child: const Icon(
-                          Icons.history_rounded,
-                          size: 13.5,
-                          color: Color(0xFF0284C7),
-                        ),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          const Color(0xFF0284C7).withValues(alpha: 0.05),
+                          const Color(0xFF0D9488).withValues(alpha: 0.04),
+                        ],
                       ),
-                      const SizedBox(width: 7),
-                      const Expanded(
-                        child: Text(
-                          'Riwayat Penilaian',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.ink,
+                      border: Border(
+                        bottom: BorderSide(
+                          color: const Color(0xFF0284C7).withValues(
+                            alpha: 0.12,
                           ),
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7.5,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE0F2FE),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          '${nilaiList.length} sesi',
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF0369A1),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 245),
-                    child: Scrollbar(
-                      thumbVisibility: nilaiList.length > 2,
-                      child: ListView.separated(
-                        shrinkWrap: true,
-                        physics: nilaiList.length > 2
-                            ? const ClampingScrollPhysics()
-                            : const NeverScrollableScrollPhysics(),
-                        itemCount: nilaiList.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 8),
-                        itemBuilder: (_, idx) =>
-                            _buildAuroraSessionItem(siswa, nilaiList[idx]),
-                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-
-          // Footer Button: + Tambah Nilai
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 9, 12, 12),
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF0F4C81), Color(0xFF0891B2)],
-                ),
-                borderRadius: BorderRadius.circular(11),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF0891B2).withValues(alpha: 0.25),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(11),
-                  onTap: () => _openTambahEditNilai(siswa),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 10),
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.add_rounded, size: 16, color: Colors.white),
-                        SizedBox(width: 5),
+                        Expanded(
+                          child: _AuroraStatTile(
+                            icon: Icons.show_chart_rounded,
+                            colors: const [
+                              Color(0xFF2563EB),
+                              Color(0xFF0284C7),
+                            ],
+                            value: formatStatNilai(siswa['avg_nilai']),
+                            label: 'RATA-RATA',
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: _AuroraStatTile(
+                            icon: Icons.arrow_upward_rounded,
+                            colors: const [
+                              Color(0xFF059669),
+                              Color(0xFF0D9488),
+                            ],
+                            value: formatStatNilai(siswa['max_nilai']),
+                            label: 'TERTINGGI',
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: _AuroraStatTile(
+                            icon: Icons.arrow_downward_rounded,
+                            colors: const [
+                              Color(0xFFD97706),
+                              Color(0xFFF59E0B),
+                            ],
+                            value: formatStatNilai(siswa['min_nilai']),
+                            label: 'TERENDAH',
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFF8FAFC),
+                      border: Border(
+                        bottom: BorderSide(color: AppTheme.cardBorder),
+                      ),
+                    ),
+                    child: const Column(
+                      children: [
+                        Icon(
+                          Icons.bar_chart_rounded,
+                          size: 19,
+                          color: Color(0xFF94A3B8),
+                        ),
+                        SizedBox(height: 3),
                         Text(
-                          'Tambah Nilai Siswa',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                          'Belum ada sesi penilaian tercatat',
+                          style: TextStyle(fontSize: 9.8, color: AppTheme.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                // Riwayat Penilaian (N sesi) — Glass Detail Cards
+                if (nilaiList.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 9, 10, 3),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0284C7).withValues(
+                                  alpha: 0.1,
+                                ),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Icon(
+                                Icons.history_rounded,
+                                size: 12,
+                                color: Color(0xFF0284C7),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            const Expanded(
+                              child: Text(
+                                'Riwayat Penilaian',
+                                style: TextStyle(
+                                  fontSize: 10.6,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppTheme.ink,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE0F2FE),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                '${nilaiList.length} sesi',
+                                style: const TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF0369A1),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 7),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 225),
+                          child: Scrollbar(
+                            thumbVisibility: nilaiList.length > 2,
+                            child: ListView.separated(
+                              shrinkWrap: true,
+                              physics: nilaiList.length > 2
+                                  ? const ClampingScrollPhysics()
+                                  : const NeverScrollableScrollPhysics(),
+                              itemCount: nilaiList.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 6),
+                              itemBuilder: (_, idx) =>
+                                  _buildAuroraSessionItem(siswa, nilaiList[idx]),
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
+
+                // Footer Button: + Tambah Nilai
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF0F4C81), Color(0xFF0891B2)],
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF0891B2).withValues(alpha: 0.22),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => _openTambahEditNilai(siswa),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8.5),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.add_rounded, size: 15, color: Colors.white),
+                              SizedBox(width: 4),
+                              Text(
+                                'Tambah Nilai Siswa',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10.8,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ],
@@ -1033,7 +1131,7 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
                               Text(
                                 tgl,
                                 style: const TextStyle(
-                                  fontSize: 11.5,
+                                  fontSize: 10.2,
                                   fontWeight: FontWeight.w800,
                                   color: Color(0xFF0F4C81),
                                 ),
@@ -1041,7 +1139,7 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
                               if (percobaan != null)
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
+                                    horizontal: 5.5,
                                     vertical: 1.5,
                                   ),
                                   decoration: BoxDecoration(
@@ -1051,7 +1149,7 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
                                   child: Text(
                                     'Percobaan ke-$percobaan',
                                     style: const TextStyle(
-                                      fontSize: 9.2,
+                                      fontSize: 8.5,
                                       fontWeight: FontWeight.w700,
                                       color: Color(0xFF0369A1),
                                     ),
@@ -1062,12 +1160,12 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3.5,
+                            horizontal: 7,
+                            vertical: 3,
                           ),
                           decoration: BoxDecoration(
                             color: scoreColor.withValues(alpha: 0.11),
-                            borderRadius: BorderRadius.circular(9),
+                            borderRadius: BorderRadius.circular(8),
                             border: Border.all(
                               color: scoreColor.withValues(alpha: 0.25),
                             ),
@@ -1075,7 +1173,7 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
                           child: Text(
                             formatDetailNilai(item['nilai']),
                             style: TextStyle(
-                              fontSize: 11.8,
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w800,
                               color: scoreColor,
                             ),
@@ -1084,7 +1182,7 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
                       ],
                     ),
                     if (materi.isNotEmpty) ...[
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 5),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1092,7 +1190,7 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
                             padding: EdgeInsets.only(top: 1.5),
                             child: Icon(
                               Icons.menu_book_rounded,
-                              size: 12,
+                              size: 11,
                               color: Color(0xFF0284C7),
                             ),
                           ),
@@ -1101,7 +1199,7 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
                             child: Text(
                               materi,
                               style: const TextStyle(
-                                fontSize: 11.2,
+                                fontSize: 10,
                                 fontWeight: FontWeight.w600,
                                 color: AppTheme.ink,
                               ),
@@ -1116,7 +1214,7 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
                       const SizedBox(height: 4),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
+                          horizontal: 6,
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
@@ -1126,7 +1224,7 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
                         child: Text(
                           ket,
                           style: const TextStyle(
-                            fontSize: 10,
+                            fontSize: 9,
                             fontWeight: FontWeight.w600,
                             color: AppTheme.muted,
                           ),
@@ -1136,12 +1234,12 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
                       ),
                     ],
                     if (dibuat.isNotEmpty) ...[
-                      const SizedBox(height: 5),
+                      const SizedBox(height: 4),
                       Row(
                         children: [
                           const Icon(
                             Icons.access_time_rounded,
-                            size: 11,
+                            size: 10,
                             color: Color(0xFF94A3B8),
                           ),
                           const SizedBox(width: 4),
@@ -1149,7 +1247,7 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
                             child: Text(
                               dibuat,
                               style: const TextStyle(
-                                fontSize: 9.8,
+                                fontSize: 8.6,
                                 color: Color(0xFF94A3B8),
                               ),
                               maxLines: 2,
@@ -1246,7 +1344,7 @@ class _AuroraStatTile extends StatelessWidget {
           Text(
             value,
             style: const TextStyle(
-              fontSize: 13.5,
+              fontSize: 11.8,
               fontWeight: FontWeight.w800,
               color: AppTheme.ink,
               letterSpacing: -0.2,
@@ -1256,7 +1354,7 @@ class _AuroraStatTile extends StatelessWidget {
           Text(
             label,
             style: const TextStyle(
-              fontSize: 8.5,
+              fontSize: 7.8,
               fontWeight: FontWeight.w700,
               color: AppTheme.muted,
               letterSpacing: 0.3,
@@ -1380,7 +1478,7 @@ class _FilterChipPill extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 10.5,
+            fontSize: 9.5,
             fontWeight: FontWeight.w700,
             color: active ? Colors.white : const Color(0xFF475569),
           ),

@@ -110,19 +110,32 @@ class _SiswaPengaduanScreenState extends ConsumerState<SiswaPengaduanScreen> {
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                     ),
                     const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: _kategori,
-                      decoration: const InputDecoration(labelText: 'Kategori'),
-                      items: const [
+                    AuroraPickerField<String>(
+                      label: 'Kategori Pengaduan',
+                      valueText: _kategori,
+                      placeholder: 'Pilih Kategori',
+                      prefixIcon: Icons.category_rounded,
+                      accentColor: const Color(0xFFD97706),
+                      currentValue: _kategori,
+                      modalTitle: 'Pilih Kategori Pengaduan',
+                      searchable: false,
+                      options: const [
                         'Fasilitas',
                         'Akademik',
                         'Pembelajaran',
                         'Perundungan',
                         'Lainnya',
                       ]
-                          .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                          .map(
+                            (e) => AuroraPickerOption<String>(
+                              value: e,
+                              label: e,
+                              icon: Icons.label_outline_rounded,
+                              accentColor: const Color(0xFFD97706),
+                            ),
+                          )
                           .toList(),
-                      onChanged: (v) => setState(() => _kategori = v ?? 'Fasilitas'),
+                      onSelected: (v) => setState(() => _kategori = v),
                     ),
                     const SizedBox(height: 10),
                     TextField(
