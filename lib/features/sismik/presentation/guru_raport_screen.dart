@@ -834,7 +834,7 @@ class _GuruRaportScreenState extends ConsumerState<GuruRaportScreen> {
             valueText: _selectedMapel?['nama_mapel']?.toString(),
             placeholder: 'Pilih Mata Pelajaran',
             prefixIcon: Icons.menu_book_rounded,
-            accentColor: AppTheme.primaryBlue,
+            accentColor: AppTheme.primary,
             currentValue: _selectedMapel,
             modalTitle: 'Pilih Mata Pelajaran',
             modalSubtitle: 'Ketuk mata pelajaran untuk penilaian raport',
@@ -844,7 +844,7 @@ class _GuruRaportScreenState extends ConsumerState<GuruRaportScreen> {
                     value: m,
                     label: m['nama_mapel']?.toString() ?? '-',
                     icon: Icons.menu_book_rounded,
-                    accentColor: AppTheme.primaryBlue,
+                    accentColor: AppTheme.primary,
                   ),
                 )
                 .toList(),

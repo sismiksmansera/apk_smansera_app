@@ -457,7 +457,7 @@ class _GuruHasilAsesmenScreenState
             valueText: _selectedMapel?['nama_mapel']?.toString(),
             placeholder: 'Pilih Mata Pelajaran',
             prefixIcon: Icons.menu_book_rounded,
-            accentColor: AppTheme.primaryBlue,
+            accentColor: AppTheme.primary,
             currentValue: _selectedMapel,
             modalTitle: 'Pilih Mata Pelajaran',
             modalSubtitle: 'Pilih mata pelajaran hasil asesmen',
@@ -467,7 +467,7 @@ class _GuruHasilAsesmenScreenState
                     value: m,
                     label: m['nama_mapel']?.toString() ?? '-',
                     icon: Icons.menu_book_rounded,
-                    accentColor: AppTheme.primaryBlue,
+                    accentColor: AppTheme.primary,
                   ),
                 )
                 .toList(),
@@ -933,7 +933,7 @@ class _InputAsesmenManualPageState
                               : null,
                           placeholder: 'Pilih Kegiatan Asesmen Sekolah',
                           prefixIcon: Icons.event_note_rounded,
-                          accentColor: AppTheme.primaryBlue,
+                          accentColor: AppTheme.primary,
                           currentValue: _kegiatan,
                           modalTitle: 'Pilih Kegiatan Asesmen',
                           options: widget.kegiatanList
@@ -943,7 +943,7 @@ class _InputAsesmenManualPageState
                                   label: '${k['nama_kegiatan']}',
                                   subtitle: k['jenis_ujian']?.toString(),
                                   icon: Icons.event_note_rounded,
-                                  accentColor: AppTheme.primaryBlue,
+                                  accentColor: AppTheme.primary,
                                 ),
                               )
                               .toList(),

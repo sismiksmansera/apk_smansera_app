@@ -188,7 +188,7 @@ class _SiswaTkaScreenState extends ConsumerState<SiswaTkaScreen> {
                         valueText: mapelList.contains(_mapel1) ? _mapel1 : null,
                         placeholder: 'Pilih Mapel Pilihan 1',
                         prefixIcon: Icons.looks_one_rounded,
-                        accentColor: AppTheme.primaryBlue,
+                        accentColor: AppTheme.primary,
                         currentValue: mapelList.contains(_mapel1) ? _mapel1 : null,
                         modalTitle: 'Pilih Mapel Pilihan 1',
                         options: mapelList
@@ -197,7 +197,7 @@ class _SiswaTkaScreenState extends ConsumerState<SiswaTkaScreen> {
                                 value: m,
                                 label: m,
                                 icon: Icons.menu_book_rounded,
-                                accentColor: AppTheme.primaryBlue,
+                                accentColor: AppTheme.primary,
                               ),
                             )
                             .toList(),

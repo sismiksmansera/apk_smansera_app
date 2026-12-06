@@ -795,7 +795,7 @@ Future<T?> showAuroraOptionPickerModal<T>({
   required List<AuroraPickerOption<T>> options,
   T? currentValue,
   IconData headerIcon = Icons.tune_rounded,
-  Color accentColor = AppTheme.primaryBlue,
+  Color accentColor = AppTheme.primary,
   bool? searchable,
   String searchHint = 'Cari pilihan...',
 }) {
@@ -837,7 +837,7 @@ Future<T?> showAuroraOptionPickerModal<T>({
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppTheme.textMuted.withValues(alpha: 0.3),
+                    color: AppTheme.muted.withValues(alpha: 0.3),
                     borderRadius: BorderRadius.circular(999),
                   ),
                 ),
@@ -878,7 +878,7 @@ Future<T?> showAuroraOptionPickerModal<T>({
                               style: const TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w800,
-                                color: AppTheme.textPrimary,
+                                color: AppTheme.ink,
                               ),
                             ),
                             if (subtitle != null && subtitle.isNotEmpty)
@@ -886,7 +886,7 @@ Future<T?> showAuroraOptionPickerModal<T>({
                                 subtitle,
                                 style: const TextStyle(
                                   fontSize: 10.5,
-                                  color: AppTheme.textSecondary,
+                                  color: AppTheme.muted,
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -898,7 +898,7 @@ Future<T?> showAuroraOptionPickerModal<T>({
                         icon: const Icon(
                           Icons.close_rounded,
                           size: 20,
-                          color: AppTheme.textSecondary,
+                          color: AppTheme.muted,
                         ),
                         visualDensity: VisualDensity.compact,
                       ),
@@ -912,7 +912,7 @@ Future<T?> showAuroraOptionPickerModal<T>({
                       onChanged: (v) => setModalState(() => query = v),
                       style: const TextStyle(
                         fontSize: 12,
-                        color: AppTheme.textPrimary,
+                        color: AppTheme.ink,
                       ),
                       decoration: InputDecoration(
                         isDense: true,
@@ -928,13 +928,13 @@ Future<T?> showAuroraOptionPickerModal<T>({
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide(
-                            color: AppTheme.border.withValues(alpha: 0.8),
+                            color: AppTheme.cardBorder.withValues(alpha: 0.8),
                           ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide(
-                            color: AppTheme.border.withValues(alpha: 0.8),
+                            color: AppTheme.cardBorder.withValues(alpha: 0.8),
                           ),
                         ),
                       ),
@@ -949,7 +949,7 @@ Future<T?> showAuroraOptionPickerModal<T>({
                             'Tidak ada pilihan yang cocok.',
                             style: TextStyle(
                               fontSize: 11.5,
-                              color: AppTheme.textSecondary,
+                              color: AppTheme.muted,
                             ),
                           ),
                         )
@@ -980,7 +980,7 @@ Future<T?> showAuroraOptionPickerModal<T>({
                                   border: Border.all(
                                     color: selected
                                         ? optAccent.withValues(alpha: 0.65)
-                                        : AppTheme.border.withValues(
+                                        : AppTheme.cardBorder.withValues(
                                             alpha: 0.85,
                                           ),
                                     width: selected ? 1.4 : 1,
@@ -1050,7 +1050,7 @@ Future<T?> showAuroraOptionPickerModal<T>({
                                                   : FontWeight.w600,
                                               color: selected
                                                   ? optAccent
-                                                  : AppTheme.textPrimary,
+                                                  : AppTheme.ink,
                                             ),
                                           ),
                                           if (opt.subtitle != null &&
@@ -1060,7 +1060,7 @@ Future<T?> showAuroraOptionPickerModal<T>({
                                               opt.subtitle!,
                                               style: const TextStyle(
                                                 fontSize: 10,
-                                                color: AppTheme.textSecondary,
+                                                color: AppTheme.muted,
                                                 fontWeight: FontWeight.w500,
                                               ),
                                             ),
@@ -1076,7 +1076,7 @@ Future<T?> showAuroraOptionPickerModal<T>({
                                       size: 18,
                                       color: selected
                                           ? optAccent
-                                          : AppTheme.textMuted.withValues(
+                                          : AppTheme.muted.withValues(
                                               alpha: 0.45,
                                             ),
                                     ),
@@ -1118,7 +1118,7 @@ class AuroraPickerField<T> extends StatelessWidget {
     required this.valueText,
     this.placeholder = 'Ketuk untuk memilih',
     required this.prefixIcon,
-    this.accentColor = AppTheme.primaryBlue,
+    this.accentColor = AppTheme.primary,
     required this.options,
     this.currentValue,
     this.onSelected,
@@ -1166,7 +1166,7 @@ class AuroraPickerField<T> extends StatelessWidget {
             border: Border.all(
               color: hasValue
                   ? accentColor.withValues(alpha: 0.35)
-                  : AppTheme.border.withValues(alpha: 0.85),
+                  : AppTheme.cardBorder.withValues(alpha: 0.85),
             ),
             boxShadow: [
               BoxShadow(
@@ -1204,7 +1204,7 @@ class AuroraPickerField<T> extends StatelessWidget {
                       style: TextStyle(
                         fontSize: compact ? 9 : 9.5,
                         fontWeight: FontWeight.w600,
-                        color: AppTheme.textSecondary,
+                        color: AppTheme.muted,
                       ),
                     ),
                     const SizedBox(height: 1),
@@ -1218,8 +1218,8 @@ class AuroraPickerField<T> extends StatelessWidget {
                             ? FontWeight.w700
                             : FontWeight.w500,
                         color: hasValue
-                            ? AppTheme.textPrimary
-                            : AppTheme.textMuted,
+                            ? AppTheme.ink
+                            : AppTheme.muted,
                       ),
                     ),
                   ],

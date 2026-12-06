@@ -75,7 +75,7 @@ _StatusMeta _metaForStatus(String code) {
     code: '-',
     label: 'Kosong',
     description: 'Tidak tercatat',
-    color: AppTheme.textMuted,
+    color: AppTheme.muted,
     icon: Icons.remove_circle_outline_rounded,
   );
 }
@@ -372,7 +372,7 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
                             valueText: mapelLabel,
                             placeholder: 'Ketuk untuk memilih mata pelajaran',
                             prefixIcon: Icons.menu_book_rounded,
-                            accentColor: AppTheme.primaryBlue,
+                            accentColor: AppTheme.primary,
                             currentValue: _selectedMapel,
                             modalTitle: 'Pilih Mata Pelajaran',
                             modalSubtitle: 'Daftar mapel pada jadwal aktif',
@@ -386,7 +386,7 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
                                         m['mapel']?.toString() ??
                                         '-',
                                     icon: Icons.menu_book_rounded,
-                                    accentColor: AppTheme.primaryBlue,
+                                    accentColor: AppTheme.primary,
                                   ),
                                 )
                                 .toList(),
@@ -1035,7 +1035,7 @@ class _DetailPresensiSiswaScreenState
                       padding: const EdgeInsets.all(20),
                       child: Text(
                         _error!,
-                        style: const TextStyle(color: AppTheme.danger),
+                        style: const TextStyle(color: Color(0xFFDC2626)),
                       ),
                     ),
                   )
@@ -1080,7 +1080,7 @@ class _DetailPresensiSiswaScreenState
                                     final updating = presensiId != null &&
                                         _updatingIds.contains(presensiId);
                                     final accent = isEmpty
-                                        ? AppTheme.textMuted
+                                        ? AppTheme.muted
                                         : meta.color;
 
                                     return Container(
@@ -1443,7 +1443,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
       ]);
 
       final activeDates = List<String>.from(results[0] as List<String>)..sort();
-      final siswaRes = results[1] as dynamic;
+      final dynamic siswaRes = results[1];
       final siswaRaw = (siswaRes.data['siswa'] as List? ?? const [])
           .whereType<Map<String, dynamic>>()
           .toList();
@@ -1603,7 +1603,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
           icon: isToday ? Icons.today_rounded : Icons.calendar_today_rounded,
           accentColor: isToday
               ? const Color(0xFF059669)
-              : (isFuture ? AppTheme.primaryBlue : const Color(0xFF0891B2)),
+              : (isFuture ? AppTheme.primary : const Color(0xFF0891B2)),
         );
       }).toList(),
     );
@@ -1662,7 +1662,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                       width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: AppTheme.textMuted.withValues(alpha: 0.3),
+                        color: AppTheme.muted.withValues(alpha: 0.3),
                         borderRadius: BorderRadius.circular(999),
                       ),
                     ),
@@ -1693,14 +1693,14 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                               style: TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w800,
-                                color: AppTheme.textPrimary,
+                                color: AppTheme.ink,
                               ),
                             ),
                             Text(
                               'Pilih satu atau lebih jam untuk pertemuan di luar jadwal',
                               style: TextStyle(
                                 fontSize: 10.2,
-                                color: AppTheme.textSecondary,
+                                color: AppTheme.muted,
                               ),
                             ),
                           ],
@@ -1750,7 +1750,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                             border: Border.all(
                               color: active
                                   ? Colors.transparent
-                                  : AppTheme.border,
+                                  : AppTheme.cardBorder,
                             ),
                           ),
                           alignment: Alignment.center,
@@ -1772,7 +1772,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                                   fontWeight: FontWeight.w700,
                                   color: active
                                       ? Colors.white
-                                      : AppTheme.textPrimary,
+                                      : AppTheme.ink,
                                 ),
                               ),
                             ],
@@ -1929,7 +1929,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                   color: Colors.white.withValues(alpha: 0.96),
                   border: Border(
                     top: BorderSide(
-                      color: AppTheme.border.withValues(alpha: 0.8),
+                      color: AppTheme.cardBorder.withValues(alpha: 0.8),
                     ),
                   ),
                   boxShadow: const [
@@ -1954,7 +1954,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
-                              color: AppTheme.textPrimary,
+                              color: AppTheme.ink,
                             ),
                           ),
                           Text(
@@ -1963,7 +1963,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 9.8,
-                              color: AppTheme.textSecondary,
+                              color: AppTheme.muted,
                             ),
                           ),
                         ],
@@ -2016,7 +2016,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                     padding: const EdgeInsets.all(20),
                     child: Text(
                       _error!,
-                      style: const TextStyle(color: AppTheme.danger),
+                      style: const TextStyle(color: Color(0xFFDC2626)),
                     ),
                   ),
                 )
@@ -2143,7 +2143,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                                                   style: const TextStyle(
                                                     fontSize: 11.8,
                                                     fontWeight: FontWeight.w800,
-                                                    color: AppTheme.textPrimary,
+                                                    color: AppTheme.ink,
                                                   ),
                                                 ),
                                               ],
@@ -2172,13 +2172,13 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                                         color: const Color(0xFFF8FAFC),
                                         borderRadius: BorderRadius.circular(13),
                                         border: Border.all(
-                                          color: AppTheme.border,
+                                          color: AppTheme.cardBorder,
                                         ),
                                       ),
                                       child: const Icon(
                                         Icons.date_range_rounded,
                                         size: 18,
-                                        color: AppTheme.primaryBlue,
+                                        color: AppTheme.primary,
                                       ),
                                     ),
                                   ),
@@ -2196,7 +2196,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                                   style: const TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w700,
-                                    color: AppTheme.textSecondary,
+                                    color: AppTheme.muted,
                                   ),
                                 ),
                                 if (_loadingJp)
@@ -2279,7 +2279,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                                                   fontWeight: FontWeight.w800,
                                                   color: selected
                                                       ? Colors.white
-                                                      : AppTheme.textPrimary,
+                                                      : AppTheme.ink,
                                                 ),
                                               ),
                                               if (jamWaktu.isNotEmpty)
@@ -2374,7 +2374,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                                 border: Border.all(
                                   color: _hasExistingRecord
                                       ? AppTheme.emerald.withValues(alpha: 0.35)
-                                      : AppTheme.primaryBlue.withValues(
+                                      : AppTheme.primary.withValues(
                                           alpha: 0.25,
                                         ),
                                 ),
@@ -2388,7 +2388,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                                     size: 15,
                                     color: _hasExistingRecord
                                         ? AppTheme.emerald
-                                        : AppTheme.primaryBlue,
+                                        : AppTheme.primary,
                                   ),
                                   const SizedBox(width: 7),
                                   Expanded(
@@ -2496,7 +2496,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                                             'NISN: $nisn',
                                             style: const TextStyle(
                                               fontSize: 9.2,
-                                              color: AppTheme.textSecondary,
+                                              color: AppTheme.muted,
                                             ),
                                           ),
                                       ],
@@ -2565,7 +2565,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                                               fontWeight: FontWeight.w800,
                                               color: isSel
                                                   ? Colors.white
-                                                  : AppTheme.textSecondary,
+                                                  : AppTheme.muted,
                                             ),
                                           ),
                                         ),
