@@ -24,7 +24,7 @@ dependencies:
   mobile_scanner: ^6.0.2
   webview_flutter: ^4.10.0
   image_picker: ^1.1.2
-  pdfrx: ^1.0.101
+  pdfrx: ^3.2.0
 
 dev_dependencies:
   flutter_test:
