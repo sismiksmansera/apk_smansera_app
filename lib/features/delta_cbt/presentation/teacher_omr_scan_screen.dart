@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/modern_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import '../data/delta_repository.dart';
@@ -58,7 +60,7 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('OMR / Scan LJK Kamera')),
+      appBar: const AuroraGlassAppBar(title: 'OMR / Scan LJK Kamera', gradient: AppTheme.deltaGradient),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

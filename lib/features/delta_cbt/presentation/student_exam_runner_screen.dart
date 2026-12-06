@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/network/connectivity_service.dart';
 import '../../../core/sync/sync_engine.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/modern_widgets.dart';
 import '../data/delta_repository.dart';
 import '../data/exam_security_service.dart';
 import 'widgets/question_html_view.dart';
@@ -267,14 +269,20 @@ class _StudentExamRunnerScreenState
   Widget build(BuildContext context) {
     if (_loading) {
       return Scaffold(
-        appBar: AppBar(title: Text(widget.title)),
+        appBar: AuroraGlassAppBar(
+          title: widget.title,
+          gradient: AppTheme.deltaGradient,
+        ),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
 
     if (_error != null || _questions.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: Text(widget.title)),
+        appBar: AuroraGlassAppBar(
+          title: widget.title,
+          gradient: AppTheme.deltaGradient,
+        ),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -295,21 +303,29 @@ class _StudentExamRunnerScreenState
     final isFlagged = _flagged.contains(qid);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('${_currentIndex + 1}/${_questions.length}'),
+      appBar: AuroraGlassAppBar(
+        title: 'Soal ${_currentIndex + 1} / ${_questions.length}',
+        subtitle: widget.title,
+        gradient: AppTheme.deltaGradient,
         actions: [
           Container(
-            margin: const EdgeInsets.only(right: 12),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            margin: const EdgeInsets.only(right: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
-              color: _remainingSeconds < 300 ? Colors.red.shade50 : Colors.indigo.shade50,
+              color: _remainingSeconds < 300
+                  ? const Color(0xFFEF4444).withValues(alpha: 0.28)
+                  : Colors.white.withValues(alpha: 0.18),
               borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.28),
+              ),
             ),
             child: Text(
               _formatDuration(_remainingSeconds),
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: _remainingSeconds < 300 ? Colors.red.shade800 : Colors.indigo.shade900,
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+                color: Colors.white,
               ),
             ),
           ),

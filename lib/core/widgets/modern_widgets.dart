@@ -595,3 +595,175 @@ class EmptyModernState extends StatelessWidget {
     );
   }
 }
+
+/// AppBar bernuansa Aurora Glass untuk seluruh halaman aplikasi.
+class AuroraGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const AuroraGlassAppBar({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.gradient = AppTheme.heroGradient,
+    this.actions,
+    this.bottom,
+    this.leading,
+    this.showBack = true,
+  });
+
+  final String title;
+  final String? subtitle;
+  final LinearGradient gradient;
+  final List<Widget>? actions;
+  final PreferredSizeWidget? bottom;
+  final Widget? leading;
+  final bool showBack;
+
+  double get _toolbarHeight => subtitle != null ? 62 : 56;
+
+  @override
+  Size get preferredSize => Size.fromHeight(
+        _toolbarHeight + (bottom?.preferredSize.height ?? 0),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final canPop = Navigator.of(context).canPop();
+    return Container(
+      decoration: BoxDecoration(
+        gradient: gradient,
+        border: Border(
+          bottom: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.primaryDark.withValues(alpha: 0.16),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          const Positioned.fill(
+            child: CustomPaint(painter: AuroraBackdropPainter()),
+          ),
+          SafeArea(
+            bottom: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  height: _toolbarHeight,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Row(
+                      children: [
+                        if (leading != null) ...[
+                          leading!,
+                          const SizedBox(width: 8),
+                        ] else if (showBack && canPop) ...[
+                          InkWell(
+                            borderRadius: BorderRadius.circular(11),
+                            onTap: () => Navigator.of(context).maybePop(),
+                            child: Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(11),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.24),
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.arrow_back_ios_new_rounded,
+                                size: 15,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                        ] else
+                          const SizedBox(width: 4),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.25,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              if (subtitle != null && subtitle!.isNotEmpty) ...[
+                                const SizedBox(height: 1),
+                                Text(
+                                  subtitle!,
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.85),
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        if (actions != null) ...actions!,
+                      ],
+                    ),
+                  ),
+                ),
+                if (bottom != null) bottom!,
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tombol aksi frosted glass untuk ditempatkan di dalam AuroraGlassAppBar.
+class AuroraGlassIconButton extends StatelessWidget {
+  const AuroraGlassIconButton({
+    super.key,
+    required this.icon,
+    required this.onPressed,
+    this.tooltip,
+  });
+
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final btn = InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onPressed,
+      child: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
+        ),
+        child: Icon(icon, size: 17, color: Colors.white),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(left: 6),
+      child: tooltip != null ? Tooltip(message: tooltip!, child: btn) : btn,
+    );
+  }
+}

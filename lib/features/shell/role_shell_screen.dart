@@ -80,6 +80,14 @@ class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
       'Status SSO & Sinkronisasi',
     ];
 
+    final gradients = [
+      AppTheme.heroGradient,
+      AppTheme.sismikGradient,
+      AppTheme.deltaGradient,
+      AppTheme.pustakaGradient,
+      AppTheme.heroGradient,
+    ];
+
     final pages = [
       isTeacher
           ? GuruHomeScreen(onNavigateTab: (i) => setState(() => _tabIndex = i))
@@ -98,68 +106,26 @@ class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
     );
 
     return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 56,
-        title: Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                gradient: AppTheme.heroGradient,
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppTheme.primary.withValues(alpha: 0.22),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: const Icon(
-                Icons.school_rounded,
-                size: 18,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    titles[_tabIndex],
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.3,
-                      color: AppTheme.ink,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    subtitles[_tabIndex],
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w500,
-                      color: AppTheme.muted,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        actions: const [SyncStatusChip()],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(
-            height: 1,
-            color: AppTheme.cardBorder.withValues(alpha: 0.7),
+      appBar: AuroraGlassAppBar(
+        title: titles[_tabIndex],
+        subtitle: subtitles[_tabIndex],
+        gradient: gradients[_tabIndex],
+        showBack: false,
+        leading: Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
+          ),
+          child: const Icon(
+            Icons.school_rounded,
+            size: 18,
+            color: Colors.white,
           ),
         ),
+        actions: const [SyncStatusChip(frostedOnDark: true)],
       ),
       body: isWide
           ? Row(

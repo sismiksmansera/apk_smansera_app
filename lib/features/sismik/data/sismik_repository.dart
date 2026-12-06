@@ -444,6 +444,244 @@ class SismikRepository {
     return resp.data ?? const <String, dynamic>{};
   }
 
+  // ==================== HASIL ASESMEN SEKOLAH ====================
+
+  Future<CachedResult<Map<String, dynamic>>> fetchHasilAsesmenSelector() {
+    return _offline.fetchJsonWithCache(
+      service: BackendService.sismik,
+      endpoint: '/guru/hasil-asesmen',
+      cacheKey: 'sismik:guru:hasil_asesmen_mapel',
+    );
+  }
+
+  Future<Map<String, dynamic>> fetchHasilAsesmenRombel(dynamic idMapel) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/hasil-asesmen/rombel',
+      queryParameters: {'id_mapel': idMapel},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchHasilAsesmenJenis({
+    required String mapel,
+    required String rombel,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/hasil-asesmen/jenis',
+      queryParameters: {'mapel': mapel, 'rombel': rombel},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchHasilAsesmenSemester({
+    required String mapel,
+    required String rombel,
+    required String jenisAsesmen,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/hasil-asesmen/semester',
+      queryParameters: {
+        'mapel': mapel,
+        'rombel': rombel,
+        'jenis_asesmen': jenisAsesmen,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<CachedResult<Map<String, dynamic>>> fetchHasilAsesmenData({
+    required String mapel,
+    required String rombel,
+    required String jenisAsesmen,
+    required String semester,
+  }) {
+    return _offline.fetchJsonWithCache(
+      service: BackendService.sismik,
+      endpoint: '/guru/hasil-asesmen/data',
+      cacheKey: 'sismik:guru:asesmen:$mapel:$rombel:$jenisAsesmen:$semester',
+      queryParameters: {
+        'mapel': mapel,
+        'rombel': rombel,
+        'jenis_asesmen': jenisAsesmen,
+        'semester': semester,
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> fetchHasilAsesmenInputManualSiswa({
+    required int kegiatanId,
+    required dynamic idMapel,
+    required dynamic idRombel,
+    String tipeRombel = 'reguler',
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/hasil-asesmen/input-manual/siswa',
+      queryParameters: {
+        'kegiatan_id': kegiatanId,
+        'id_mapel': idMapel,
+        'id_rombel': idRombel,
+        'tipe_rombel': tipeRombel,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> simpanHasilAsesmenManual(
+    Map<String, dynamic> payload,
+  ) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/hasil-asesmen/input-manual/simpan',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updateHasilAsesmenManual({
+    required int id,
+    required double nilai,
+  }) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/hasil-asesmen/update-manual',
+      data: {'id': id, 'nilai': nilai},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  // ==================== NILAI RAPORT GURU ====================
+
+  Future<CachedResult<Map<String, dynamic>>> fetchNilaiRaportSelector() {
+    return _offline.fetchJsonWithCache(
+      service: BackendService.sismik,
+      endpoint: '/guru/nilai-raport',
+      cacheKey: 'sismik:guru:raport_mapel',
+    );
+  }
+
+  Future<Map<String, dynamic>> fetchNilaiRaportRombel(
+    dynamic idMapel, {
+    bool includeCrossTeacher = false,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/nilai-raport/rombel',
+      queryParameters: {
+        'id_mapel': idMapel,
+        'include_cross_teacher': includeCrossTeacher ? 1 : 0,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchNilaiRaportJenisAsesmen({
+    required String mapel,
+    required List<Map<String, dynamic>> rombels,
+  }) async {
+    final rombelNames =
+        rombels.map((r) => r['nama_rombel']?.toString() ?? '').join(',');
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/nilai-raport/jenis-asesmen',
+      queryParameters: {'mapel': mapel, 'rombel': rombelNames},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchNilaiRaportFinalisasiStatus({
+    required String mapel,
+    required dynamic idMapel,
+    required List<Map<String, dynamic>> rombels,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/nilai-raport/finalisasi-status',
+      queryParameters: {
+        'mapel': mapel,
+        'id_mapel': idMapel,
+        'rombels': _encodeRombelsQuery(rombels),
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> loadNilaiRaportFinalized({
+    required String mapel,
+    required dynamic idMapel,
+    required List<Map<String, dynamic>> rombels,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/nilai-raport/load-finalized',
+      queryParameters: {
+        'mapel': mapel,
+        'id_mapel': idMapel,
+        'rombels': _encodeRombelsQuery(rombels),
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> loadNilaiRaportDraft({
+    required String mapel,
+    required dynamic idMapel,
+    required List<Map<String, dynamic>> rombels,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/nilai-raport/draft',
+      queryParameters: {
+        'mapel': mapel,
+        'id_mapel': idMapel,
+        'rombels': _encodeRombelsQuery(rombels),
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> calculateNilaiRaport(
+    Map<String, dynamic> payload,
+  ) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/nilai-raport/calculate',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> saveNilaiRaportDraft(
+    Map<String, dynamic> payload,
+  ) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/nilai-raport/draft',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> finalisasiNilaiRaport(
+    Map<String, dynamic> payload,
+  ) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/nilai-raport/finalisasi',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> ajukanBukaFinalisasiRaport(
+    Map<String, dynamic> payload,
+  ) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/nilai-raport/ajukan-buka',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  String _encodeRombelsQuery(List<Map<String, dynamic>> rombels) {
+    final list = rombels
+        .map(
+          (r) =>
+              '{"id_rombel":${r['id'] ?? r['id_rombel']},"nama_rombel":"${(r['nama_rombel'] ?? '').toString().replaceAll('"', '\\"')}","tipe_rombel":"${r['tipe_rombel'] ?? 'reguler'}","guru_id":${r['guru_id'] ?? 'null'}}',
+        )
+        .join(',');
+    return '[$list]';
+  }
+
   Future<({bool syncedImmediately, String? clientUuid})> submitPoinIndisipliner({
     required List<int> siswaIds,
     required List<int> butirIds,

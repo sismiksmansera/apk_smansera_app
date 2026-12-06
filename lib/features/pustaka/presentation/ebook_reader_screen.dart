@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdfrx/pdfrx.dart';
 import '../../../core/config/api_config.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/modern_widgets.dart';
 import '../data/pustaka_repository.dart';
 
 class EbookReaderScreen extends ConsumerStatefulWidget {
@@ -69,17 +71,10 @@ class _EbookReaderScreenState extends ConsumerState<EbookReaderScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.title),
-        actions: [
-          if (_totalPages > 0)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: Text('Hal $_currentPage/$_totalPages'),
-              ),
-            ),
-        ],
+      appBar: AuroraGlassAppBar(
+        title: widget.title,
+        subtitle: _totalPages > 0 ? 'Halaman $_currentPage dari $_totalPages' : 'Pembaca E-Book PDF',
+        gradient: AppTheme.pustakaGradient,
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/sync/offline_repository.dart';
 import '../../../core/widgets/modern_widgets.dart';
@@ -32,7 +33,7 @@ class _SiswaSholatRekapScreenState extends ConsumerState<SiswaSholatRekapScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Rekap Presensi Sholat')),
+      appBar: const AuroraGlassAppBar(title: 'Rekap Presensi Sholat', gradient: AppTheme.sismikGradient),
       body: FutureBuilder<CachedResult<Map<String, dynamic>>>(
         future: _future,
         builder: (context, snapshot) {

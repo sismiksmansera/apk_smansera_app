@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/modern_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/sync/offline_repository.dart';
 import '../../../core/widgets/offline_snapshot_banner.dart';
@@ -38,7 +40,7 @@ class _DeltaSectionScreenState extends ConsumerState<DeltaSectionScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: AuroraGlassAppBar(title: widget.title, gradient: AppTheme.deltaGradient),
       body: FutureBuilder<CachedResult<Map<String, dynamic>>>(
         future: _future,
         builder: (context, snapshot) {

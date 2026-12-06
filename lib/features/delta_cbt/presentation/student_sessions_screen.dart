@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/modern_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/sync/offline_repository.dart';
 import '../../../core/widgets/offline_snapshot_banner.dart';
@@ -92,7 +94,7 @@ class _StudentSessionsScreenState extends ConsumerState<StudentSessionsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Sesi Ujian Delta CBT')),
+      appBar: const AuroraGlassAppBar(title: 'Sesi Ujian Delta CBT', gradient: AppTheme.deltaGradient),
       body: FutureBuilder<CachedResult<Map<String, dynamic>>>(
         future: _future,
         builder: (context, snapshot) {

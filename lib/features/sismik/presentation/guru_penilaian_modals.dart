@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/modern_widgets.dart';
 import '../data/sismik_repository.dart';
 
 /// Format nilai ringkas untuk statistik (mis. 72 atau 63.2).
@@ -647,21 +648,10 @@ class _GuruInputPenilaianPageState extends ConsumerState<GuruInputPenilaianPage>
     }).toList();
 
     return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Input Penilaian Kelas'),
-            Text(
-              '${widget.mapel} · ${widget.namaRombel}',
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                color: Color(0xFF64748B),
-              ),
-            ),
-          ],
-        ),
+      appBar: AuroraGlassAppBar(
+        title: 'Input Penilaian Kelas',
+        subtitle: '${widget.mapel} · ${widget.namaRombel}',
+        gradient: AppTheme.sismikGradient,
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -1527,8 +1517,10 @@ class _EditSesiPageState extends ConsumerState<_EditSesiPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Edit Sesi Penilaian'),
+      appBar: AuroraGlassAppBar(
+        title: 'Edit Sesi Penilaian',
+        subtitle: '${widget.mapel} · ${widget.namaRombel}',
+        gradient: AppTheme.sismikGradient,
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())

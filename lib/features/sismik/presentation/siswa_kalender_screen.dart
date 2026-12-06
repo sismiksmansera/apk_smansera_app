@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/sync/offline_repository.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/modern_widgets.dart';
 import '../../../core/widgets/offline_snapshot_banner.dart';
 import '../data/sismik_repository.dart';
 
@@ -37,7 +38,7 @@ class _KalenderPendidikanScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Kalender Pendidikan')),
+      appBar: const AuroraGlassAppBar(title: 'Kalender Pendidikan', gradient: AppTheme.sismikGradient),
       body: FutureBuilder<CachedResult<Map<String, dynamic>>>(
         future: _future,
         builder: (context, snapshot) {

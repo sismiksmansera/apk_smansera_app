@@ -4,6 +4,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/modern_widgets.dart';
 import '../auth/presentation/auth_controller.dart';
 import 'presentation/guru_cptp_rpp_screen.dart';
+import 'presentation/guru_hasil_asesmen_screen.dart';
 import 'presentation/guru_penilaian_screen.dart';
 import 'presentation/guru_poin_screen.dart';
 import 'presentation/guru_presensi_screen.dart';
@@ -104,6 +105,14 @@ class SismikHubScreen extends ConsumerWidget {
 
     final secondaryList = isTeacher
         ? <_SismikModule>[
+            _SismikModule(
+              title: 'Hasil Asesmen Sekolah',
+              subtitle: 'Rekap nilai asesmen sekolah & input nilai manual',
+              badge: 'Asesmen',
+              icon: Icons.assignment_turned_in_rounded,
+              color: AppTheme.indigo,
+              builder: (_) => const GuruHasilAsesmenScreen(),
+            ),
             _SismikModule(
               title: 'Scan QR Presensi Sholat',
               subtitle: 'Kamera QR petugas sholat harian',

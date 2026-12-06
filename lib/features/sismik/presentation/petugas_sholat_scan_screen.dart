@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/modern_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../data/sismik_repository.dart';
@@ -68,7 +70,7 @@ class _PetugasSholatScanScreenState extends ConsumerState<PetugasSholatScanScree
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Scan QR Presensi Sholat')),
+      appBar: const AuroraGlassAppBar(title: 'Scan QR Presensi Sholat', gradient: AppTheme.sismikGradient),
       body: _checking
           ? const Center(child: CircularProgressIndicator())
           : !_isPetugas

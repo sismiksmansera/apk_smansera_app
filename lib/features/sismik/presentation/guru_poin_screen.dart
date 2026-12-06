@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/modern_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../auth/presentation/auth_controller.dart';
@@ -121,7 +123,7 @@ class _GuruPoinScreenState extends ConsumerState<GuruPoinScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Catat Poin Indisipliner')),
+      appBar: const AuroraGlassAppBar(title: 'Catat Poin Indisipliner', gradient: AppTheme.sismikGradient),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

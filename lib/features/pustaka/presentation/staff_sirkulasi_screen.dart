@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/modern_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../data/pustaka_repository.dart';
@@ -95,7 +97,10 @@ class _StaffSirkulasiScreenState extends ConsumerState<StaffSirkulasiScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Sirkulasi Staf (Scan Barcode)')),
+      appBar: const AuroraGlassAppBar(
+        title: 'Sirkulasi Staf (Scan Barcode)',
+        gradient: AppTheme.pustakaGradient,
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -190,7 +195,7 @@ class _BarcodeScannerModal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Scan Barcode / QR')),
+      appBar: const AuroraGlassAppBar(title: 'Scan Barcode / QR', gradient: AppTheme.pustakaGradient),
       body: MobileScanner(
         onDetect: (capture) {
           final code = capture.barcodes.firstOrNull?.rawValue;

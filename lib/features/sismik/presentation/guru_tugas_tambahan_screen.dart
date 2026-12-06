@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/widgets/modern_widgets.dart';
 import 'sismik_json_detail_screen.dart';
@@ -9,7 +10,7 @@ class GuruTugasTambahanScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Tugas Tambahan Guru')),
+      appBar: const AuroraGlassAppBar(title: 'Tugas Tambahan Guru', gradient: AppTheme.sismikGradient),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

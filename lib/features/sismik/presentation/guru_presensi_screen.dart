@@ -168,7 +168,11 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Presensi Siswa')),
+      appBar: const AuroraGlassAppBar(
+        title: 'Presensi Siswa',
+        subtitle: 'Rekap per kelas & input JP mengajar',
+        gradient: AppTheme.sismikGradient,
+      ),
       floatingActionButton: (_selectedMapel != null && _selectedRombel != null)
           ? FloatingActionButton.extended(
               onPressed: _openCreatePresensi,
@@ -534,7 +538,11 @@ class _DetailPresensiSiswaScreenState
         if (!didPop) Navigator.of(context).pop(_changed);
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(widget.namaSiswa)),
+        appBar: AuroraGlassAppBar(
+          title: widget.namaSiswa,
+          subtitle: 'Riwayat & Koreksi Kehadiran',
+          gradient: AppTheme.sismikGradient,
+        ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : _error != null
@@ -801,18 +809,29 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text('${widget.mapel} • ${widget.namaRombel}'),
+      appBar: AuroraGlassAppBar(
+        title: '${widget.mapel} • ${widget.namaRombel}',
+        subtitle: 'Catat Kehadiran Pertemuan Baru',
+        gradient: AppTheme.sismikGradient,
         actions: [
-          TextButton(
-            onPressed: () {
-              setState(() {
-                for (final s in _siswaList) {
-                  _statusByNisn[s['nisn']?.toString() ?? ''] = 'H';
-                }
-              });
-            },
-            child: const Text('Semua H', style: TextStyle(fontSize: 12)),
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: TextButton(
+              style: TextButton.styleFrom(
+                backgroundColor: Colors.white.withValues(alpha: 0.16),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: () {
+                setState(() {
+                  for (final s in _siswaList) {
+                    _statusByNisn[s['nisn']?.toString() ?? ''] = 'H';
+                  }
+                });
+              },
+              child: const Text('Semua H', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+            ),
           ),
         ],
       ),

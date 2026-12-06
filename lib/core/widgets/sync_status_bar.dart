@@ -4,7 +4,9 @@ import '../network/connectivity_service.dart';
 import '../sync/sync_engine.dart';
 
 class SyncStatusChip extends ConsumerWidget {
-  const SyncStatusChip({super.key});
+  const SyncStatusChip({super.key, this.frostedOnDark = false});
+
+  final bool frostedOnDark;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -20,7 +22,14 @@ class SyncStatusChip extends ConsumerWidget {
     final Color dotColor;
     final Color textColor;
 
-    if (!isOnline) {
+    if (frostedOnDark) {
+      bgColor = Colors.white.withValues(alpha: 0.16);
+      borderColor = Colors.white.withValues(alpha: 0.28);
+      dotColor = !isOnline
+          ? const Color(0xFFFCA5A5)
+          : (pending > 0 ? const Color(0xFFFCD34D) : const Color(0xFF6EE7B7));
+      textColor = Colors.white;
+    } else if (!isOnline) {
       bgColor = const Color(0xFFFEF2F2);
       borderColor = const Color(0xFFFECACA);
       dotColor = const Color(0xFFEF4444);

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/sync/offline_repository.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/modern_widgets.dart';
 import '../../../core/widgets/offline_snapshot_banner.dart';
 import '../data/sismik_repository.dart';
 
@@ -12,9 +14,17 @@ class GuruCptpRppScreen extends ConsumerWidget {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('CP - TP & RPP'),
-          bottom: const TabBar(
+        appBar: const AuroraGlassAppBar(
+          title: 'CP - TP & RPP',
+          subtitle: 'Capaian, tujuan & rencana ajar',
+          gradient: AppTheme.sismikGradient,
+          bottom: TabBar(
+            labelColor: Colors.white,
+            unselectedLabelColor: Colors.white70,
+            indicatorColor: Colors.white,
+            indicatorWeight: 2.5,
+            dividerColor: Colors.transparent,
+            labelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
             tabs: [
               Tab(text: 'Capaian (CP)'),
               Tab(text: 'Tujuan (TP)'),

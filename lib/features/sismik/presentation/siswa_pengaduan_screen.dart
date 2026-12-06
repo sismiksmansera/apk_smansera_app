@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/modern_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../core/sync/offline_repository.dart';
@@ -91,7 +93,7 @@ class _SiswaPengaduanScreenState extends ConsumerState<SiswaPengaduanScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Pengaduan Siswa')),
+      appBar: const AuroraGlassAppBar(title: 'Pengaduan Siswa', gradient: AppTheme.sismikGradient),
       body: RefreshIndicator(
         onRefresh: () async => setState(_loadList),
         child: ListView(
