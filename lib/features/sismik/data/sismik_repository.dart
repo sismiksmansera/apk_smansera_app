@@ -259,6 +259,58 @@ class SismikRepository {
     );
   }
 
+  Future<CachedResult<Map<String, dynamic>>> fetchLihatNilaiSelector() {
+    return _offline.fetchJsonWithCache(
+      service: BackendService.sismik,
+      endpoint: '/guru/lihat-nilai-selector',
+      cacheKey: 'sismik:guru:nilai_mapel',
+    );
+  }
+
+  Future<CachedResult<Map<String, dynamic>>> fetchLihatNilaiRombel(
+    dynamic idMapel,
+  ) {
+    return _offline.fetchJsonWithCache(
+      service: BackendService.sismik,
+      endpoint: '/guru/lihat-nilai-selector/rombel',
+      cacheKey: 'sismik:guru:nilai_rombel:$idMapel',
+      queryParameters: {'id_mapel': idMapel},
+    );
+  }
+
+  Future<CachedResult<Map<String, dynamic>>> fetchLihatNilaiData({
+    required dynamic idRombel,
+    required String mapel,
+    String tipeRombel = 'reguler',
+  }) {
+    return _offline.fetchJsonWithCache(
+      service: BackendService.sismik,
+      endpoint: '/guru/lihat-nilai-data',
+      cacheKey: 'sismik:guru:nilai_data:$idRombel:$tipeRombel:$mapel',
+      queryParameters: {
+        'id_rombel': idRombel,
+        'mapel': mapel,
+        'tipe_rombel': tipeRombel,
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> fetchInputPenilaianSiswa({
+    required dynamic idRombel,
+    required String namaMapel,
+    String tipeRombel = 'reguler',
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/input-penilaian/siswa-list',
+      queryParameters: {
+        'id_rombel': idRombel,
+        'nama_mapel': namaMapel,
+        'tipe_rombel': tipeRombel,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
   Future<({bool syncedImmediately, String? clientUuid})> submitPenilaian({
     required Map<String, dynamic> payload,
   }) {
@@ -270,6 +322,126 @@ class SismikRepository {
       entityKey: 'guru_penilaian',
       priority: 3,
     );
+  }
+
+  Future<({bool syncedImmediately, String? clientUuid})> tambahNilaiSiswa({
+    required String namaRombel,
+    required String mapel,
+    required int siswaId,
+    required String tanggalPenilaian,
+    required String materi,
+    required double nilai,
+    String keterangan = '',
+    String jamKe = '',
+  }) {
+    return _offline.writeWithSync(
+      service: BackendService.sismik,
+      method: 'POST',
+      endpoint: '/guru/penilaian/tambah-siswa',
+      payload: {
+        'nama_rombel': namaRombel,
+        'mapel': mapel,
+        'siswa_id': siswaId,
+        'tanggal_penilaian': tanggalPenilaian,
+        'materi': materi,
+        'nilai': nilai,
+        'keterangan': keterangan,
+        'jam_ke': jamKe,
+      },
+      entityKey: 'guru_penilaian_siswa:$siswaId:$tanggalPenilaian',
+      priority: 3,
+    );
+  }
+
+  Future<({bool syncedImmediately, String? clientUuid})> updateNilai({
+    required int id,
+    required double nilai,
+    required String materi,
+    String keterangan = '',
+    String? tanggalPenilaian,
+  }) {
+    return _offline.writeWithSync(
+      service: BackendService.sismik,
+      method: 'PUT',
+      endpoint: '/guru/penilaian/$id',
+      payload: {
+        'nilai': nilai,
+        'materi': materi,
+        'keterangan': keterangan,
+        if (tanggalPenilaian != null && tanggalPenilaian.isNotEmpty)
+          'tanggal_penilaian': tanggalPenilaian,
+      },
+      entityKey: 'guru_penilaian_edit:$id',
+      priority: 3,
+    );
+  }
+
+  Future<Map<String, dynamic>> deleteNilai(int id) async {
+    final resp = await _clients.sismik.delete<Map<String, dynamic>>(
+      '/guru/penilaian/$id',
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchSesiNilai({
+    required String mapel,
+    required String namaRombel,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/penilaian/sesi',
+      queryParameters: {'mapel': mapel, 'nama_rombel': namaRombel},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchSesiDetail({
+    required dynamic idRombel,
+    required String mapel,
+    required String namaRombel,
+    required String tanggal,
+    String? materi,
+    String tipeRombel = 'reguler',
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/penilaian/sesi/detail',
+      queryParameters: {
+        'id_rombel': idRombel,
+        'mapel': mapel,
+        'nama_rombel': namaRombel,
+        'tanggal': tanggal,
+        'materi': materi ?? '',
+        'tipe_rombel': tipeRombel,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updateSesiNilai(
+    Map<String, dynamic> payload,
+  ) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/penilaian/sesi/update',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> deleteSesiNilai({
+    required String mapel,
+    required String namaRombel,
+    required String tanggal,
+    String? materi,
+  }) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/penilaian/sesi/delete',
+      data: {
+        'mapel': mapel,
+        'nama_rombel': namaRombel,
+        'tanggal': tanggal,
+        'materi': materi ?? '',
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
   }
 
   Future<({bool syncedImmediately, String? clientUuid})> submitPoinIndisipliner({
