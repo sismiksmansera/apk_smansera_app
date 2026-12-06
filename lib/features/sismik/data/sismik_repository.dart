@@ -161,6 +161,81 @@ class SismikRepository {
     );
   }
 
+  Future<Map<String, dynamic>> fetchPresensiRekapData({
+    required dynamic idRombel,
+    required String mapel,
+  }) async {
+    final res = await _offline.fetchJsonWithCache(
+      service: BackendService.sismik,
+      endpoint: '/guru/presensi-selector/rekap-data',
+      cacheKey: 'sismik:guru:rekap:$idRombel:$mapel',
+      queryParameters: {'id_rombel': idRombel, 'mapel': mapel},
+    );
+    return res.data;
+  }
+
+  Future<Map<String, dynamic>> fetchPresensiDetailSiswa({
+    required int siswaId,
+    required dynamic idRombel,
+    required String mapel,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/presensi-selector/detail-siswa',
+      queryParameters: {
+        'siswa_id': siswaId,
+        'id_rombel': idRombel,
+        'mapel': mapel,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updatePresensiStatus({
+    required int presensiId,
+    required String status,
+  }) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/presensi-selector/update-presensi',
+      data: {'presensi_id': presensiId, 'status': status},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<List<Map<String, dynamic>>> fetchJpUntukTanggal({
+    required dynamic idRombel,
+    required String mapel,
+    required String tanggal,
+  }) async {
+    final resp = await _clients.sismik.get<dynamic>(
+      '/guru/presensi/jp-untuk-tanggal',
+      queryParameters: {
+        'id_rombel': idRombel,
+        'mapel': mapel,
+        'tanggal': tanggal,
+      },
+    );
+    final raw = resp.data is List ? resp.data as List : const [];
+    return raw.whereType<Map<String, dynamic>>().toList();
+  }
+
+  Future<Map<String, dynamic>> fetchDataPresensiTanggal({
+    required dynamic idRombel,
+    required String mapel,
+    required String tanggal,
+    required String jam,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/presensi/data-untuk-tanggal',
+      queryParameters: {
+        'id_rombel': idRombel,
+        'mapel': mapel,
+        'tanggal': tanggal,
+        'jam': jam,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
   Future<({bool syncedImmediately, String? clientUuid})> submitPresensi({
     required String mataPelajaran,
     required dynamic idRombel,

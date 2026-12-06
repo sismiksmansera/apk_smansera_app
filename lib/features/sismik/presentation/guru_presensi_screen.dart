@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import '../../auth/presentation/auth_controller.dart';
+import '../../../core/theme/app_theme.dart';
 import '../data/sismik_repository.dart';
 
+/// Halaman utama Presensi Siswa Guru (menyerupai `/guru/presensi-selector` di web):
+/// 1. Pilih Mata Pelajaran & Rombel
+/// 2. Lihat rekap presensi yang telah dilakukan + ketuk siswa untuk lihat & ubah riwayat pertemuan
+/// 3. Tombol "Buat Presensi Baru" yang membuka halaman input presensi lengkap dengan JP & tanggal
 class GuruPresensiScreen extends ConsumerStatefulWidget {
   const GuruPresensiScreen({super.key});
 
@@ -12,31 +16,20 @@ class GuruPresensiScreen extends ConsumerStatefulWidget {
 }
 
 class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
-  final _jamKeCtrl = TextEditingController(text: '1,2');
-  final String _tanggal = DateFormat('yyyy-MM-dd').format(DateTime.now());
-
   List<Map<String, dynamic>> _mapelList = [];
   List<Map<String, dynamic>> _rombelList = [];
-  List<Map<String, dynamic>> _siswaList = [];
+  List<Map<String, dynamic>> _rekapList = [];
 
   Map<String, dynamic>? _selectedMapel;
   Map<String, dynamic>? _selectedRombel;
-  final Map<String, String> _statusByNisn = {};
-
   bool _loadingInit = true;
-  bool _loadingSiswa = false;
-  bool _saving = false;
+  bool _loadingRekap = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
     _loadMapel();
-  }
-
-  @override
-  void dispose() {
-    _jamKeCtrl.dispose();
-    super.dispose();
   }
 
   Future<void> _loadMapel() async {
@@ -56,8 +49,10 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _loadingInit = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+        setState(() {
+          _loadingInit = false;
+          _error = e.toString();
+        });
       }
     }
   }
@@ -67,7 +62,8 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
       _selectedMapel = mapel;
       _selectedRombel = null;
       _rombelList = [];
-      _siswaList = [];
+      _rekapList = [];
+      _error = null;
     });
     try {
       final idMapel = mapel['id'] ?? mapel['id_mapel'];
@@ -83,41 +79,514 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
         setState(() => _rombelList = list);
       }
     } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    }
+  }
+
+  Future<void> _loadRekap() async {
+    if (_selectedMapel == null || _selectedRombel == null) return;
+    setState(() {
+      _loadingRekap = true;
+      _error = null;
+    });
+    try {
+      final idRombel = _selectedRombel!['id'];
+      final namaMapel =
+          _selectedMapel!['nama_mapel']?.toString() ?? _selectedMapel!['mapel']?.toString() ?? '';
+      final res = await ref.read(sismikRepositoryProvider).fetchPresensiRekapData(
+            idRombel: idRombel,
+            mapel: namaMapel,
+          );
+      final list = (res['data'] as List? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
+      if (mounted) {
+        setState(() {
+          _rekapList = list;
+          _loadingRekap = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loadingRekap = false;
+          _error = e.toString();
+        });
+      }
+    }
+  }
+
+  Future<void> _openCreatePresensi() async {
+    if (_selectedMapel == null || _selectedRombel == null) return;
+    final namaMapel =
+        _selectedMapel!['nama_mapel']?.toString() ?? _selectedMapel!['mapel']?.toString() ?? '';
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => _BuatPresensiScreen(
+          idRombel: _selectedRombel!['id'],
+          namaRombel: _selectedRombel!['nama_rombel']?.toString() ?? '-',
+          mapel: namaMapel,
+        ),
+      ),
+    );
+    if (changed == true) {
+      _loadRekap();
+    }
+  }
+
+  Future<void> _openDetailSiswa(Map<String, dynamic> siswa) async {
+    if (_selectedMapel == null || _selectedRombel == null) return;
+    final namaMapel =
+        _selectedMapel!['nama_mapel']?.toString() ?? _selectedMapel!['mapel']?.toString() ?? '';
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => _DetailPresensiSiswaScreen(
+          siswaId: (siswa['siswa_id'] as num?)?.toInt() ?? (siswa['id'] as num).toInt(),
+          namaSiswa: siswa['nama']?.toString() ?? '-',
+          idRombel: _selectedRombel!['id'],
+          mapel: namaMapel,
+        ),
+      ),
+    );
+    if (changed == true) {
+      _loadRekap();
+    }
+  }
+
+  Color _badgeColor(String? warna) {
+    switch (warna) {
+      case 'success':
+        return const Color(0xFF0D9488);
+      case 'warning':
+        return const Color(0xFFD97706);
+      default:
+        return Colors.red.shade700;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Presensi Siswa')),
+      floatingActionButton: (_selectedMapel != null && _selectedRombel != null)
+          ? FloatingActionButton.extended(
+              onPressed: _openCreatePresensi,
+              backgroundColor: AppTheme.primary,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Buat Presensi', style: TextStyle(fontSize: 12.5)),
+            )
+          : null,
+      body: _loadingInit
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _loadRekap,
+              child: ListView(
+                padding: const EdgeInsets.all(14),
+                children: [
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          DropdownButtonFormField<Map<String, dynamic>>(
+                            initialValue: _selectedMapel,
+                            isExpanded: true,
+                            decoration: const InputDecoration(labelText: 'Mata Pelajaran'),
+                            items: _mapelList
+                                .map(
+                                  (m) => DropdownMenuItem(
+                                    value: m,
+                                    child: Text(
+                                      m['nama_mapel']?.toString() ?? m['mapel']?.toString() ?? '-',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 12.5),
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) {
+                              if (v != null) _loadRombel(v);
+                            },
+                          ),
+                          const SizedBox(height: 10),
+                          DropdownButtonFormField<Map<String, dynamic>>(
+                            initialValue: _selectedRombel,
+                            isExpanded: true,
+                            decoration: const InputDecoration(labelText: 'Rombel / Kelas'),
+                            items: _rombelList
+                                .map(
+                                  (r) => DropdownMenuItem(
+                                    value: r,
+                                    child: Text(
+                                      r['nama_rombel']?.toString() ?? '-',
+                                      style: const TextStyle(fontSize: 12.5),
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) {
+                              setState(() => _selectedRombel = v);
+                              if (v != null) _loadRekap();
+                            },
+                          ),
+                          if (_selectedMapel != null && _selectedRombel != null) ...[
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: _loadingRekap ? null : _loadRekap,
+                                    icon: const Icon(Icons.refresh, size: 16),
+                                    label: const Text('Muat Rekap', style: TextStyle(fontSize: 12)),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: FilledButton.icon(
+                                    onPressed: _openCreatePresensi,
+                                    icon: const Icon(Icons.edit_calendar_outlined, size: 16),
+                                    label: const Text('Presensi Baru', style: TextStyle(fontSize: 12)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 10),
+                    Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 12)),
+                  ],
+                  const SizedBox(height: 12),
+                  if (_loadingRekap)
+                    const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+                  else if (_rekapList.isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        'Rekap Presensi (${_rekapList.length} Siswa) — ketuk siswa untuk lihat/ubah detail',
+                        style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    ..._rekapList.map((s) {
+                      final pct = s['persentase'] ?? 0;
+                      final color = _badgeColor(s['warna_kartu']?.toString());
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          onTap: () => _openDetailSiswa(s),
+                          leading: CircleAvatar(
+                            radius: 18,
+                            backgroundColor: color.withValues(alpha: 0.12),
+                            child: Text(
+                              s['initials']?.toString() ?? 'S',
+                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: color),
+                            ),
+                          ),
+                          title: Text(
+                            s['nama']?.toString() ?? '-',
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                          ),
+                          subtitle: Text(
+                            'H:${s['hadir'] ?? 0}  D:${s['dispen'] ?? 0}  I:${s['izin'] ?? 0}  S:${s['sakit'] ?? 0}  A:${s['alfa'] ?? 0}  B:${s['bolos'] ?? 0}  (${s['total_presensi'] ?? 0}×)',
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          trailing: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: color.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '$pct%',
+                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: color),
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ] else if (_selectedRombel != null)
+                    const Card(
+                      child: Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Text(
+                          'Belum ada rekap presensi tersimpan. Tekan "Presensi Baru" untuk mulai mencatat.',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+class _DetailPresensiSiswaScreen extends ConsumerStatefulWidget {
+  const _DetailPresensiSiswaScreen({
+    required this.siswaId,
+    required this.namaSiswa,
+    required this.idRombel,
+    required this.mapel,
+  });
+
+  final int siswaId;
+  final String namaSiswa;
+  final dynamic idRombel;
+  final String mapel;
+
+  @override
+  ConsumerState<_DetailPresensiSiswaScreen> createState() =>
+      _DetailPresensiSiswaScreenState();
+}
+
+class _DetailPresensiSiswaScreenState
+    extends ConsumerState<_DetailPresensiSiswaScreen> {
+  bool _loading = true;
+  bool _changed = false;
+  List<Map<String, dynamic>> _detail = [];
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final res = await ref.read(sismikRepositoryProvider).fetchPresensiDetailSiswa(
+            siswaId: widget.siswaId,
+            idRombel: widget.idRombel,
+            mapel: widget.mapel,
+          );
+      final list = (res['detail'] as List? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
+      if (mounted) {
+        setState(() {
+          _detail = list.reversed.toList();
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString();
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _updateStatus(int presensiId, String newStatus) async {
+    try {
+      await ref.read(sismikRepositoryProvider).updatePresensiStatus(
+            presensiId: presensiId,
+            status: newStatus,
+          );
+      _changed = true;
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Status diubah menjadi $newStatus')),
+        );
+      }
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
       }
     }
   }
 
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.of(context).pop(_changed);
+      },
+      child: Scaffold(
+        appBar: AppBar(title: Text(widget.namaSiswa)),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+                ? Center(child: Text(_error!))
+                : ListView.builder(
+                    padding: const EdgeInsets.all(14),
+                    itemCount: _detail.length,
+                    itemBuilder: (_, idx) {
+                      final d = _detail[idx];
+                      final isEmpty = d['is_empty'] == true || d['id'] == null;
+                      final status = d['presensi']?.toString() ?? '-';
+                      final tgl = d['tanggal_presensi']?.toString() ?? '-';
+                      final jamStr = d['jam_ke_str']?.toString() ?? '-';
+
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          title: Text(
+                            '$tgl • $jamStr',
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+                          ),
+                          subtitle: Text(
+                            isEmpty
+                                ? 'Belum diisi presensi'
+                                : '${d['guru_pengajar'] ?? '-'} • ${d['nama_rombel'] ?? '-'}',
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          trailing: isEmpty
+                              ? const Chip(
+                                  label: Text('Kosong', style: TextStyle(fontSize: 10.5)),
+                                  visualDensity: VisualDensity.compact,
+                                )
+                              : DropdownButton<String>(
+                                  value: ['H', 'D', 'I', 'S', 'A', 'B'].contains(status)
+                                      ? status
+                                      : 'H',
+                                  underline: const SizedBox.shrink(),
+                                  items: const ['H', 'D', 'I', 'S', 'A', 'B']
+                                      .map(
+                                        (s) => DropdownMenuItem(
+                                          value: s,
+                                          child: Text(
+                                            s,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 12.5,
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                      .toList(),
+                                  onChanged: (val) {
+                                    if (val != null && val != status) {
+                                      _updateStatus((d['id'] as num).toInt(), val);
+                                    }
+                                  },
+                                ),
+                        ),
+                      );
+                    },
+                  ),
+      ),
+    );
+  }
+}
+
+class _BuatPresensiScreen extends ConsumerStatefulWidget {
+  const _BuatPresensiScreen({
+    required this.idRombel,
+    required this.namaRombel,
+    required this.mapel,
+  });
+
+  final dynamic idRombel;
+  final String namaRombel;
+  final String mapel;
+
+  @override
+  ConsumerState<_BuatPresensiScreen> createState() => _BuatPresensiScreenState();
+}
+
+class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
+  DateTime _selectedDate = DateTime.now();
+  List<Map<String, dynamic>> _jpBlocks = [];
+  Map<String, dynamic>? _selectedJp;
+  final _manualJamCtrl = TextEditingController(text: '1,2');
+
+  List<Map<String, dynamic>> _siswaList = [];
+  final Map<String, String> _statusByNisn = {};
+  bool _loadingJp = true;
+  bool _loadingSiswa = true;
+  bool _alreadySaved = false;
+  bool _saving = false;
+
+  String get _tanggalStr => DateFormat('yyyy-MM-dd').format(_selectedDate);
+
+  @override
+  void initState() {
+    super.initState();
+    _initData();
+  }
+
+  @override
+  void dispose() {
+    _manualJamCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _initData() async {
+    await Future.wait([_loadJpForDate(), _loadSiswa()]);
+  }
+
+  Future<void> _loadJpForDate() async {
+    setState(() => _loadingJp = true);
+    try {
+      final blocks = await ref.read(sismikRepositoryProvider).fetchJpUntukTanggal(
+            idRombel: widget.idRombel,
+            mapel: widget.mapel,
+            tanggal: _tanggalStr,
+          );
+      if (mounted) {
+        setState(() {
+          _jpBlocks = blocks;
+          _selectedJp = blocks.isNotEmpty ? blocks.first : null;
+          _loadingJp = false;
+        });
+        await _checkExistingForDate();
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingJp = false);
+    }
+  }
+
+  String _currentJamKe() {
+    if (_selectedJp != null) {
+      final list = _selectedJp!['jam_list'] as List?;
+      if (list != null && list.isNotEmpty) {
+        return list.join(',');
+      }
+    }
+    return _manualJamCtrl.text.trim();
+  }
+
   Future<void> _loadSiswa() async {
-    if (_selectedMapel == null || _selectedRombel == null) return;
     setState(() => _loadingSiswa = true);
     try {
-      final idRombel = _selectedRombel!['id'];
-      final namaMapel =
-          _selectedMapel!['nama_mapel']?.toString() ?? _selectedMapel!['mapel']?.toString() ?? '';
       final res = await ref.read(sismikRepositoryProvider).fetchGuruSection(
         '/guru/presensi/siswa',
-        'sismik:guru:presensi_siswa:$idRombel:$namaMapel',
+        'sismik:guru:presensi_siswa:${widget.idRombel}:${widget.mapel}',
         query: {
-          'id_rombel': idRombel,
-          'mapel': namaMapel,
-          'tanggal': _tanggal,
-          'jam_ke': _jamKeCtrl.text.trim(),
+          'id_rombel': widget.idRombel,
+          'mapel': widget.mapel,
+          'tanggal': _tanggalStr,
+          'jam_ke': _currentJamKe(),
         },
       );
-      final raw = (res.data['siswa'] as List?) ?? const [];
-      setState(() {
-        _siswaList = raw.whereType<Map<String, dynamic>>().toList();
-        _statusByNisn.clear();
-        for (final s in _siswaList) {
-          final nisn = s['nisn']?.toString() ?? '';
-          final existing =
-              (s['existing_presensi'] as Map<String, dynamic>?)?['presensi']?.toString();
-          _statusByNisn[nisn] = existing ?? 'H';
-        }
-        _loadingSiswa = false;
-      });
+      final raw = (res.data['siswa'] as List? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
+      if (mounted) {
+        setState(() {
+          _siswaList = raw;
+          for (final s in raw) {
+            final nisn = s['nisn']?.toString() ?? '';
+            final ex = (s['existing_presensi'] as Map?)?['presensi']?.toString();
+            _statusByNisn[nisn] = ex ?? 'H';
+          }
+          _loadingSiswa = false;
+        });
+        await _checkExistingForDate();
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _loadingSiswa = false);
@@ -126,12 +595,56 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
     }
   }
 
-  Future<void> _savePresensi() async {
-    if (_siswaList.isEmpty || _selectedMapel == null || _selectedRombel == null) return;
+  Future<void> _checkExistingForDate() async {
+    final jam = _currentJamKe();
+    if (jam.isEmpty) return;
+    try {
+      final res = await ref.read(sismikRepositoryProvider).fetchDataPresensiTanggal(
+            idRombel: widget.idRombel,
+            mapel: widget.mapel,
+            tanggal: _tanggalStr,
+            jam: jam,
+          );
+      final ada = res['ada'] == true;
+      final raw = res['data'];
+      if (mounted) {
+        setState(() {
+          _alreadySaved = ada;
+          if (ada && raw is Map) {
+            for (final s in _siswaList) {
+              final sid = s['id']?.toString() ?? '';
+              final nisn = s['nisn']?.toString() ?? '';
+              final rec = raw[sid] ?? raw[nisn];
+              if (rec is Map && rec['presensi'] != null) {
+                _statusByNisn[nisn] = rec['presensi'].toString();
+              } else if (rec is String) {
+                _statusByNisn[nisn] = rec;
+              }
+            }
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(DateTime.now().year - 1),
+      lastDate: DateTime.now().add(const Duration(days: 7)),
+    );
+    if (picked != null) {
+      setState(() => _selectedDate = picked);
+      await _loadJpForDate();
+    }
+  }
+
+  Future<void> _save() async {
+    final jamKe = _currentJamKe();
+    if (_siswaList.isEmpty || jamKe.isEmpty) return;
     setState(() => _saving = true);
     try {
-      final namaMapel =
-          _selectedMapel!['nama_mapel']?.toString() ?? _selectedMapel!['mapel']?.toString() ?? '';
       final payloadList = _siswaList.map((s) {
         final nisn = s['nisn']?.toString() ?? '';
         return {
@@ -143,10 +656,10 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
       }).toList();
 
       final res = await ref.read(sismikRepositoryProvider).submitPresensi(
-            mataPelajaran: namaMapel,
-            idRombel: _selectedRombel!['id'],
-            jamKe: _jamKeCtrl.text.trim(),
-            tanggal: _tanggal,
+            mataPelajaran: widget.mapel,
+            idRombel: widget.idRombel,
+            jamKe: jamKe,
+            tanggal: _tanggalStr,
             data: payloadList,
           );
       if (mounted) {
@@ -159,6 +672,7 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
             ),
           ),
         );
+        Navigator.of(context).pop(true);
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -167,86 +681,108 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(authControllerProvider);
-
     return Scaffold(
-      appBar: AppBar(title: const Text('Presensi Siswa per JP')),
-      body: _loadingInit
+      appBar: AppBar(
+        title: Text('${widget.mapel} • ${widget.namaRombel}'),
+        actions: [
+          TextButton(
+            onPressed: () {
+              setState(() {
+                for (final s in _siswaList) {
+                  _statusByNisn[s['nisn']?.toString() ?? ''] = 'H';
+                }
+              });
+            },
+            child: const Text('Semua H', style: TextStyle(fontSize: 12)),
+          ),
+        ],
+      ),
+      body: _loadingSiswa
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(14),
               children: [
-                DropdownButtonFormField<Map<String, dynamic>>(
-                  initialValue: _selectedMapel,
-                  decoration: const InputDecoration(labelText: 'Pilih Mata Pelajaran'),
-                  items: _mapelList
-                      .map(
-                        (m) => DropdownMenuItem(
-                          value: m,
-                          child: Text(m['nama_mapel']?.toString() ?? m['mapel']?.toString() ?? '-'),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) _loadRombel(v);
-                  },
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: DropdownButtonFormField<Map<String, dynamic>>(
-                        initialValue: _selectedRombel,
-                        decoration: const InputDecoration(labelText: 'Pilih Rombel'),
-                        items: _rombelList
-                            .map(
-                              (r) => DropdownMenuItem(
-                                value: r,
-                                child: Text(r['nama_rombel']?.toString() ?? '-'),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: _pickDate,
+                                icon: const Icon(Icons.calendar_today, size: 15),
+                                label: Text(_tanggalStr, style: const TextStyle(fontSize: 12)),
                               ),
-                            )
-                            .toList(),
-                        onChanged: (v) => setState(() => _selectedRombel = v),
-                      ),
+                            ),
+                            const SizedBox(width: 8),
+                            if (_alreadySaved)
+                              Chip(
+                                label: const Text('Sudah Tersimpan (Edit)', style: TextStyle(fontSize: 10.5)),
+                                backgroundColor: Colors.teal.shade50,
+                                visualDensity: VisualDensity.compact,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        if (_loadingJp)
+                          const LinearProgressIndicator()
+                        else if (_jpBlocks.isNotEmpty)
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: _jpBlocks.map((b) {
+                              final selected = _selectedJp == b;
+                              return ChoiceChip(
+                                label: Text(
+                                  'JP ${b['jam_text']} (${b['jam_waktu'] ?? ''})',
+                                  style: const TextStyle(fontSize: 11),
+                                ),
+                                selected: selected,
+                                visualDensity: VisualDensity.compact,
+                                onSelected: (_) {
+                                  setState(() => _selectedJp = b);
+                                  _checkExistingForDate();
+                                },
+                              );
+                            }).toList(),
+                          )
+                        else
+                          TextField(
+                            controller: _manualJamCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Jam Pelajaran (Manual, mis. 1,2)',
+                            ),
+                          ),
+                      ],
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: _jamKeCtrl,
-                        decoration: const InputDecoration(labelText: 'Jam Ke'),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
                 const SizedBox(height: 12),
-                FilledButton.tonalIcon(
-                  onPressed: (_selectedRombel == null || _loadingSiswa) ? null : _loadSiswa,
-                  icon: const Icon(Icons.people_outline),
-                  label: Text(_loadingSiswa ? 'Memuat Siswa...' : 'Tampilkan Daftar Siswa'),
-                ),
-                const SizedBox(height: 14),
                 ..._siswaList.map((s) {
                   final nisn = s['nisn']?.toString() ?? '';
                   final nama = s['nama']?.toString() ?? '-';
                   final current = _statusByNisn[nisn] ?? 'H';
                   return Card(
-                    margin: const EdgeInsets.only(bottom: 10),
+                    margin: const EdgeInsets.only(bottom: 8),
                     child: Padding(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(nama, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          Text('NISN $nisn', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                          const SizedBox(height: 8),
+                          Text(
+                            nama,
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                          ),
+                          const SizedBox(height: 6),
                           Wrap(
                             spacing: 6,
-                            children: ['H', 'I', 'S', 'A', 'D', 'B'].map((code) {
-                              final selected = current == code;
+                            children: ['H', 'D', 'I', 'S', 'A', 'B'].map((code) {
                               return ChoiceChip(
-                                label: Text(code),
-                                selected: selected,
+                                label: Text(code, style: const TextStyle(fontSize: 11)),
+                                selected: current == code,
                                 visualDensity: VisualDensity.compact,
                                 onSelected: (_) => setState(() => _statusByNisn[nisn] = code),
                               );
@@ -257,14 +793,14 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
                     ),
                   );
                 }),
-                if (_siswaList.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: _saving ? null : _savePresensi,
-                    icon: const Icon(Icons.save_outlined),
-                    label: Text(_saving ? 'Menyimpan...' : 'Simpan Presensi (${_siswaList.length} Siswa)'),
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  onPressed: _saving ? null : _save,
+                  icon: const Icon(Icons.save_outlined, size: 18),
+                  label: Text(
+                    _saving ? 'Menyimpan...' : 'Simpan Presensi (${_siswaList.length} Siswa)',
                   ),
-                ],
+                ),
               ],
             ),
     );

@@ -27,6 +27,19 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: surface,
+      textTheme: const TextTheme(
+        headlineMedium: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+        headlineSmall: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+        titleLarge: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+        titleMedium: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+        titleSmall: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+        bodyLarge: TextStyle(fontSize: 13, height: 1.4),
+        bodyMedium: TextStyle(fontSize: 12, height: 1.38),
+        bodySmall: TextStyle(fontSize: 11, height: 1.35),
+        labelLarge: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+        labelMedium: TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+        labelSmall: TextStyle(fontSize: 10, fontWeight: FontWeight.w500),
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.white,
         foregroundColor: Color(0xFF0F172A),
@@ -35,7 +48,7 @@ class AppTheme {
         centerTitle: false,
         titleTextStyle: TextStyle(
           color: Color(0xFF0F172A),
-          fontSize: 18,
+          fontSize: 15.5,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.2,
         ),
@@ -44,17 +57,22 @@ class AppTheme {
         elevation: 0,
         color: Colors.white,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(14),
           side: const BorderSide(color: cardBorder),
         ),
       ),
+      listTileTheme: const ListTileThemeData(
+        dense: true,
+        visualDensity: VisualDensity.compact,
+      ),
       navigationBarTheme: NavigationBarThemeData(
+        height: 62,
         backgroundColor: Colors.white,
         indicatorColor: primary.withValues(alpha: 0.12),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
-            fontSize: 11.5,
+            fontSize: 10.5,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             color: selected ? primary : const Color(0xFF64748B),
           );
@@ -64,27 +82,31 @@ class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: primary,
           foregroundColor: Colors.white,
+          textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
+        isDense: true,
         filled: true,
         fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        labelStyle: const TextStyle(fontSize: 12),
+        hintStyle: const TextStyle(fontSize: 12),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: cardBorder),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: cardBorder),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: primary, width: 1.6),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: primary, width: 1.5),
         ),
       ),
     );
