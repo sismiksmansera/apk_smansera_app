@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/modern_widgets.dart';
 import '../auth/presentation/auth_controller.dart';
 import 'presentation/guru_cptp_rpp_screen.dart';
@@ -26,178 +27,319 @@ class SismikHubScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(authControllerProvider).user;
+    final auth = ref.watch(authControllerProvider);
+    final user = auth.user;
+    final periodik = auth.periodik;
     final isTeacher = user?.role.isTeacherGroup ?? false;
 
-    final modules = isTeacher
+    final primaryBento = isTeacher
         ? <_SismikModule>[
             _SismikModule(
-              title: 'Presensi Siswa per JP',
-              subtitle: 'Pilih mapel & rombel, simpan offline-first',
+              title: 'Presensi Siswa',
+              subtitle: 'Rekap & catat hadir per JP',
+              badge: 'KBM',
               icon: Icons.how_to_reg_rounded,
               color: const Color(0xFF0D9488),
               builder: (_) => const GuruPresensiScreen(),
             ),
             _SismikModule(
-              title: 'Penilaian Proses Guru',
-              subtitle: 'Lihat nilai per kelas & input penilaian baru',
+              title: 'Penilaian Proses',
+              subtitle: 'Daftar nilai & kelola sesi',
+              badge: 'Nilai',
               icon: Icons.grading_rounded,
-              color: const Color(0xFF3730A3),
+              color: const Color(0xFF059669),
               builder: (_) => const GuruPenilaianScreen(),
             ),
             _SismikModule(
               title: 'Nilai Raport',
-              subtitle: 'Hitung nilai raport per mapel & rombel',
+              subtitle: 'Hitung & finalisasi raport',
+              badge: 'Raport',
               icon: Icons.fact_check_rounded,
-              color: const Color(0xFF0F4C81),
+              color: AppTheme.primary,
               builder: (_) => const GuruRaportScreen(),
             ),
             _SismikModule(
               title: 'Jadwal Mengajar',
-              subtitle: 'Jadwal KBM mingguan per hari',
+              subtitle: 'Jadwal KBM Senin – Sabtu',
+              badge: 'Jadwal',
               icon: Icons.schedule_rounded,
-              color: const Color(0xFF3730A3),
+              color: AppTheme.indigo,
               builder: (_) => const JadwalPelajaranScreen(isTeacher: true),
             ),
+          ]
+        : <_SismikModule>[
+            _SismikModule(
+              title: 'QR Sholat',
+              subtitle: 'Duha, Dzuhur & Jum\'at',
+              badge: 'QR',
+              icon: Icons.qr_code_2_rounded,
+              color: const Color(0xFF0D9488),
+              builder: (_) => const SiswaSholatQrScreen(),
+            ),
+            _SismikModule(
+              title: 'Jadwal KBM',
+              subtitle: 'Jadwal mapel per hari',
+              badge: 'Jadwal',
+              icon: Icons.schedule_rounded,
+              color: AppTheme.indigo,
+              builder: (_) => const JadwalPelajaranScreen(isTeacher: false),
+            ),
+            _SismikModule(
+              title: 'Presensi KBM',
+              subtitle: 'Rekap hadir, izin & alfa',
+              badge: 'Rekap',
+              icon: Icons.how_to_reg_rounded,
+              color: const Color(0xFF059669),
+              builder: (_) => const SiswaPresensiScreen(),
+            ),
+            _SismikModule(
+              title: 'Nilai Akademik',
+              subtitle: 'Nilai proses & raport',
+              badge: 'Nilai',
+              icon: Icons.school_rounded,
+              color: AppTheme.primary,
+              builder: (_) => const SiswaNilaiScreen(),
+            ),
+          ];
+
+    final secondaryList = isTeacher
+        ? <_SismikModule>[
             _SismikModule(
               title: 'Scan QR Presensi Sholat',
-              subtitle: 'Kamera QR petugas sholat',
+              subtitle: 'Kamera QR petugas sholat harian',
+              badge: 'Kamera',
               icon: Icons.qr_code_scanner_rounded,
-              color: const Color(0xFF0F4C81),
+              color: AppTheme.primary,
               builder: (_) => const PetugasSholatScanScreen(),
             ),
             _SismikModule(
               title: 'Poin Indisipliner',
-              subtitle: 'Cari siswa & catat pelanggaran/apresiasi',
+              subtitle: 'Cari siswa & catat pelanggaran atau apresiasi',
+              badge: 'Offline',
               icon: Icons.gavel_rounded,
-              color: const Color(0xFFD97706),
+              color: AppTheme.accentAmber,
               builder: (_) => const GuruPoinScreen(),
             ),
             _SismikModule(
               title: 'CP - TP & RPP',
               subtitle: 'Capaian, tujuan pembelajaran & modul ajar',
               icon: Icons.menu_book_rounded,
-              color: const Color(0xFF0F4C81),
+              color: AppTheme.primary,
               builder: (_) => const GuruCptpRppScreen(),
             ),
             _SismikModule(
               title: 'Tugas Tambahan & Piket',
               subtitle: 'Wali kelas, guru wali, piket & prestasi',
               icon: Icons.work_outline_rounded,
-              color: const Color(0xFFD97706),
+              color: AppTheme.accentAmber,
               builder: (_) => const GuruTugasTambahanScreen(),
             ),
             _SismikModule(
-              title: 'Kalender Pendidikan',
-              subtitle: 'Agenda sekolah & hari efektif',
-              icon: Icons.calendar_month_rounded,
-              color: const Color(0xFF0D9488),
-              builder: (_) => const KalenderPendidikanScreen(isTeacher: true),
-            ),
-            _SismikModule(
               title: 'Rekap Sholat Rombel',
-              subtitle: 'Wali kelas & Guru PAI',
+              subtitle: 'Khusus wali kelas & guru PAI',
               icon: Icons.mosque_rounded,
-              color: const Color(0xFF0D9488),
+              color: AppTheme.secondary,
               builder: (_) => const SismikSectionScreen(
                 title: 'Rekap Sholat Rombel',
                 endpoint: '/guru/sholat/rekap',
                 cacheKey: 'sismik:guru:sholat_rekap',
               ),
             ),
+            _SismikModule(
+              title: 'Kalender Pendidikan',
+              subtitle: 'Agenda sekolah & hari efektif KBM',
+              icon: Icons.calendar_month_rounded,
+              color: AppTheme.emerald,
+              builder: (_) => const KalenderPendidikanScreen(isTeacher: true),
+            ),
           ]
         : <_SismikModule>[
             _SismikModule(
-              title: 'QR Presensi Sholat',
-              subtitle: 'Tampilkan QR Duha, Dzuhur, Jum\'at & Halangan',
-              icon: Icons.qr_code_2_rounded,
-              color: const Color(0xFF0D9488),
-              builder: (_) => const SiswaSholatQrScreen(),
-            ),
-            _SismikModule(
               title: 'Scan QR Sholat (Petugas)',
               subtitle: 'Khusus siswa petugas scan sholat',
+              badge: 'Kamera',
               icon: Icons.qr_code_scanner_rounded,
-              color: const Color(0xFF0F4C81),
+              color: AppTheme.primary,
               builder: (_) => const PetugasSholatScanScreen(),
             ),
             _SismikModule(
               title: 'Rekap Presensi Sholat',
-              subtitle: 'Riwayat sholat pribadi harian',
+              subtitle: 'Riwayat pelaksanaan sholat harian',
               icon: Icons.mosque_rounded,
-              color: const Color(0xFF0D9488),
+              color: AppTheme.secondary,
               builder: (_) => const SiswaSholatRekapScreen(),
-            ),
-            _SismikModule(
-              title: 'Jadwal Pelajaran',
-              subtitle: 'Jadwal KBM Senin – Sabtu per hari',
-              icon: Icons.schedule_rounded,
-              color: const Color(0xFF3730A3),
-              builder: (_) => const JadwalPelajaranScreen(isTeacher: false),
-            ),
-            _SismikModule(
-              title: 'Presensi KBM',
-              subtitle: 'Ringkasan hadir, izin, sakit, alfa per mapel',
-              icon: Icons.how_to_reg_rounded,
-              color: const Color(0xFF0D9488),
-              builder: (_) => const SiswaPresensiScreen(),
-            ),
-            _SismikModule(
-              title: 'Nilai & Capaian Akademik',
-              subtitle: 'Rekap nilai mapel & penilaian proses',
-              icon: Icons.school_rounded,
-              color: const Color(0xFF0F4C81),
-              builder: (_) => const SiswaNilaiScreen(),
             ),
             _SismikModule(
               title: 'TKA & Pemilihan PT',
               subtitle: 'Pilih 2 mapel TKA & cari kampus/prodi',
+              badge: 'Karier',
               icon: Icons.account_balance_rounded,
-              color: const Color(0xFFD97706),
+              color: AppTheme.accentAmber,
               builder: (_) => const SiswaTkaScreen(),
             ),
             _SismikModule(
               title: 'Formulir Dinamis',
               subtitle: 'Isi kuesioner & formulir aktif siswa',
               icon: Icons.assignment_rounded,
-              color: const Color(0xFF3730A3),
+              color: AppTheme.indigo,
               builder: (_) => const SiswaFormulirListScreen(),
             ),
             _SismikModule(
               title: 'Pengaduan Siswa',
-              subtitle: 'Kirim & pantau pengaduan (dukung offline)',
+              subtitle: 'Kirim & pantau laporan (dukung offline)',
+              badge: 'Offline',
               icon: Icons.report_problem_rounded,
-              color: Colors.red.shade700,
+              color: const Color(0xFFDC2626),
               builder: (_) => const SiswaPengaduanScreen(),
             ),
             _SismikModule(
               title: 'Kalender Pendidikan',
-              subtitle: 'Agenda sekolah & hari efektif',
+              subtitle: 'Agenda sekolah & hari efektif belajar',
               icon: Icons.calendar_month_rounded,
-              color: const Color(0xFF0F4C81),
+              color: AppTheme.primary,
               builder: (_) => const KalenderPendidikanScreen(isTeacher: false),
             ),
             _SismikModule(
               title: 'Mapel, BK, Prestasi & Ekskul',
-              subtitle: 'Daftar mapel, prestasi, ekskul, BK & riwayat',
+              subtitle: 'Daftar mapel, prestasi, ekskul & catatan BK',
               icon: Icons.emoji_events_rounded,
-              color: const Color(0xFFD97706),
+              color: AppTheme.accentAmber,
               builder: (_) => const SiswaAktivitasScreen(),
             ),
           ];
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
       children: [
-        ModernSectionHeader(
-          title: isTeacher ? 'Layanan SISMIK Guru' : 'Layanan SISMIK Siswa',
-          subtitle: 'Seluruh fitur akademik lengkap & mendukung offline sync',
+        HeroAuroraCard(
+          gradient: AppTheme.sismikGradient,
+          shadowColor: AppTheme.emerald,
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.28),
+                  ),
+                ),
+                child: const Icon(
+                  Icons.school_rounded,
+                  color: Colors.white,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Text(
+                            'SISMIK AKADEMIK',
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.6,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        if (periodik != null) ...[
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              '${periodik['tahun_pelajaran']} · ${periodik['semester']}',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: Colors.white.withValues(alpha: 0.9),
+                                fontWeight: FontWeight.w600,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      isTeacher
+                          ? 'Pusat Layanan KBM & Penilaian Guru'
+                          : 'Pusat Informasi Akademik Siswa',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    Text(
+                      'Terhubung real-time dengan cache offline otomatis',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: Colors.white.withValues(alpha: 0.85),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 12),
-        ...modules.map(
+        const SizedBox(height: 15),
+        ModernSectionHeader(
+          title: isTeacher ? 'Menu Utama KBM' : 'Layanan Akademik Utama',
+          subtitle: 'Fitur yang paling sering digunakan',
+          accentColor: AppTheme.emerald,
+        ),
+        const SizedBox(height: 9),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 9,
+          crossAxisSpacing: 9,
+          childAspectRatio: 1.38,
+          children: primaryBento
+              .map(
+                (item) => BentoActionCard(
+                  icon: item.icon,
+                  title: item.title,
+                  subtitle: item.subtitle,
+                  badge: item.badge,
+                  color: item.color,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: item.builder),
+                  ),
+                ),
+              )
+              .toList(),
+        ),
+        const SizedBox(height: 16),
+        ModernSectionHeader(
+          title: isTeacher ? 'Modul Penunjang & Administrasi' : 'Layanan Lainnya',
+          subtitle: 'Keagamaan, administrasi & pengembangan siswa',
+          accentColor: AppTheme.primary,
+        ),
+        const SizedBox(height: 9),
+        ...secondaryList.map(
           (item) => ModernMenuCard(
             title: item.title,
             subtitle: item.subtitle,
+            badge: item.badge,
             icon: item.icon,
             color: item.color,
             onTap: () => Navigator.of(context).push(
@@ -217,6 +359,7 @@ class _SismikModule {
     required this.icon,
     required this.color,
     required this.builder,
+    this.badge,
   });
 
   final String title;
@@ -224,4 +367,5 @@ class _SismikModule {
   final IconData icon;
   final Color color;
   final WidgetBuilder builder;
+  final String? badge;
 }

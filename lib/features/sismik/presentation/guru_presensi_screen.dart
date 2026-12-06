@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/modern_widgets.dart';
 import '../data/sismik_repository.dart';
 
 /// Halaman utama Presensi Siswa Guru (menyerupai `/guru/presensi-selector` di web):
@@ -179,21 +180,30 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
           : null,
       body: _loadingInit
           ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _loadRekap,
-              child: ListView(
-                padding: const EdgeInsets.all(14),
-                children: [
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
+          : ResponsiveBodyFrame(
+              child: RefreshIndicator(
+                onRefresh: _loadRekap,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 80),
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppTheme.cardBorder),
+                        boxShadow: AppTheme.softShadow(),
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           DropdownButtonFormField<Map<String, dynamic>>(
                             initialValue: _selectedMapel,
                             isExpanded: true,
-                            decoration: const InputDecoration(labelText: 'Mata Pelajaran'),
+                            decoration: const InputDecoration(
+                              labelText: 'Mata Pelajaran',
+                              prefixIcon: Icon(Icons.menu_book_rounded, size: 17),
+                            ),
                             items: _mapelList
                                 .map(
                                   (m) => DropdownMenuItem(
@@ -212,9 +222,13 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
                           ),
                           const SizedBox(height: 10),
                           DropdownButtonFormField<Map<String, dynamic>>(
+                            key: ValueKey('presensi_rombel_${_selectedMapel?['id']}_${_rombelList.length}'),
                             initialValue: _selectedRombel,
                             isExpanded: true,
-                            decoration: const InputDecoration(labelText: 'Rombel / Kelas'),
+                            decoration: const InputDecoration(
+                              labelText: 'Rombel / Kelas',
+                              prefixIcon: Icon(Icons.groups_rounded, size: 17),
+                            ),
                             items: _rombelList
                                 .map(
                                   (r) => DropdownMenuItem(
@@ -232,22 +246,22 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
                             },
                           ),
                           if (_selectedMapel != null && _selectedRombel != null) ...[
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 11),
                             Row(
                               children: [
                                 Expanded(
                                   child: OutlinedButton.icon(
                                     onPressed: _loadingRekap ? null : _loadRekap,
-                                    icon: const Icon(Icons.refresh, size: 16),
-                                    label: const Text('Muat Rekap', style: TextStyle(fontSize: 12)),
+                                    icon: const Icon(Icons.refresh_rounded, size: 16),
+                                    label: const Text('Muat Rekap', style: TextStyle(fontSize: 11.5)),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: FilledButton.icon(
                                     onPressed: _openCreatePresensi,
-                                    icon: const Icon(Icons.edit_calendar_outlined, size: 16),
-                                    label: const Text('Presensi Baru', style: TextStyle(fontSize: 12)),
+                                    icon: const Icon(Icons.edit_calendar_rounded, size: 16),
+                                    label: const Text('Presensi Baru', style: TextStyle(fontSize: 11.5)),
                                   ),
                                 ),
                               ],
@@ -256,70 +270,175 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
                         ],
                       ),
                     ),
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 10),
-                    Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 12)),
-                  ],
-                  const SizedBox(height: 12),
-                  if (_loadingRekap)
-                    const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
-                  else if (_rekapList.isNotEmpty) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(
-                        'Rekap Presensi (${_rekapList.length} Siswa) — ketuk siswa untuk lihat/ubah detail',
-                        style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    ..._rekapList.map((s) {
-                      final pct = s['persentase'] ?? 0;
-                      final color = _badgeColor(s['warna_kartu']?.toString());
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        child: ListTile(
-                          onTap: () => _openDetailSiswa(s),
-                          leading: CircleAvatar(
-                            radius: 18,
-                            backgroundColor: color.withValues(alpha: 0.12),
-                            child: Text(
-                              s['initials']?.toString() ?? 'S',
-                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: color),
-                            ),
-                          ),
-                          title: Text(
-                            s['nama']?.toString() ?? '-',
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                          ),
-                          subtitle: Text(
-                            'H:${s['hadir'] ?? 0}  D:${s['dispen'] ?? 0}  I:${s['izin'] ?? 0}  S:${s['sakit'] ?? 0}  A:${s['alfa'] ?? 0}  B:${s['bolos'] ?? 0}  (${s['total_presensi'] ?? 0}×)',
-                            style: const TextStyle(fontSize: 11),
-                          ),
-                          trailing: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: color.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              '$pct%',
-                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: color),
-                            ),
-                          ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(color: const Color(0xFFFECACA)),
                         ),
-                      );
-                    }),
-                  ] else if (_selectedRombel != null)
-                    const Card(
-                      child: Padding(
-                        padding: EdgeInsets.all(16),
                         child: Text(
-                          'Belum ada rekap presensi tersimpan. Tekan "Presensi Baru" untuk mulai mencatat.',
-                          style: TextStyle(fontSize: 12),
+                          _error!,
+                          style: const TextStyle(color: Color(0xFF991B1B), fontSize: 11.5),
                         ),
                       ),
-                    ),
-                ],
+                    ],
+                    const SizedBox(height: 14),
+                    if (_loadingRekap)
+                      const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+                    else if (_rekapList.isNotEmpty) ...[
+                      ModernSectionHeader(
+                        title: 'Rekap Presensi Siswa',
+                        subtitle: 'Ketuk kartu siswa untuk lihat & ubah riwayat pertemuan',
+                        accentColor: AppTheme.secondary,
+                        trailing: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                          decoration: BoxDecoration(
+                            color: AppTheme.secondary.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '${_rekapList.length} Siswa',
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.secondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      ..._rekapList.map((s) {
+                        final pct = num.tryParse('${s['persentase'] ?? 0}') ?? 0;
+                        final color = _badgeColor(s['warna_kartu']?.toString());
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 9),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(color: AppTheme.cardBorder),
+                            boxShadow: AppTheme.softShadow(color),
+                          ),
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(15),
+                              onTap: () => _openDetailSiswa(s),
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Container(
+                                          width: 38,
+                                          height: 38,
+                                          decoration: BoxDecoration(
+                                            color: color.withValues(alpha: 0.12),
+                                            shape: BoxShape.circle,
+                                            border: Border.all(color: color.withValues(alpha: 0.25)),
+                                          ),
+                                          alignment: Alignment.center,
+                                          child: Text(
+                                            s['initials']?.toString() ?? 'S',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w800,
+                                              color: color,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                s['nama']?.toString() ?? '-',
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w700,
+                                                  fontSize: 12.8,
+                                                  color: AppTheme.ink,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                              Text(
+                                                'Total ${s['total_presensi'] ?? 0}× pertemuan tercatat',
+                                                style: const TextStyle(
+                                                  fontSize: 10.5,
+                                                  color: AppTheme.muted,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                          decoration: BoxDecoration(
+                                            color: color.withValues(alpha: 0.12),
+                                            borderRadius: BorderRadius.circular(20),
+                                          ),
+                                          child: Text(
+                                            '$pct%',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w800,
+                                              color: color,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 9),
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(4),
+                                      child: LinearProgressIndicator(
+                                        value: (pct.clamp(0, 100)) / 100.0,
+                                        minHeight: 4.5,
+                                        backgroundColor: const Color(0xFFF1F5F9),
+                                        color: color,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 5,
+                                      runSpacing: 4,
+                                      children: [
+                                        _PresensiStatusPill(code: 'H', count: s['hadir'] ?? 0, color: const Color(0xFF059669)),
+                                        _PresensiStatusPill(code: 'D', count: s['dispen'] ?? 0, color: const Color(0xFF2563EB)),
+                                        _PresensiStatusPill(code: 'I', count: s['izin'] ?? 0, color: const Color(0xFF0891B2)),
+                                        _PresensiStatusPill(code: 'S', count: s['sakit'] ?? 0, color: const Color(0xFFD97706)),
+                                        _PresensiStatusPill(code: 'A', count: s['alfa'] ?? 0, color: const Color(0xFFDC2626)),
+                                        _PresensiStatusPill(code: 'B', count: s['bolos'] ?? 0, color: const Color(0xFF7C3AED)),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }),
+                    ] else if (_selectedRombel != null)
+                      const EmptyModernState(
+                        icon: Icons.event_available_rounded,
+                        title: 'Belum Ada Rekap Presensi',
+                        subtitle: 'Tekan tombol "Presensi Baru" untuk mulai mencatat kehadiran siswa per JP.',
+                        color: AppTheme.secondary,
+                      )
+                    else
+                      const EmptyModernState(
+                        icon: Icons.fact_check_outlined,
+                        title: 'Pilih Mata Pelajaran & Rombel',
+                        subtitle: 'Rekap kehadiran dan form input presensi baru akan tersedia setelah rombel dipilih.',
+                        color: AppTheme.primary,
+                      ),
+                  ],
+                ),
               ),
             ),
     );
@@ -803,6 +922,42 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                 ),
               ],
             ),
+    );
+  }
+}
+
+class _PresensiStatusPill extends StatelessWidget {
+  const _PresensiStatusPill({
+    required this.code,
+    required this.count,
+    required this.color,
+  });
+
+  final String code;
+  final dynamic count;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final numVal = int.tryParse(count.toString()) ?? 0;
+    final active = numVal > 0;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: active ? color.withValues(alpha: 0.1) : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(
+          color: active ? color.withValues(alpha: 0.28) : AppTheme.cardBorder,
+        ),
+      ),
+      child: Text(
+        '$code:$numVal',
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          color: active ? color : const Color(0xFF94A3B8),
+        ),
+      ),
     );
   }
 }

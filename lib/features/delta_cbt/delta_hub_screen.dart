@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/modern_widgets.dart';
 import '../auth/presentation/auth_controller.dart';
 import 'presentation/delta_section_screen.dart';
@@ -19,8 +20,9 @@ class DeltaHubScreen extends ConsumerWidget {
             _DeltaModule(
               title: 'Bank Soal & Katalog',
               subtitle: 'Daftar bank soal, topik & analisis butir',
+              badge: 'Bank',
               icon: Icons.library_books_rounded,
-              color: const Color(0xFF3730A3),
+              color: const Color(0xFF4338CA),
               builder: (_) => const DeltaSectionScreen(
                 title: 'Bank Soal Guru',
                 endpoint: '/teacher/bank-soal',
@@ -28,10 +30,11 @@ class DeltaHubScreen extends ConsumerWidget {
               ),
             ),
             _DeltaModule(
-              title: 'Sesi Ujian & Monitor Live',
-              subtitle: 'Pantau peserta, kunci/buka, kirim ke SISMIK',
+              title: 'Monitor Sesi Live',
+              subtitle: 'Pantau peserta, kunci & sinkron SISMIK',
+              badge: 'Live',
               icon: Icons.monitor_heart_rounded,
-              color: const Color(0xFF0F4C81),
+              color: AppTheme.primary,
               builder: (_) => const DeltaSectionScreen(
                 title: 'Sesi Ujian Guru',
                 endpoint: '/teacher/sessions',
@@ -40,9 +43,10 @@ class DeltaHubScreen extends ConsumerWidget {
             ),
             _DeltaModule(
               title: 'Quiz Interaktif',
-              subtitle: 'Kelola sesi quiz kelas',
+              subtitle: 'Kelola sesi quiz kelas secara cepat',
+              badge: 'Quiz',
               icon: Icons.bolt_rounded,
-              color: const Color(0xFFD97706),
+              color: AppTheme.accentAmber,
               builder: (_) => const DeltaSectionScreen(
                 title: 'Quiz Interaktif',
                 endpoint: '/teacher/quiz',
@@ -50,26 +54,29 @@ class DeltaHubScreen extends ConsumerWidget {
               ),
             ),
             _DeltaModule(
-              title: 'OMR / Scan LJK Kamera',
-              subtitle: 'Koreksi LJK langsung dari kamera HP',
+              title: 'OMR / Scan LJK',
+              subtitle: 'Koreksi LJK via kamera smartphone',
+              badge: 'Kamera',
               icon: Icons.document_scanner_rounded,
-              color: const Color(0xFF0D9488),
+              color: AppTheme.secondary,
               builder: (_) => const TeacherOmrScanScreen(),
             ),
           ]
         : <_DeltaModule>[
             _DeltaModule(
               title: 'Sesi Ujian Resmi',
-              subtitle: 'Prefetch soal + FLAG_SECURE + batch sync',
+              subtitle: 'Prefetch soal + FLAG_SECURE + sync',
+              badge: 'Ujian',
               icon: Icons.assignment_turned_in_rounded,
-              color: const Color(0xFF3730A3),
+              color: const Color(0xFF4338CA),
               builder: (_) => const StudentSessionsScreen(),
             ),
             _DeltaModule(
               title: 'Latihan Harian',
               subtitle: 'Latihan mandiri + klaim poin',
+              badge: 'Harian',
               icon: Icons.fitness_center_rounded,
-              color: const Color(0xFF0D9488),
+              color: AppTheme.secondary,
               builder: (_) => const DeltaSectionScreen(
                 title: 'Latihan Harian',
                 endpoint: '/auth/guest/latihan/harian',
@@ -77,10 +84,11 @@ class DeltaHubScreen extends ConsumerWidget {
               ),
             ),
             _DeltaModule(
-              title: 'Latihan TKA, SNBT & CPNS',
-              subtitle: 'Paket latihan terarah',
+              title: 'TKA, SNBT & CPNS',
+              subtitle: 'Paket latihan terarah & pembahasan',
+              badge: 'Tryout',
               icon: Icons.trending_up_rounded,
-              color: const Color(0xFF0F4C81),
+              color: AppTheme.primary,
               builder: (_) => const DeltaSectionScreen(
                 title: 'Latihan TKA',
                 endpoint: '/auth/guest/latihan/tka',
@@ -88,10 +96,11 @@ class DeltaHubScreen extends ConsumerWidget {
               ),
             ),
             _DeltaModule(
-              title: 'Modul Pembelajaran',
-              subtitle: 'Baca modul terstruktur',
+              title: 'Modul Belajar',
+              subtitle: 'Baca modul terstruktur per bab',
+              badge: 'Modul',
               icon: Icons.auto_stories_rounded,
-              color: const Color(0xFFD97706),
+              color: AppTheme.accentAmber,
               builder: (_) => const DeltaSectionScreen(
                 title: 'Modul Pembelajaran',
                 endpoint: '/student/modul',
@@ -100,9 +109,10 @@ class DeltaHubScreen extends ConsumerWidget {
             ),
             _DeltaModule(
               title: 'Asesmen AKB',
-              subtitle: 'Sesi waktu & rekap AKB siswa',
+              subtitle: 'Sesi waktu & rekap asesmen AKB siswa',
+              badge: 'AKB',
               icon: Icons.computer_rounded,
-              color: const Color(0xFF3730A3),
+              color: const Color(0xFF4338CA),
               builder: (_) => const DeltaSectionScreen(
                 title: 'Asesmen AKB',
                 endpoint: '/student/akb/sesi-waktu',
@@ -111,39 +121,153 @@ class DeltaHubScreen extends ConsumerWidget {
             ),
           ];
 
+    final topBento = modules.take(4).toList();
+    final extraModules = modules.skip(4).toList();
+
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
       children: [
-        Card(
-          child: ListTile(
-            leading: Icon(
-              auth.deltaConnected ? Icons.verified_user_rounded : Icons.warning_amber_rounded,
-              color: auth.deltaConnected ? const Color(0xFF0D9488) : Colors.orange,
-            ),
-            title: Text(
-              auth.deltaConnected ? 'Terhubung ke Delta CBT' : 'Delta CBT Belum Terhubung',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text('Offset waktu server: ${auth.deltaTimeOffsetMs} ms'),
+        HeroAuroraCard(
+          gradient: AppTheme.deltaGradient,
+          shadowColor: AppTheme.indigo,
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.28),
+                  ),
+                ),
+                child: const Icon(
+                  Icons.quiz_rounded,
+                  color: Colors.white,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: (auth.deltaConnected
+                                    ? const Color(0xFF34D399)
+                                    : const Color(0xFFFBBF24))
+                                .withValues(alpha: 0.22),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                auth.deltaConnected
+                                    ? Icons.check_circle_rounded
+                                    : Icons.sync_problem_rounded,
+                                size: 11,
+                                color: Colors.white,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                auth.deltaConnected
+                                    ? 'Terhubung SSO'
+                                    : 'Belum Terhubung',
+                                style: const TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Offset ${auth.deltaTimeOffsetMs} ms',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: Colors.white.withValues(alpha: 0.85),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      isTeacher ? 'Delta CBT Guru' : 'Delta CBT Siswa',
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    Text(
+                      'Ujian terenkripsi, koreksi LJK OMR & sinkron nilai otomatis',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: Colors.white.withValues(alpha: 0.85),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 15),
         ModernSectionHeader(
           title: isTeacher ? 'Menu Delta CBT Guru' : 'Menu Delta CBT Siswa',
-          subtitle: 'Ujian, latihan & koreksi LJK terintegrasi',
+          subtitle: 'Pilih modul ujian, latihan, atau koreksi OMR',
+          accentColor: AppTheme.indigo,
         ),
-        const SizedBox(height: 10),
-        ...modules.map(
-          (item) => ModernMenuCard(
-            title: item.title,
-            subtitle: item.subtitle,
-            icon: item.icon,
-            color: item.color,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: item.builder),
+        const SizedBox(height: 9),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 9,
+          crossAxisSpacing: 9,
+          childAspectRatio: 1.38,
+          children: topBento
+              .map(
+                (item) => BentoActionCard(
+                  icon: item.icon,
+                  title: item.title,
+                  subtitle: item.subtitle,
+                  badge: item.badge,
+                  color: item.color,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: item.builder),
+                  ),
+                ),
+              )
+              .toList(),
+        ),
+        if (extraModules.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          ...extraModules.map(
+            (item) => ModernMenuCard(
+              title: item.title,
+              subtitle: item.subtitle,
+              badge: item.badge,
+              icon: item.icon,
+              color: item.color,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: item.builder),
+              ),
             ),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -156,6 +280,7 @@ class _DeltaModule {
     required this.icon,
     required this.color,
     required this.builder,
+    this.badge,
   });
 
   final String title;
@@ -163,4 +288,5 @@ class _DeltaModule {
   final IconData icon;
   final Color color;
   final WidgetBuilder builder;
+  final String? badge;
 }

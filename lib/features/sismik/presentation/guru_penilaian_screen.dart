@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/modern_widgets.dart';
 import '../data/sismik_repository.dart';
 import 'guru_penilaian_modals.dart';
 
@@ -381,42 +382,45 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
-              children: [
-                _buildSelectorCard(),
-                if (ready) ...[
-                  const SizedBox(height: 10),
-                  _buildActionButtonsRow(),
-                  const SizedBox(height: 12),
-                  _buildDaftarHeader(filtered.length),
-                  const SizedBox(height: 8),
-                  _buildFilterRow(),
-                  const SizedBox(height: 10),
+          : ResponsiveBodyFrame(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+                children: [
+                  _buildSelectorCard(),
+                  if (ready) ...[
+                    const SizedBox(height: 10),
+                    _buildActionButtonsRow(),
+                    const SizedBox(height: 12),
+                    _buildDaftarHeader(filtered.length),
+                    const SizedBox(height: 8),
+                    _buildFilterRow(),
+                    const SizedBox(height: 10),
+                  ],
+                  if (_loadingData)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 42),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (!ready)
+                    _buildEmptyPrompt()
+                  else if (filtered.isEmpty)
+                    _buildNoStudentState()
+                  else
+                    ...filtered.map(_buildStudentCard),
                 ],
-                if (_loadingData)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 42),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (!ready)
-                  _buildEmptyPrompt()
-                else if (filtered.isEmpty)
-                  _buildNoStudentState()
-                else
-                  ...filtered.map(_buildStudentCard),
-              ],
+              ),
             ),
     );
   }
 
   Widget _buildSelectorCard() {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.cardBorder),
+        boxShadow: AppTheme.softShadow(),
       ),
       child: Column(
         children: [
@@ -1059,59 +1063,26 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
   }
 
   Widget _buildEmptyPrompt() {
-    return Container(
-      margin: const EdgeInsets.only(top: 18),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 34),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.cardBorder),
-      ),
-      child: const Column(
-        children: [
-          Icon(Icons.fact_check_outlined, size: 38, color: Color(0xFF94A3B8)),
-          SizedBox(height: 10),
-          Text(
-            'Pilih Mata Pelajaran & Rombel',
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF334155),
-            ),
-          ),
-          SizedBox(height: 4),
-          Text(
+    return const Padding(
+      padding: EdgeInsets.only(top: 12),
+      child: EmptyModernState(
+        icon: Icons.fact_check_outlined,
+        title: 'Pilih Mata Pelajaran & Rombel',
+        subtitle:
             'Daftar nilai siswa dan pengelolaan sesi akan langsung tampil setelah rombel dipilih.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
-          ),
-        ],
+        color: AppTheme.emerald,
       ),
     );
   }
 
   Widget _buildNoStudentState() {
-    return Container(
-      margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 30),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.cardBorder),
-      ),
-      child: const Column(
-        children: [
-          Icon(Icons.person_search_rounded, size: 34, color: Color(0xFF94A3B8)),
-          SizedBox(height: 8),
-          Text(
-            'Tidak ada siswa yang sesuai filter',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF475569),
-            ),
-          ),
-        ],
+    return const Padding(
+      padding: EdgeInsets.only(top: 12),
+      child: EmptyModernState(
+        icon: Icons.person_search_rounded,
+        title: 'Tidak Ada Siswa Sesuai Filter',
+        subtitle: 'Coba ubah kata kunci pencarian atau filter status penilaian.',
+        color: AppTheme.primary,
       ),
     );
   }

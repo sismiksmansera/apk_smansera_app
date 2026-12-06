@@ -33,6 +33,14 @@ class _SiswaHomeScreenState extends ConsumerState<SiswaHomeScreen> {
     _dashFuture = ref.read(sismikRepositoryProvider).fetchSiswaDashboard();
   }
 
+  String _greeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 11) return 'Selamat Pagi';
+    if (hour < 15) return 'Selamat Siang';
+    if (hour < 18) return 'Selamat Sore';
+    return 'Selamat Malam';
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
@@ -46,7 +54,8 @@ class _SiswaHomeScreenState extends ConsumerState<SiswaHomeScreen> {
         builder: (context, snapshot) {
           final result = snapshot.data;
           final data = result?.data ?? const <String, dynamic>{};
-          final siswaInfo = (data['siswa'] as Map<String, dynamic>?) ?? const {};
+          final siswaInfo =
+              (data['siswa'] as Map<String, dynamic>?) ?? const {};
           final rombel = siswaInfo['rombel']?.toString() ?? '-';
           final hari = data['hari']?.toString() ?? '';
           final jadwalHariIni = (data['jadwal_hari_ini'] as List? ??
@@ -59,82 +68,96 @@ class _SiswaHomeScreenState extends ConsumerState<SiswaHomeScreen> {
               const {};
 
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 26),
             children: [
               if (result != null)
                 OfflineSnapshotBanner(
                   fromCache: result.fromCache,
                   cachedAt: result.cachedAt,
                 ),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  gradient: AppTheme.heroGradient,
-                  borderRadius: BorderRadius.circular(22),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppTheme.primary.withValues(alpha: 0.25),
-                      blurRadius: 18,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
+              HeroAuroraCard(
+                padding: const EdgeInsets.all(17),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        CircleAvatar(
-                          radius: 28,
-                          backgroundColor: Colors.white.withValues(alpha: 0.2),
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.2),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.4),
+                              width: 1.5,
+                            ),
+                          ),
+                          alignment: Alignment.center,
                           child: Text(
-                            user.nama.isNotEmpty ? user.nama[0].toUpperCase() : 'S',
+                            user.nama.isNotEmpty
+                                ? user.nama[0].toUpperCase()
+                                : 'S',
                             style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
                               color: Colors.white,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                user.nama,
-                                style: const TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
+                                '${_greeting()},',
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.8),
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              const SizedBox(height: 4),
                               Text(
-                                'NISN ${user.nisn ?? user.identityNumber} • $rombel',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.88),
-                                  fontSize: 12.5,
+                                user.nama,
+                                style: const TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                  letterSpacing: -0.2,
                                 ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'NISN ${user.nisn ?? user.identityNumber} • Kelas $rombel',
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                  fontSize: 11,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     Wrap(
-                      spacing: 8,
+                      spacing: 7,
                       runSpacing: 6,
                       children: [
                         if (periodik != null)
                           _HeroPill(
-                            icon: Icons.calendar_today,
-                            text: 'TP ${periodik['tahun_pelajaran']} • ${periodik['semester']}',
+                            icon: Icons.calendar_today_rounded,
+                            text:
+                                'TP ${periodik['tahun_pelajaran']} • ${periodik['semester']}',
                           ),
                         if (hari.isNotEmpty)
                           _HeroPill(
-                            icon: Icons.today,
+                            icon: Icons.today_rounded,
                             text: '$hari • ${data['tanggal'] ?? ''}',
                           ),
                       ],
@@ -142,27 +165,27 @@ class _SiswaHomeScreenState extends ConsumerState<SiswaHomeScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               if (stats.isNotEmpty) ...[
                 GridView.count(
                   crossAxisCount: 2,
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: 2.1,
+                  mainAxisSpacing: 9,
+                  crossAxisSpacing: 9,
+                  childAspectRatio: 2.2,
                   children: [
                     StatSummaryTile(
-                      label: 'Hadir',
+                      label: 'Total Hadir',
                       value: '${stats['hadir'] ?? stats['total_hadir'] ?? 0}',
-                      icon: Icons.check_circle_outline,
+                      icon: Icons.check_circle_rounded,
                       color: const Color(0xFF0D9488),
                     ),
                     StatSummaryTile(
                       label: 'Jadwal Hari Ini',
                       value: '${jadwalHariIni.length} Mapel',
-                      icon: Icons.schedule_outlined,
-                      color: const Color(0xFF0F4C81),
+                      icon: Icons.schedule_rounded,
+                      color: AppTheme.primary,
                     ),
                   ],
                 ),
@@ -170,92 +193,214 @@ class _SiswaHomeScreenState extends ConsumerState<SiswaHomeScreen> {
               ],
               const ModernSectionHeader(
                 title: 'Aksi Cepat Siswa',
-                subtitle: 'Akses langsung fitur utama pembelajaran',
+                subtitle: 'Akses instan layanan akademik & ujian harian',
+                accentColor: AppTheme.secondary,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 9),
               GridView.count(
                 crossAxisCount: 2,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 1.45,
+                mainAxisSpacing: 9,
+                crossAxisSpacing: 9,
+                childAspectRatio: 1.38,
                 children: [
-                  _QuickActionCard(
+                  BentoActionCard(
                     icon: Icons.qr_code_2_rounded,
                     title: 'QR Sholat',
                     subtitle: 'Tampilkan QR presensi',
+                    badge: 'QR',
                     color: const Color(0xFF0D9488),
                     onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const SiswaSholatQrScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const SiswaSholatQrScreen(),
+                      ),
                     ),
                   ),
-                  _QuickActionCard(
+                  BentoActionCard(
                     icon: Icons.assignment_turned_in_rounded,
                     title: 'Ujian CBT',
                     subtitle: 'Masuk sesi ujian Delta',
-                    color: const Color(0xFF3730A3),
+                    badge: 'CBT',
+                    color: const Color(0xFF4338CA),
                     onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const StudentSessionsScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const StudentSessionsScreen(),
+                      ),
                     ),
                   ),
-                  _QuickActionCard(
+                  BentoActionCard(
                     icon: Icons.menu_book_rounded,
                     title: 'OPAC & E-Book',
                     subtitle: 'Cari buku & baca PDF',
-                    color: const Color(0xFF0F4C81),
+                    badge: 'PDF',
+                    color: AppTheme.primary,
                     onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const OpacKatalogScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const OpacKatalogScreen(),
+                      ),
                     ),
                   ),
-                  _QuickActionCard(
+                  BentoActionCard(
                     icon: Icons.apps_rounded,
                     title: 'Semua SISMIK',
                     subtitle: 'Jadwal, Nilai, TKA, Form',
+                    badge: 'Menu',
                     color: const Color(0xFFD97706),
                     onTap: () => widget.onNavigateTab(1),
                   ),
                 ],
               ),
               if (jadwalHariIni.isNotEmpty) ...[
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 ModernSectionHeader(
-                  title: 'Jadwal Hari Ini ($hari)',
+                  title: 'Timeline Pelajaran ($hari)',
+                  subtitle: 'Klik "Lihat Semua" untuk jadwal penuh',
+                  accentColor: AppTheme.primary,
                   trailing: TextButton(
                     onPressed: () => widget.onNavigateTab(1),
-                    child: const Text('Lihat Semua'),
+                    child: const Text(
+                      'Lihat Semua',
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
-                ...jadwalHariIni.take(5).map((j) => Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: AppTheme.primary.withValues(alpha: 0.1),
-                          child: Text(
-                            '${j['jam_ke'] ?? '-'}',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.primary,
-                            ),
-                          ),
-                        ),
-                        title: Text(
-                          j['nama_mapel']?.toString() ?? j['mapel']?.toString() ?? '-',
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                        ),
-                        subtitle: Text(
-                          j['nama_guru']?.toString() ?? j['guru']?.toString() ?? '-',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ),
-                    )),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppTheme.cardBorder),
+                    boxShadow: AppTheme.softShadow(),
+                  ),
+                  child: Column(
+                    children: List.generate(
+                      jadwalHariIni.take(5).length,
+                      (index) {
+                        final j = jadwalHariIni[index];
+                        final isLast =
+                            index == jadwalHariIni.take(5).length - 1;
+                        final mapel = j['nama_mapel']?.toString() ??
+                            j['mapel']?.toString() ??
+                            '-';
+                        final guru = j['nama_guru']?.toString() ??
+                            j['guru']?.toString() ??
+                            '-';
+                        final jamKe = '${j['jam_ke'] ?? '-'}';
+                        return _SiswaTimelineItem(
+                          jamKe: jamKe,
+                          title: mapel,
+                          subtitle: guru,
+                          isLast: isLast,
+                        );
+                      },
+                    ),
+                  ),
+                ),
               ],
               const SizedBox(height: 14),
               const ServiceStatusCard(),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _SiswaTimelineItem extends StatelessWidget {
+  const _SiswaTimelineItem({
+    required this.jamKe,
+    required this.title,
+    required this.subtitle,
+    required this.isLast,
+  });
+
+  final String jamKe;
+  final String title;
+  final String subtitle;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: isLast ? 0 : 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Column(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: AppTheme.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(
+                    color: AppTheme.primary.withValues(alpha: 0.25),
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  jamKe,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 11.5,
+                    color: AppTheme.primary,
+                  ),
+                ),
+              ),
+              if (!isLast)
+                Container(
+                  width: 1.5,
+                  height: 18,
+                  margin: const EdgeInsets.only(top: 4),
+                  color: AppTheme.cardBorder,
+                ),
+            ],
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                    color: AppTheme.ink,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 1.5),
+                Text(
+                  subtitle,
+                  style: const TextStyle(fontSize: 11, color: AppTheme.muted),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              'Jam $jamKe',
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.muted,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -270,92 +415,26 @@ class _HeroPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: Colors.white),
-          const SizedBox(width: 6),
+          Icon(icon, size: 12, color: Colors.white),
+          const SizedBox(width: 5),
           Text(
             text,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 11.5,
+              fontSize: 10.5,
               fontWeight: FontWeight.w600,
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _QuickActionCard extends StatelessWidget {
-  const _QuickActionCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.color,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(9),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icon, color: color, size: 22),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                    color: Color(0xFF0F172A),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

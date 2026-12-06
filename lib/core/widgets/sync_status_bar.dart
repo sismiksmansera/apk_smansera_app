@@ -15,8 +15,30 @@ class SyncStatusChip extends ConsumerWidget {
     final isOnline = onlineAsync.valueOrNull ?? true;
     final pending = pendingAsync.valueOrNull ?? 0;
 
+    final Color bgColor;
+    final Color borderColor;
+    final Color dotColor;
+    final Color textColor;
+
+    if (!isOnline) {
+      bgColor = const Color(0xFFFEF2F2);
+      borderColor = const Color(0xFFFECACA);
+      dotColor = const Color(0xFFEF4444);
+      textColor = const Color(0xFF991B1B);
+    } else if (pending > 0) {
+      bgColor = const Color(0xFFFFFBEB);
+      borderColor = const Color(0xFFFDE68A);
+      dotColor = const Color(0xFFF59E0B);
+      textColor = const Color(0xFF92400E);
+    } else {
+      bgColor = const Color(0xFFECFDF5);
+      borderColor = const Color(0xFFA7F3D0);
+      dotColor = const Color(0xFF10B981);
+      textColor = const Color(0xFF065F46);
+    }
+
     return Padding(
-      padding: const EdgeInsets.only(right: 8),
+      padding: const EdgeInsets.only(right: 10),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: () async {
@@ -35,47 +57,50 @@ class SyncStatusChip extends ConsumerWidget {
             );
           }
         },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5.5),
           decoration: BoxDecoration(
-            color: isOnline
-                ? (pending > 0 ? Colors.amber.shade50 : Colors.green.shade50)
-                : Colors.red.shade50,
+            color: bgColor,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: isOnline
-                  ? (pending > 0 ? Colors.amber.shade300 : Colors.green.shade300)
-                  : Colors.red.shade300,
-            ),
+            border: Border.all(color: borderColor),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (syncState.isSyncing)
-                const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                SizedBox(
+                  width: 11,
+                  height: 11,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 1.8,
+                    color: dotColor,
+                  ),
                 )
               else
-                Icon(
-                  isOnline ? Icons.cloud_done_outlined : Icons.cloud_off_outlined,
-                  size: 16,
-                  color: isOnline
-                      ? (pending > 0 ? Colors.amber.shade800 : Colors.green.shade800)
-                      : Colors.red.shade800,
+                Container(
+                  width: 7.5,
+                  height: 7.5,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: dotColor.withValues(alpha: 0.45),
+                        blurRadius: 5,
+                      ),
+                    ],
+                  ),
                 ),
               const SizedBox(width: 6),
               Text(
                 isOnline
-                    ? (pending > 0 ? 'Antrean: $pending' : 'Online')
+                    ? (pending > 0 ? 'Sync $pending' : 'Online')
                     : (pending > 0 ? 'Offline ($pending)' : 'Offline'),
                 style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: isOnline
-                      ? (pending > 0 ? Colors.amber.shade900 : Colors.green.shade900)
-                      : Colors.red.shade900,
+                  fontSize: 10.8,
+                  fontWeight: FontWeight.w700,
+                  color: textColor,
                 ),
               ),
             ],

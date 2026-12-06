@@ -22,23 +22,34 @@ class OfflineSnapshotBanner extends StatelessWidget {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(
-        color: Colors.amber.shade50,
+        color: const Color(0xFFFFFBEB),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.amber.shade300),
+        border: Border.all(color: const Color(0xFFFDE68A)),
       ),
       child: Row(
         children: [
-          Icon(Icons.cloud_off, size: 18, color: Colors.amber.shade900),
-          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEF3C7),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Icon(
+              Icons.cloud_off_rounded,
+              size: 15,
+              color: Color(0xFFB45309),
+            ),
+          ),
+          const SizedBox(width: 9),
           Expanded(
             child: Text(
-              'Mode Offline — Data terakhir pada $formatted',
-              style: TextStyle(
-                fontSize: 12,
+              'Mode Offline — Data cache terakhir $formatted',
+              style: const TextStyle(
+                fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: Colors.amber.shade900,
+                color: Color(0xFF92400E),
               ),
             ),
           ),

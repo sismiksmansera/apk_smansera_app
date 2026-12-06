@@ -7,8 +7,8 @@ import '../../core/widgets/offline_snapshot_banner.dart';
 import '../../core/widgets/service_status_card.dart';
 import '../auth/presentation/auth_controller.dart';
 import '../delta_cbt/presentation/teacher_omr_scan_screen.dart';
-import '../pustaka/presentation/opac_katalog_screen.dart';
 import '../sismik/data/sismik_repository.dart';
+import '../sismik/presentation/guru_penilaian_screen.dart';
 import '../sismik/presentation/guru_poin_screen.dart';
 import '../sismik/presentation/guru_presensi_screen.dart';
 
@@ -37,6 +37,14 @@ class _GuruHomeScreenState extends ConsumerState<GuruHomeScreen> {
         );
   }
 
+  String _greeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 11) return 'Selamat Pagi';
+    if (hour < 15) return 'Selamat Siang';
+    if (hour < 18) return 'Selamat Sore';
+    return 'Selamat Malam';
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
@@ -56,82 +64,96 @@ class _GuruHomeScreenState extends ConsumerState<GuruHomeScreen> {
               .toList();
 
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 26),
             children: [
               if (result != null)
                 OfflineSnapshotBanner(
                   fromCache: result.fromCache,
                   cachedAt: result.cachedAt,
                 ),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  gradient: AppTheme.heroGradient,
-                  borderRadius: BorderRadius.circular(22),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppTheme.primary.withValues(alpha: 0.25),
-                      blurRadius: 18,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
+              HeroAuroraCard(
+                padding: const EdgeInsets.all(17),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        CircleAvatar(
-                          radius: 28,
-                          backgroundColor: Colors.white.withValues(alpha: 0.2),
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.2),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.4),
+                              width: 1.5,
+                            ),
+                          ),
+                          alignment: Alignment.center,
                           child: Text(
-                            user.nama.isNotEmpty ? user.nama[0].toUpperCase() : 'G',
+                            user.nama.isNotEmpty
+                                ? user.nama[0].toUpperCase()
+                                : 'G',
                             style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
                               color: Colors.white,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                user.nama,
-                                style: const TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
+                                '${_greeting()},',
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.8),
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              const SizedBox(height: 4),
+                              Text(
+                                user.nama,
+                                style: const TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                  letterSpacing: -0.2,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
                               Text(
                                 '${user.role.label} • NIP ${user.nip ?? user.identityNumber}',
                                 style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.88),
-                                  fontSize: 12.5,
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                  fontSize: 11,
                                 ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     Wrap(
-                      spacing: 8,
+                      spacing: 7,
                       runSpacing: 6,
                       children: [
                         if (periodik != null)
                           _GuruHeroPill(
-                            icon: Icons.calendar_today,
-                            text: 'TP ${periodik['tahun_pelajaran']} • ${periodik['semester']}',
+                            icon: Icons.calendar_today_rounded,
+                            text:
+                                'TP ${periodik['tahun_pelajaran']} • ${periodik['semester']}',
                           ),
                         if (hari.isNotEmpty)
                           _GuruHeroPill(
-                            icon: Icons.today,
+                            icon: Icons.today_rounded,
                             text: '$hari • ${data['tanggal'] ?? ''}',
                           ),
                       ],
@@ -139,97 +161,246 @@ class _GuruHomeScreenState extends ConsumerState<GuruHomeScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
-              const ModernSectionHeader(
-                title: 'Aksi Cepat Guru',
-                subtitle: 'Presensi, penilaian, poin & OMR langsung dari HP',
-              ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               GridView.count(
                 crossAxisCount: 2,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 1.45,
+                mainAxisSpacing: 9,
+                crossAxisSpacing: 9,
+                childAspectRatio: 2.2,
                 children: [
-                  _GuruActionCard(
+                  StatSummaryTile(
+                    label: 'Jadwal Hari Ini',
+                    value: '${jadwalHariIni.length} JP',
+                    icon: Icons.schedule_rounded,
+                    color: AppTheme.primary,
+                  ),
+                  StatSummaryTile(
+                    label: 'Layanan Aktif',
+                    value: '${[
+                      auth.sismikConnected,
+                      auth.deltaConnected,
+                      auth.pustakaConnected,
+                    ].where((e) => e).length}/3 SSO',
+                    icon: Icons.verified_user_rounded,
+                    color: AppTheme.emerald,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const ModernSectionHeader(
+                title: 'Aksi Cepat Guru',
+                subtitle: 'Presensi, penilaian proses, poin & koreksi OMR',
+                accentColor: AppTheme.emerald,
+              ),
+              const SizedBox(height: 9),
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 9,
+                crossAxisSpacing: 9,
+                childAspectRatio: 1.38,
+                children: [
+                  BentoActionCard(
                     icon: Icons.how_to_reg_rounded,
-                    title: 'Presensi JP',
-                    subtitle: 'Catat hadir/izin/alfa',
+                    title: 'Presensi Siswa',
+                    subtitle: 'Rekap & catat per JP',
+                    badge: 'KBM',
                     color: const Color(0xFF0D9488),
                     onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const GuruPresensiScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const GuruPresensiScreen(),
+                      ),
                     ),
                   ),
-                  _GuruActionCard(
+                  BentoActionCard(
+                    icon: Icons.grading_rounded,
+                    title: 'Penilaian Proses',
+                    subtitle: 'Daftar nilai & sesi kelas',
+                    badge: 'Nilai',
+                    color: const Color(0xFF059669),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const GuruPenilaianScreen(),
+                      ),
+                    ),
+                  ),
+                  BentoActionCard(
                     icon: Icons.gavel_rounded,
                     title: 'Poin Siswa',
-                    subtitle: 'Catat pelanggaran/poin',
+                    subtitle: 'Catat pelanggaran & poin',
+                    badge: 'BK',
                     color: const Color(0xFFD97706),
                     onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const GuruPoinScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const GuruPoinScreen(),
+                      ),
                     ),
                   ),
-                  _GuruActionCard(
+                  BentoActionCard(
                     icon: Icons.document_scanner_rounded,
                     title: 'Scan LJK / OMR',
-                    subtitle: 'Koreksi LJK via kamera',
-                    color: const Color(0xFF3730A3),
+                    subtitle: 'Koreksi via kamera HP',
+                    badge: 'Kamera',
+                    color: const Color(0xFF4338CA),
                     onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const TeacherOmrScanScreen()),
-                    ),
-                  ),
-                  _GuruActionCard(
-                    icon: Icons.local_library_rounded,
-                    title: 'Pustaka',
-                    subtitle: auth.isPustakaStaff ? 'Sirkulasi & OPAC' : 'Katalog & Riwayat',
-                    color: const Color(0xFF0F4C81),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const OpacKatalogScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const TeacherOmrScanScreen(),
+                      ),
                     ),
                   ),
                 ],
               ),
               if (jadwalHariIni.isNotEmpty) ...[
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 ModernSectionHeader(
-                  title: 'Jadwal Mengajar Hari Ini ($hari)',
+                  title: 'Timeline Mengajar ($hari)',
+                  subtitle: 'Klik "Semua Menu" untuk lihat jadwal penuh',
+                  accentColor: AppTheme.primary,
                   trailing: TextButton(
                     onPressed: () => widget.onNavigateTab(1),
-                    child: const Text('Semua Menu'),
+                    child: const Text(
+                      'Semua Menu',
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
-                ...jadwalHariIni.take(5).map((j) => Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: AppTheme.primary.withValues(alpha: 0.1),
-                          child: Text(
-                            '${j['jam_ke'] ?? '-'}',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.primary,
-                            ),
-                          ),
-                        ),
-                        title: Text(
-                          j['nama_mapel']?.toString() ?? '-',
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                        ),
-                        subtitle: Text(
-                          'Rombel ${j['nama_rombel'] ?? '-'}',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ),
-                    )),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppTheme.cardBorder),
+                    boxShadow: AppTheme.softShadow(),
+                  ),
+                  child: Column(
+                    children: List.generate(
+                      jadwalHariIni.take(5).length,
+                      (index) {
+                        final j = jadwalHariIni[index];
+                        final isLast =
+                            index == jadwalHariIni.take(5).length - 1;
+                        return _TimelineScheduleItem(
+                          jamKe: '${j['jam_ke'] ?? '-'}',
+                          title: j['nama_mapel']?.toString() ?? '-',
+                          subtitle: 'Rombel ${j['nama_rombel'] ?? '-'}',
+                          badge: 'Jam ${j['jam_ke'] ?? '-'}',
+                          accent: AppTheme.primary,
+                          isLast: isLast,
+                        );
+                      },
+                    ),
+                  ),
+                ),
               ],
               const SizedBox(height: 14),
               const ServiceStatusCard(),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _TimelineScheduleItem extends StatelessWidget {
+  const _TimelineScheduleItem({
+    required this.jamKe,
+    required this.title,
+    required this.subtitle,
+    required this.badge,
+    required this.accent,
+    required this.isLast,
+  });
+
+  final String jamKe;
+  final String title;
+  final String subtitle;
+  final String badge;
+  final Color accent;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: isLast ? 0 : 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Column(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: accent.withValues(alpha: 0.25)),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  jamKe,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 11.5,
+                    color: accent,
+                  ),
+                ),
+              ),
+              if (!isLast)
+                Container(
+                  width: 1.5,
+                  height: 18,
+                  margin: const EdgeInsets.only(top: 4),
+                  color: AppTheme.cardBorder,
+                ),
+            ],
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12.5,
+                      color: AppTheme.ink,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 1.5),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(fontSize: 11, color: AppTheme.muted),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              badge,
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.muted,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -244,92 +415,26 @@ class _GuruHeroPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: Colors.white),
-          const SizedBox(width: 6),
+          Icon(icon, size: 12, color: Colors.white),
+          const SizedBox(width: 5),
           Text(
             text,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 11.5,
+              fontSize: 10.5,
               fontWeight: FontWeight.w600,
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _GuruActionCard extends StatelessWidget {
-  const _GuruActionCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.color,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(9),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icon, color: color, size: 22),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                    color: Color(0xFF0F172A),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
