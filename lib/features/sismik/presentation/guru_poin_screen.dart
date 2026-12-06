@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../auth/presentation/auth_controller.dart';
 import '../data/sismik_repository.dart';
 
 class GuruPoinScreen extends ConsumerStatefulWidget {
@@ -11,33 +12,97 @@ class GuruPoinScreen extends ConsumerStatefulWidget {
 }
 
 class _GuruPoinScreenState extends ConsumerState<GuruPoinScreen> {
-  final _siswaIdCtrl = TextEditingController();
-  final _butirIdCtrl = TextEditingController();
+  final _searchCtrl = TextEditingController();
   final _ketCtrl = TextEditingController();
+
+  List<Map<String, dynamic>> _siswaResults = [];
+  List<Map<String, dynamic>> _butirList = [];
+  Map<String, dynamic>? _selectedSiswa;
+  final Set<int> _selectedButirIds = {};
+  bool _loadingButir = true;
+  bool _searching = false;
   bool _saving = false;
 
   @override
+  void initState() {
+    super.initState();
+    _loadButir();
+  }
+
+  @override
   void dispose() {
-    _siswaIdCtrl.dispose();
-    _butirIdCtrl.dispose();
+    _searchCtrl.dispose();
     _ketCtrl.dispose();
     super.dispose();
   }
 
+  Future<void> _loadButir() async {
+    try {
+      final res = await ref.read(sismikRepositoryProvider).fetchGuruSection(
+            '/guru/poin/butir',
+            'sismik:guru:poin_butir',
+          );
+      final list = (res.data['butir'] as List? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
+      if (mounted) {
+        setState(() {
+          _butirList = list;
+          _loadingButir = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingButir = false);
+    }
+  }
+
+  Future<void> _cariSiswa() async {
+    final q = _searchCtrl.text.trim();
+    if (q.length < 2) return;
+    setState(() => _searching = true);
+    try {
+      final resp = await ref.read(apiClientsProvider).sismik.get<dynamic>(
+            '/guru/poin/cari-siswa',
+            queryParameters: {'q': q},
+          );
+      final list = (resp.data is List ? resp.data as List : const [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
+      if (mounted) {
+        setState(() {
+          _siswaResults = list;
+          _searching = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _searching = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      }
+    }
+  }
+
   Future<void> _submit() async {
-    final siswaId = int.tryParse(_siswaIdCtrl.text.trim());
-    final butirId = int.tryParse(_butirIdCtrl.text.trim());
-    if (siswaId == null || butirId == null) return;
+    if (_selectedSiswa == null || _selectedButirIds.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pilih siswa dan minimal 1 butir poin.')),
+      );
+      return;
+    }
 
     setState(() => _saving = true);
     try {
       final res = await ref.read(sismikRepositoryProvider).submitPoinIndisipliner(
-            siswaIds: [siswaId],
-            butirIds: [butirId],
+            siswaIds: [(_selectedSiswa!['id'] as num).toInt()],
+            butirIds: _selectedButirIds.toList(),
             tanggal: DateFormat('yyyy-MM-dd').format(DateTime.now()),
             keterangan: _ketCtrl.text.trim(),
           );
       if (mounted) {
+        setState(() {
+          _selectedButirIds.clear();
+          _ketCtrl.clear();
+        });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -60,21 +125,67 @@ class _GuruPoinScreenState extends ConsumerState<GuruPoinScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          TextField(
-            controller: _siswaIdCtrl,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'ID Siswa'),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _searchCtrl,
+                  onSubmitted: (_) => _cariSiswa(),
+                  decoration: const InputDecoration(
+                    labelText: 'Cari Nama / NISN Siswa',
+                    prefixIcon: Icon(Icons.search),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: _searching ? null : _cariSiswa,
+                child: const Text('Cari'),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _butirIdCtrl,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'ID Butir Pelanggaran / Apresiasi'),
-          ),
-          const SizedBox(height: 12),
+          if (_siswaResults.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            ..._siswaResults.map((s) {
+              final selected = _selectedSiswa?['id'] == s['id'];
+              return Card(
+                color: selected ? Colors.amber.shade50 : Colors.white,
+                margin: const EdgeInsets.only(bottom: 6),
+                child: ListTile(
+                  title: Text(s['nama']?.toString() ?? '-', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('${s['kelas'] ?? '-'} • Net poin: ${s['net'] ?? 0}'),
+                  trailing: selected ? const Icon(Icons.check_circle, color: Colors.amber) : null,
+                  onTap: () => setState(() => _selectedSiswa = s),
+                ),
+              );
+            }),
+          ],
+          const SizedBox(height: 14),
+          const Text('Pilih Butir Pelanggaran / Apresiasi', style: TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          if (_loadingButir)
+            const Center(child: CircularProgressIndicator())
+          else
+            ..._butirList.take(30).map((b) {
+              final id = (b['id'] as num).toInt();
+              final checked = _selectedButirIds.contains(id);
+              return CheckboxListTile(
+                value: checked,
+                title: Text(b['uraian']?.toString() ?? '-', style: const TextStyle(fontSize: 13.5)),
+                subtitle: Text('${b['jenis']} • ${b['poin']} poin'),
+                onChanged: (v) => setState(() {
+                  if (v == true) {
+                    _selectedButirIds.add(id);
+                  } else {
+                    _selectedButirIds.remove(id);
+                  }
+                }),
+              );
+            }),
+          const SizedBox(height: 10),
           TextField(
             controller: _ketCtrl,
-            maxLines: 3,
+            maxLines: 2,
             decoration: const InputDecoration(labelText: 'Keterangan (opsional)'),
           ),
           const SizedBox(height: 16),

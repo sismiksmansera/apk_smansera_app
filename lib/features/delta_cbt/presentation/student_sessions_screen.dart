@@ -103,11 +103,23 @@ class _StudentSessionsScreenState extends ConsumerState<StudentSessionsScreen> {
             return Center(child: Text('${snapshot.error}'));
           }
           final result = snapshot.data!;
-          final sessions = ((result.data['sessions'] as List?) ??
-                  (result.data['items'] as List?) ??
-                  const [])
+          final activities = (result.data['activities'] as List? ?? const [])
               .whereType<Map<String, dynamic>>()
               .toList();
+          final flatSessions = <Map<String, dynamic>>[];
+          for (final act in activities) {
+            final actName = act['nama_kegiatan']?.toString() ?? 'Ujian';
+            for (final s in (act['sessions'] as List? ?? const [])) {
+              if (s is Map<String, dynamic>) {
+                flatSessions.add({...s, '_activity_name': actName});
+              }
+            }
+          }
+          if (flatSessions.isEmpty && result.data['sessions'] is List) {
+            flatSessions.addAll(
+              (result.data['sessions'] as List).whereType<Map<String, dynamic>>(),
+            );
+          }
 
           return RefreshIndicator(
             onRefresh: () async => setState(_load),
@@ -118,7 +130,7 @@ class _StudentSessionsScreenState extends ConsumerState<StudentSessionsScreen> {
                   fromCache: result.fromCache,
                   cachedAt: result.cachedAt,
                 ),
-                if (sessions.isEmpty)
+                if (flatSessions.isEmpty)
                   const Card(
                     child: Padding(
                       padding: EdgeInsets.all(16),
@@ -126,17 +138,17 @@ class _StudentSessionsScreenState extends ConsumerState<StudentSessionsScreen> {
                     ),
                   )
                 else
-                  ...sessions.map(
+                  ...flatSessions.map(
                     (s) => Card(
                       margin: const EdgeInsets.only(bottom: 10),
                       child: ListTile(
                         leading: const CircleAvatar(child: Icon(Icons.assignment)),
                         title: Text(
                           s['nama_sesi']?.toString() ?? 'Sesi Ujian',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         subtitle: Text(
-                          'Durasi: ${s['durasi'] ?? '-'} menit • Status: ${s['pivot_status'] ?? s['status'] ?? '-'}',
+                          '${s['_activity_name'] ?? 'Ujian'} • ${s['durasi'] ?? '-'} menit • Status: ${s['pivot_status'] ?? s['status'] ?? '-'}',
                         ),
                         trailing: const Icon(Icons.play_arrow),
                         onTap: () => _enterSession(s),

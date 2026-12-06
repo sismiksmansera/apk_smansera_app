@@ -272,7 +272,7 @@ class DeltaRepository {
   Future<CachedResult<Map<String, dynamic>>> fetchAkbList() {
     return offline.fetchJsonWithCache(
       service: BackendService.delta,
-      endpoint: '/student/akb/paket',
+      endpoint: '/student/akb/sesi-waktu',
       cacheKey: 'delta:student:akb',
     );
   }
@@ -295,11 +295,11 @@ class DeltaRepository {
     int? sessionId,
   }) async {
     final formData = FormData.fromMap({
-      'file': await MultipartFile.fromFile(imagePath, filename: p.basename(imagePath)),
+      'files': await MultipartFile.fromFile(imagePath, filename: p.basename(imagePath)),
       if (sessionId != null) 'session_id': sessionId,
     });
     final resp = await clients.delta.post<Map<String, dynamic>>(
-      '/teacher/sessions/omr-umum/baca',
+      '/teacher/sessions/omr/baca-gambar',
       data: formData,
     );
     return resp.data ?? const <String, dynamic>{};
