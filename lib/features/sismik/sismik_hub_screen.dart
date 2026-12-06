@@ -2,17 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/widgets/modern_widgets.dart';
 import '../auth/presentation/auth_controller.dart';
+import 'presentation/guru_cptp_rpp_screen.dart';
+import 'presentation/guru_penilaian_screen.dart';
 import 'presentation/guru_poin_screen.dart';
 import 'presentation/guru_presensi_screen.dart';
 import 'presentation/guru_raport_screen.dart';
+import 'presentation/guru_tugas_tambahan_screen.dart';
 import 'presentation/petugas_sholat_scan_screen.dart';
 import 'presentation/sismik_json_detail_screen.dart';
+import 'presentation/siswa_aktivitas_screen.dart';
 import 'presentation/siswa_formulir_screen.dart';
 import 'presentation/siswa_jadwal_screen.dart';
+import 'presentation/siswa_kalender_screen.dart';
 import 'presentation/siswa_nilai_screen.dart';
 import 'presentation/siswa_pengaduan_screen.dart';
 import 'presentation/siswa_presensi_screen.dart';
 import 'presentation/siswa_sholat_qr_screen.dart';
+import 'presentation/siswa_sholat_rekap_screen.dart';
 import 'presentation/siswa_tka_screen.dart';
 
 class SismikHubScreen extends ConsumerWidget {
@@ -33,18 +39,11 @@ class SismikHubScreen extends ConsumerWidget {
               builder: (_) => const GuruPresensiScreen(),
             ),
             _SismikModule(
-              title: 'Scan QR Presensi Sholat',
-              subtitle: 'Kamera QR petugas sholat',
-              icon: Icons.qr_code_scanner_rounded,
-              color: const Color(0xFF0F4C81),
-              builder: (_) => const PetugasSholatScanScreen(),
-            ),
-            _SismikModule(
-              title: 'Jadwal Mengajar',
-              subtitle: 'Jadwal KBM mingguan per hari',
-              icon: Icons.schedule_rounded,
+              title: 'Penilaian Proses Guru',
+              subtitle: 'Lihat nilai per kelas & input penilaian baru',
+              icon: Icons.grading_rounded,
               color: const Color(0xFF3730A3),
-              builder: (_) => const JadwalPelajaranScreen(isTeacher: true),
+              builder: (_) => const GuruPenilaianScreen(),
             ),
             _SismikModule(
               title: 'Nilai Raport',
@@ -54,11 +53,46 @@ class SismikHubScreen extends ConsumerWidget {
               builder: (_) => const GuruRaportScreen(),
             ),
             _SismikModule(
+              title: 'Jadwal Mengajar',
+              subtitle: 'Jadwal KBM mingguan per hari',
+              icon: Icons.schedule_rounded,
+              color: const Color(0xFF3730A3),
+              builder: (_) => const JadwalPelajaranScreen(isTeacher: true),
+            ),
+            _SismikModule(
+              title: 'Scan QR Presensi Sholat',
+              subtitle: 'Kamera QR petugas sholat',
+              icon: Icons.qr_code_scanner_rounded,
+              color: const Color(0xFF0F4C81),
+              builder: (_) => const PetugasSholatScanScreen(),
+            ),
+            _SismikModule(
               title: 'Poin Indisipliner',
               subtitle: 'Cari siswa & catat pelanggaran/apresiasi',
               icon: Icons.gavel_rounded,
               color: const Color(0xFFD97706),
               builder: (_) => const GuruPoinScreen(),
+            ),
+            _SismikModule(
+              title: 'CP - TP & RPP',
+              subtitle: 'Capaian, tujuan pembelajaran & modul ajar',
+              icon: Icons.menu_book_rounded,
+              color: const Color(0xFF0F4C81),
+              builder: (_) => const GuruCptpRppScreen(),
+            ),
+            _SismikModule(
+              title: 'Tugas Tambahan & Piket',
+              subtitle: 'Wali kelas, guru wali, piket & prestasi',
+              icon: Icons.work_outline_rounded,
+              color: const Color(0xFFD97706),
+              builder: (_) => const GuruTugasTambahanScreen(),
+            ),
+            _SismikModule(
+              title: 'Kalender Pendidikan',
+              subtitle: 'Agenda sekolah & hari efektif',
+              icon: Icons.calendar_month_rounded,
+              color: const Color(0xFF0D9488),
+              builder: (_) => const KalenderPendidikanScreen(isTeacher: true),
             ),
             _SismikModule(
               title: 'Rekap Sholat Rombel',
@@ -69,50 +103,6 @@ class SismikHubScreen extends ConsumerWidget {
                 title: 'Rekap Sholat Rombel',
                 endpoint: '/guru/sholat/rekap',
                 cacheKey: 'sismik:guru:sholat_rekap',
-              ),
-            ),
-            _SismikModule(
-              title: 'Penilaian Praktik',
-              subtitle: 'Daftar instrumen praktik guru',
-              icon: Icons.grading_rounded,
-              color: const Color(0xFF3730A3),
-              builder: (_) => const SismikSectionScreen(
-                title: 'Penilaian Praktik',
-                endpoint: '/guru/penilaian-praktik',
-                cacheKey: 'sismik:guru:praktik',
-              ),
-            ),
-            _SismikModule(
-              title: 'CP - TP & RPP',
-              subtitle: 'Capaian & tujuan pembelajaran',
-              icon: Icons.menu_book_rounded,
-              color: const Color(0xFF0F4C81),
-              builder: (_) => const SismikSectionScreen(
-                title: 'CP & TP',
-                endpoint: '/guru/cptp',
-                cacheKey: 'sismik:guru:cptp',
-              ),
-            ),
-            _SismikModule(
-              title: 'Kalender Pendidikan',
-              subtitle: 'Agenda sekolah & hari efektif',
-              icon: Icons.calendar_month_rounded,
-              color: const Color(0xFF0D9488),
-              builder: (_) => const SismikSectionScreen(
-                title: 'Kalender Pendidikan',
-                endpoint: '/guru/kalender-pendidikan',
-                cacheKey: 'sismik:guru:kalender',
-              ),
-            ),
-            _SismikModule(
-              title: 'Tugas Tambahan & Piket',
-              subtitle: 'Wali kelas, guru wali, piket, OSN/FLS3N',
-              icon: Icons.work_outline_rounded,
-              color: const Color(0xFFD97706),
-              builder: (_) => const SismikSectionScreen(
-                title: 'Tugas Tambahan',
-                endpoint: '/guru/tugas-tambahan',
-                cacheKey: 'sismik:guru:tugas_tambahan',
               ),
             ),
           ]
@@ -130,6 +120,13 @@ class SismikHubScreen extends ConsumerWidget {
               icon: Icons.qr_code_scanner_rounded,
               color: const Color(0xFF0F4C81),
               builder: (_) => const PetugasSholatScanScreen(),
+            ),
+            _SismikModule(
+              title: 'Rekap Presensi Sholat',
+              subtitle: 'Riwayat sholat pribadi harian',
+              icon: Icons.mosque_rounded,
+              color: const Color(0xFF0D9488),
+              builder: (_) => const SiswaSholatRekapScreen(),
             ),
             _SismikModule(
               title: 'Jadwal Pelajaran',
@@ -154,7 +151,7 @@ class SismikHubScreen extends ConsumerWidget {
             ),
             _SismikModule(
               title: 'TKA & Pemilihan PT',
-              subtitle: 'Pilih 2 mapel TKA & lihat PT tujuan',
+              subtitle: 'Pilih 2 mapel TKA & cari kampus/prodi',
               icon: Icons.account_balance_rounded,
               color: const Color(0xFFD97706),
               builder: (_) => const SiswaTkaScreen(),
@@ -168,43 +165,24 @@ class SismikHubScreen extends ConsumerWidget {
             ),
             _SismikModule(
               title: 'Pengaduan Siswa',
-              subtitle: 'Kirim pengaduan (dukung antrean offline)',
+              subtitle: 'Kirim & pantau pengaduan (dukung offline)',
               icon: Icons.report_problem_rounded,
               color: Colors.red.shade700,
               builder: (_) => const SiswaPengaduanScreen(),
-            ),
-            _SismikModule(
-              title: 'Rekap Presensi Sholat',
-              subtitle: 'Riwayat sholat pribadi',
-              icon: Icons.mosque_rounded,
-              color: const Color(0xFF0D9488),
-              builder: (_) => const SismikSectionScreen(
-                title: 'Rekap Sholat',
-                endpoint: '/siswa/sholat/rekap',
-                cacheKey: 'sismik:siswa:sholat_rekap',
-              ),
             ),
             _SismikModule(
               title: 'Kalender Pendidikan',
               subtitle: 'Agenda sekolah & hari efektif',
               icon: Icons.calendar_month_rounded,
               color: const Color(0xFF0F4C81),
-              builder: (_) => const SismikSectionScreen(
-                title: 'Kalender Pendidikan',
-                endpoint: '/siswa/kalender-pendidikan',
-                cacheKey: 'sismik:siswa:kalender',
-              ),
+              builder: (_) => const KalenderPendidikanScreen(isTeacher: false),
             ),
             _SismikModule(
-              title: 'BK, Prestasi & Ekskul',
-              subtitle: 'Prestasi, ekstrakurikuler, catatan BK',
+              title: 'Mapel, BK, Prestasi & Ekskul',
+              subtitle: 'Daftar mapel, prestasi, ekskul, BK & riwayat',
               icon: Icons.emoji_events_rounded,
               color: const Color(0xFFD97706),
-              builder: (_) => const SismikSectionScreen(
-                title: 'Prestasi Siswa',
-                endpoint: '/siswa/prestasi',
-                cacheKey: 'sismik:siswa:prestasi',
-              ),
+              builder: (_) => const SiswaAktivitasScreen(),
             ),
           ];
 
@@ -213,7 +191,7 @@ class SismikHubScreen extends ConsumerWidget {
       children: [
         ModernSectionHeader(
           title: isTeacher ? 'Layanan SISMIK Guru' : 'Layanan SISMIK Siswa',
-          subtitle: 'Semua data mendukung cache lokal & auto-sync',
+          subtitle: 'Seluruh fitur akademik lengkap & mendukung offline sync',
         ),
         const SizedBox(height: 12),
         ...modules.map(

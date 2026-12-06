@@ -53,7 +53,9 @@ class SismikRepository {
 
   Future<({bool syncedImmediately, String? clientUuid})> submitPengaduan({
     required String kategori,
-    required String subjek,
+    required String subyekTerlapor,
+    required String tanggalKejadian,
+    String? lokasiKejadian,
     required String deskripsi,
   }) {
     return _offline.writeWithSync(
@@ -62,10 +64,38 @@ class SismikRepository {
       endpoint: '/siswa/pengaduan',
       payload: {
         'kategori': kategori,
-        'subjek': subjek,
+        'subyek_terlapor': subyekTerlapor,
+        'tanggal_kejadian': tanggalKejadian,
+        if (lokasiKejadian != null && lokasiKejadian.isNotEmpty)
+          'lokasi_kejadian': lokasiKejadian,
         'deskripsi': deskripsi,
       },
       entityKey: 'siswa_pengaduan',
+      priority: 5,
+    );
+  }
+
+  Future<void> deletePengaduan(int id) async {
+    await _clients.sismik.delete<Map<String, dynamic>>('/siswa/pengaduan/$id');
+  }
+
+  Future<({bool syncedImmediately, String? clientUuid})> submitTkaPt({
+    required String perguruanTinggi,
+    String? kodePt,
+    required String programStudi,
+    String? jenjang,
+  }) {
+    return _offline.writeWithSync(
+      service: BackendService.sismik,
+      method: 'POST',
+      endpoint: '/siswa/tka/pt',
+      payload: {
+        'perguruan_tinggi': perguruanTinggi,
+        if (kodePt != null) 'kode_pt': kodePt,
+        'program_studi': programStudi,
+        if (jenjang != null) 'jenjang': jenjang,
+      },
+      entityKey: 'siswa_tka_pt',
       priority: 5,
     );
   }

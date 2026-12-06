@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/sync/sync_engine.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/service_status_card.dart';
 import '../../core/widgets/sync_status_bar.dart';
 import '../auth/presentation/auth_controller.dart';
@@ -26,12 +27,11 @@ class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
     final user = auth.user!;
     final isTeacher = user.role.isTeacherGroup;
 
-    // Pastikan SyncEngine aktif memantau konektivitas sejak awal sesi
     ref.watch(syncEngineProvider);
 
     final titles = [
-      isTeacher ? 'Beranda Guru' : 'Beranda Siswa',
-      'SISMIK',
+      'Smansera App',
+      isTeacher ? 'SISMIK Guru' : 'SISMIK Siswa',
       'Delta CBT',
       'Pustaka',
       'Akun & Sync',
@@ -49,43 +49,65 @@ class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(titles[_tabIndex]),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: AppTheme.primary.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.school_rounded,
+                size: 18,
+                color: AppTheme.primary,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(titles[_tabIndex]),
+          ],
+        ),
         actions: const [SyncStatusChip()],
       ),
       body: IndexedStack(
         index: _tabIndex,
         children: pages,
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tabIndex,
-        onDestinationSelected: (i) => setState(() => _tabIndex = i),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Beranda',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.school_outlined),
-            selectedIcon: Icon(Icons.school),
-            label: 'SISMIK',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.quiz_outlined),
-            selectedIcon: Icon(Icons.quiz),
-            label: 'Delta CBT',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.menu_book_outlined),
-            selectedIcon: Icon(Icons.menu_book),
-            label: 'Pustaka',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Akun',
-          ),
-        ],
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: AppTheme.cardBorder)),
+        ),
+        child: NavigationBar(
+          selectedIndex: _tabIndex,
+          onDestinationSelected: (i) => setState(() => _tabIndex = i),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Beranda',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.school_outlined),
+              selectedIcon: Icon(Icons.school_rounded),
+              label: 'SISMIK',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.quiz_outlined),
+              selectedIcon: Icon(Icons.quiz_rounded),
+              label: 'Delta CBT',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.menu_book_outlined),
+              selectedIcon: Icon(Icons.menu_book_rounded),
+              label: 'Pustaka',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline_rounded),
+              selectedIcon: Icon(Icons.person_rounded),
+              label: 'Akun',
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -104,30 +126,79 @@ class _AccountAndSyncTab extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Card(
-          child: ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.person)),
-            title: Text(user.nama, style: const TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: Text('${user.role.label} • ${user.identityNumber}'),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            gradient: AppTheme.heroGradient,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 28,
+                backgroundColor: Colors.white.withValues(alpha: 0.2),
+                child: Text(
+                  user.nama.isNotEmpty ? user.nama[0].toUpperCase() : 'U',
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      user.nama,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${user.role.label} • ${user.identityNumber}',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.88),
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         const ServiceStatusCard(),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Mesin Offline Sync',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                const Row(
+                  children: [
+                    Icon(Icons.sync_rounded, color: AppTheme.primary),
+                    SizedBox(width: 8),
+                    Text(
+                      'Mesin Offline-First Sync',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Text('Antrean tertunda: $pendingCount item'),
                 if (syncState.lastSyncedAt != null)
-                  Text('Sinkron terakhir: ${syncState.lastSyncedAt}'),
+                  Text(
+                    'Sinkron terakhir: ${syncState.lastSyncedAt}',
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  ),
                 if (syncState.lastError != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
@@ -136,13 +207,18 @@ class _AccountAndSyncTab extends ConsumerWidget {
                       style: TextStyle(color: Colors.red.shade700, fontSize: 12),
                     ),
                   ),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: syncState.isSyncing
-                      ? null
-                      : () => ref.read(syncEngineProvider.notifier).syncNow(),
-                  icon: const Icon(Icons.sync),
-                  label: Text(syncState.isSyncing ? 'Menyinkronkan...' : 'Sync Sekarang'),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: syncState.isSyncing
+                        ? null
+                        : () => ref.read(syncEngineProvider.notifier).syncNow(),
+                    icon: const Icon(Icons.sync),
+                    label: Text(
+                      syncState.isSyncing ? 'Menyinkronkan...' : 'Sync Sekarang',
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -156,8 +232,16 @@ class _AccountAndSyncTab extends ConsumerWidget {
                   await ref.read(appDatabaseProvider).clearAllUserData();
                   await ref.read(authControllerProvider.notifier).logout();
                 },
-          icon: const Icon(Icons.logout, color: Colors.red),
-          label: const Text('Keluar dari Semua Layanan', style: TextStyle(color: Colors.red)),
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            side: BorderSide(color: Colors.red.shade300),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          icon: const Icon(Icons.logout_rounded, color: Colors.red),
+          label: const Text(
+            'Keluar dari Semua Layanan',
+            style: TextStyle(color: Colors.red, fontWeight: FontWeight.w700),
+          ),
         ),
       ],
     );

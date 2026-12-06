@@ -11,12 +11,12 @@ class GuruRaportScreen extends ConsumerStatefulWidget {
 }
 
 class _GuruRaportScreenState extends ConsumerState<GuruRaportScreen> {
-  List<String> _mapelList = [];
+  List<Map<String, dynamic>> _mapelList = [];
   List<Map<String, dynamic>> _rombelList = [];
   List<Map<String, dynamic>> _students = [];
 
-  String? _selectedMapel;
-  String? _selectedRombel;
+  Map<String, dynamic>? _selectedMapel;
+  Map<String, dynamic>? _selectedRombel;
   bool _loading = true;
   bool _calculating = false;
 
@@ -33,8 +33,7 @@ class _GuruRaportScreenState extends ConsumerState<GuruRaportScreen> {
             'sismik:guru:raport_mapel',
           );
       final raw = (res.data['mapel_list'] as List? ?? const [])
-          .map((e) => e is Map ? (e['nama_mapel']?.toString() ?? '') : e.toString())
-          .where((s) => s.isNotEmpty)
+          .whereType<Map<String, dynamic>>()
           .toList();
       if (mounted) {
         setState(() {
@@ -47,7 +46,7 @@ class _GuruRaportScreenState extends ConsumerState<GuruRaportScreen> {
     }
   }
 
-  Future<void> _loadRombel(String mapel) async {
+  Future<void> _loadRombel(Map<String, dynamic> mapel) async {
     setState(() {
       _selectedMapel = mapel;
       _selectedRombel = null;
@@ -55,10 +54,11 @@ class _GuruRaportScreenState extends ConsumerState<GuruRaportScreen> {
       _students = [];
     });
     try {
+      final idMapel = mapel['id'];
       final res = await ref.read(sismikRepositoryProvider).fetchGuruSection(
             '/guru/nilai-raport/rombel',
-            'sismik:guru:raport_rombel:$mapel',
-            query: {'mapel': mapel},
+            'sismik:guru:raport_rombel:$idMapel',
+            query: {'id_mapel': idMapel},
           );
       final list = (res.data['rombel_list'] as List? ?? const [])
           .whereType<Map<String, dynamic>>()
@@ -71,12 +71,22 @@ class _GuruRaportScreenState extends ConsumerState<GuruRaportScreen> {
     if (_selectedMapel == null || _selectedRombel == null) return;
     setState(() => _calculating = true);
     try {
+      final idRombel = _selectedRombel!['id'];
+      final mapelName = _selectedMapel!['nama_mapel']?.toString() ?? '';
       final res = await ref.read(sismikRepositoryProvider).fetchGuruSection(
-            '/guru/nilai-raport/calculate',
-            'sismik:guru:raport_calc:$_selectedMapel:$_selectedRombel',
-            query: {'mapel': _selectedMapel, 'rombel': _selectedRombel},
-          );
-      final list = (res.data['students'] as List? ?? res.data['data'] as List? ?? const [])
+        '/guru/nilai-raport/calculate',
+        'sismik:guru:raport_calc:$idRombel:$mapelName',
+        query: {
+          'id_rombel': idRombel,
+          'mapel_name': mapelName,
+          'pct_proses': 40,
+          'pct_asesmen': 40,
+          'pct_kehadiran': 20,
+        },
+      );
+      final list = (res.data['students'] as List? ??
+              res.data['data'] as List? ??
+              const [])
           .whereType<Map<String, dynamic>>()
           .toList();
       if (mounted) {
@@ -102,25 +112,32 @@ class _GuruRaportScreenState extends ConsumerState<GuruRaportScreen> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                DropdownButtonFormField<String>(
+                DropdownButtonFormField<Map<String, dynamic>>(
                   initialValue: _selectedMapel,
                   decoration: const InputDecoration(labelText: 'Pilih Mata Pelajaran'),
                   items: _mapelList
-                      .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+                      .map(
+                        (m) => DropdownMenuItem(
+                          value: m,
+                          child: Text(m['nama_mapel']?.toString() ?? '-'),
+                        ),
+                      )
                       .toList(),
                   onChanged: (v) {
                     if (v != null) _loadRombel(v);
                   },
                 ),
                 const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
+                DropdownButtonFormField<Map<String, dynamic>>(
                   initialValue: _selectedRombel,
                   decoration: const InputDecoration(labelText: 'Pilih Rombel'),
                   items: _rombelList
-                      .map((r) {
-                        final name = r['nama_rombel']?.toString() ?? '-';
-                        return DropdownMenuItem(value: name, child: Text(name));
-                      })
+                      .map(
+                        (r) => DropdownMenuItem(
+                          value: r,
+                          child: Text(r['nama_rombel']?.toString() ?? '-'),
+                        ),
+                      )
                       .toList(),
                   onChanged: (v) => setState(() => _selectedRombel = v),
                 ),
@@ -128,7 +145,9 @@ class _GuruRaportScreenState extends ConsumerState<GuruRaportScreen> {
                 FilledButton.icon(
                   onPressed: (_selectedRombel == null || _calculating) ? null : _calculate,
                   icon: const Icon(Icons.calculate_outlined),
-                  label: Text(_calculating ? 'Menghitung...' : 'Hitung Nilai Raport'),
+                  label: Text(
+                    _calculating ? 'Menghitung...' : 'Hitung Nilai Raport (40/40/20)',
+                  ),
                 ),
                 const SizedBox(height: 14),
                 ..._students.map((st) {

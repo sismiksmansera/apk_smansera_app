@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/sync/offline_repository.dart';
 import '../../../core/widgets/offline_snapshot_banner.dart';
+import '../../auth/presentation/auth_controller.dart';
 import '../data/sismik_repository.dart';
 
 class SiswaTkaScreen extends ConsumerStatefulWidget {
@@ -17,10 +18,23 @@ class _SiswaTkaScreenState extends ConsumerState<SiswaTkaScreen> {
   String? _mapel2;
   bool _saving = false;
 
+  final _ptSearchCtrl = TextEditingController();
+  List<Map<String, dynamic>> _ptResults = [];
+  List<Map<String, dynamic>> _prodiResults = [];
+  Map<String, dynamic>? _selectedPt;
+  Map<String, dynamic>? _selectedProdi;
+  bool _searchingPt = false;
+
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _ptSearchCtrl.dispose();
+    super.dispose();
   }
 
   void _load() {
@@ -54,6 +68,71 @@ class _SiswaTkaScreenState extends ConsumerState<SiswaTkaScreen> {
           ),
         );
         setState(_load);
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _searchPt() async {
+    final q = _ptSearchCtrl.text.trim();
+    if (q.length < 2) return;
+    setState(() => _searchingPt = true);
+    try {
+      final resp = await ref.read(apiClientsProvider).sismik.get<dynamic>(
+            '/siswa/tka/search-pt',
+            queryParameters: {'q': q},
+          );
+      final raw = resp.data is List ? resp.data as List : const [];
+      if (mounted) {
+        setState(() {
+          _ptResults = raw.whereType<Map<String, dynamic>>().toList();
+          _searchingPt = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _searchingPt = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      }
+    }
+  }
+
+  Future<void> _loadProdi(Map<String, dynamic> pt) async {
+    setState(() {
+      _selectedPt = pt;
+      _selectedProdi = null;
+      _prodiResults = [];
+    });
+    final idPt = pt['id']?.toString() ?? pt['id_sp']?.toString() ?? '';
+    if (idPt.isEmpty) return;
+    try {
+      final resp = await ref.read(apiClientsProvider).sismik.get<dynamic>(
+            '/siswa/tka/prodi-pt',
+            queryParameters: {'id_pt': idPt},
+          );
+      final raw = resp.data is List ? resp.data as List : const [];
+      if (mounted) {
+        setState(() => _prodiResults = raw.whereType<Map<String, dynamic>>().toList());
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _savePt() async {
+    if (_selectedPt == null || _selectedProdi == null) return;
+    setState(() => _saving = true);
+    try {
+      await ref.read(sismikRepositoryProvider).submitTkaPt(
+            perguruanTinggi: _selectedPt!['nama']?.toString() ?? '-',
+            kodePt: _selectedPt!['kode']?.toString(),
+            programStudi: _selectedProdi!['nama']?.toString() ?? '-',
+            jenjang: _selectedProdi!['jenjang']?.toString(),
+          );
+      if (mounted) {
+        setState(_load);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Pilihan Perguruan Tinggi disimpan.')),
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -129,18 +208,100 @@ class _SiswaTkaScreenState extends ConsumerState<SiswaTkaScreen> {
                   ),
                 ),
               ),
-              if (pilihanPt != null) ...[
-                const SizedBox(height: 14),
-                Card(
-                  child: ListTile(
-                    leading: const CircleAvatar(child: Icon(Icons.account_balance)),
-                    title: Text(pilihanPt['perguruan_tinggi']?.toString() ?? '-'),
-                    subtitle: Text(
-                      '${pilihanPt['program_studi'] ?? '-'} (${pilihanPt['jenjang'] ?? '-'})',
-                    ),
+              const SizedBox(height: 14),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Pilihan Perguruan Tinggi & Prodi',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                      ),
+                      if (pilihanPt != null) ...[
+                        const SizedBox(height: 8),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const CircleAvatar(child: Icon(Icons.account_balance)),
+                          title: Text(pilihanPt['perguruan_tinggi']?.toString() ?? '-'),
+                          subtitle: Text(
+                            '${pilihanPt['program_studi'] ?? '-'} (${pilihanPt['jenjang'] ?? '-'})',
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _ptSearchCtrl,
+                              onSubmitted: (_) => _searchPt(),
+                              decoration: const InputDecoration(
+                                labelText: 'Cari Kampus (PDDikti)',
+                                prefixIcon: Icon(Icons.search),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton(
+                            onPressed: _searchingPt ? null : _searchPt,
+                            child: const Text('Cari'),
+                          ),
+                        ],
+                      ),
+                      if (_ptResults.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<Map<String, dynamic>>(
+                          initialValue: _selectedPt,
+                          isExpanded: true,
+                          decoration: const InputDecoration(labelText: 'Pilih Perguruan Tinggi'),
+                          items: _ptResults
+                              .map(
+                                (pt) => DropdownMenuItem(
+                                  value: pt,
+                                  child: Text(
+                                    pt['nama']?.toString() ?? '-',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null) _loadProdi(v);
+                          },
+                        ),
+                      ],
+                      if (_prodiResults.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<Map<String, dynamic>>(
+                          initialValue: _selectedProdi,
+                          isExpanded: true,
+                          decoration: const InputDecoration(labelText: 'Pilih Program Studi'),
+                          items: _prodiResults
+                              .map(
+                                (pr) => DropdownMenuItem(
+                                  value: pr,
+                                  child: Text(
+                                    '${pr['jenjang'] ?? ''} ${pr['nama'] ?? '-'}',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (v) => setState(() => _selectedProdi = v),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton.tonalIcon(
+                          onPressed: (_selectedProdi == null || _saving) ? null : _savePt,
+                          icon: const Icon(Icons.check),
+                          label: const Text('Simpan Pilihan PT'),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-              ],
+              ),
             ],
           );
         },
