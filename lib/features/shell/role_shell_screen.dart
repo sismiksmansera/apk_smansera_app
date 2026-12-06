@@ -6,6 +6,7 @@ import '../../core/widgets/modern_widgets.dart';
 import '../../core/widgets/service_status_card.dart';
 import '../../core/widgets/sync_status_bar.dart';
 import '../auth/presentation/auth_controller.dart';
+import '../auth/presentation/profile_photo_widgets.dart';
 import '../dashboard/guru_home_screen.dart';
 import '../dashboard/siswa_home_screen.dart';
 import '../delta_cbt/delta_hub_screen.dart';
@@ -73,11 +74,11 @@ class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
     ];
 
     final subtitles = [
-      'SMAN 1 Seputih Raman',
+      user.sekolahNama ?? 'SMAN 1 Seputih Raman',
       isTeacher ? 'Administrasi & KBM Guru' : 'Akademik & Aktivitas Siswa',
       'Asesmen & Bank Soal',
       'OPAC, E-Book & Literasi',
-      'Status SSO & Sinkronisasi',
+      user.sekolahNama ?? 'Status SSO & Sinkronisasi',
     ];
 
     final gradients = [
@@ -111,19 +112,11 @@ class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
         subtitle: subtitles[_tabIndex],
         gradient: gradients[_tabIndex],
         showBack: false,
-        leading: Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.18),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
-          ),
-          child: const Icon(
-            Icons.school_rounded,
-            size: 18,
-            color: Colors.white,
-          ),
+        leading: SchoolLogoBadge(
+          logoUrl: user.resolvedSekolahLogoUrl,
+          size: 36,
+          padding: 4,
+          onDark: true,
         ),
         actions: const [SyncStatusChip(frostedOnDark: true)],
       ),
@@ -330,26 +323,10 @@ class _AccountAndSyncTab extends ConsumerWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              Container(
-                width: 50,
-                height: 50,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.4),
-                    width: 1.5,
-                  ),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  user.nama.isNotEmpty ? user.nama[0].toUpperCase() : 'U',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
-                ),
+              UserProfileAvatar(
+                user: user,
+                size: 52,
+                onTap: () => showUserPhotoProfileModal(context, ref),
               ),
               const SizedBox(width: 13),
               Expanded(

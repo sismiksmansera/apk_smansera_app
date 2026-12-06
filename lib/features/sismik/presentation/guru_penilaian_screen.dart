@@ -489,32 +489,35 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
   }
 
   Widget _buildActionButtonsRow() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          _ActionPillButton(
+    return Row(
+      children: [
+        Expanded(
+          child: _ActionPillButton(
             icon: Icons.edit_note_rounded,
-            label: 'Input Penilaian Kelas',
+            label: 'Input Nilai',
             colors: const [Color(0xFF059669), Color(0xFF0D9488)],
             onTap: _openInputPenilaian,
           ),
-          const SizedBox(width: 8),
-          _ActionPillButton(
+        ),
+        const SizedBox(width: 7),
+        Expanded(
+          child: _ActionPillButton(
             icon: Icons.tune_rounded,
-            label: 'Edit Sesi Nilai',
+            label: 'Edit Sesi',
             colors: const [Color(0xFF1D4ED8), Color(0xFF0284C7)],
             onTap: () => _openSesiManager(isEdit: true),
           ),
-          const SizedBox(width: 8),
-          _ActionPillButton(
+        ),
+        const SizedBox(width: 7),
+        Expanded(
+          child: _ActionPillButton(
             icon: Icons.delete_sweep_rounded,
-            label: 'Hapus Sesi Nilai',
+            label: 'Hapus Sesi',
             colors: const [Color(0xFFDC2626), Color(0xFFB91C1C)],
             onTap: () => _openSesiManager(isEdit: false),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -1415,7 +1418,7 @@ class _ActionPillButton extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(11),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8.5),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8.5),
         decoration: BoxDecoration(
           gradient: LinearGradient(colors: colors),
           borderRadius: BorderRadius.circular(11),
@@ -1428,16 +1431,20 @@ class _ActionPillButton extends StatelessWidget {
           ],
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 15, color: Colors.white),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
+            Icon(icon, size: 14, color: Colors.white),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 10.8,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
               ),
             ),
           ],

@@ -6,6 +6,7 @@ import '../../core/widgets/modern_widgets.dart';
 import '../../core/widgets/offline_snapshot_banner.dart';
 import '../../core/widgets/service_status_card.dart';
 import '../auth/presentation/auth_controller.dart';
+import '../auth/presentation/profile_photo_widgets.dart';
 import '../delta_cbt/presentation/student_sessions_screen.dart';
 import '../pustaka/presentation/opac_katalog_screen.dart';
 import '../sismik/data/sismik_repository.dart';
@@ -82,28 +83,10 @@ class _SiswaHomeScreenState extends ConsumerState<SiswaHomeScreen> {
                   children: [
                     Row(
                       children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.4),
-                              width: 1.5,
-                            ),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            user.nama.isNotEmpty
-                                ? user.nama[0].toUpperCase()
-                                : 'S',
-                            style: const TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
+                        UserProfileAvatar(
+                          user: user,
+                          size: 50,
+                          onTap: () => showUserPhotoProfileModal(context, ref),
                         ),
                         const SizedBox(width: 12),
                         Expanded(

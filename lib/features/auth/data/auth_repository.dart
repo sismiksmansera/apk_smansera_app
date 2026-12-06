@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+import 'package:dio/dio.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/token_storage.dart';
@@ -58,7 +60,14 @@ class AuthRepository {
       throw Exception('Respons login SISMIK tidak valid.');
     }
 
-    final user = UserProfile.fromJson(rawUser);
+    var user = UserProfile.fromJson(rawUser);
+    final sekolah = data['sekolah'] as Map<String, dynamic>?;
+    if (sekolah != null) {
+      user = user.copyWith(
+        sekolahNama: sekolah['nama_sekolah']?.toString() ?? user.sekolahNama,
+        sekolahLogoUrl: sekolah['logo_url']?.toString() ?? user.sekolahLogoUrl,
+      );
+    }
     final periodik = data['periodik'] as Map<String, dynamic>?;
 
     await tokenStorage.saveToken(BackendService.sismik, sismikToken);
@@ -158,6 +167,67 @@ class AuthRepository {
       // Abaikan jika gagal
     }
     return tokenStorage.readDeltaTimeOffsetMs();
+  }
+
+  Future<({UserProfile user, Map<String, dynamic>? periodik})?>
+      refreshUserProfile(UserProfile current) async {
+    try {
+      final resp = await clients.sismik.get<Map<String, dynamic>>('/me');
+      final data = resp.data;
+      if (data == null || data.isEmpty) return null;
+      final sekolah = data['sekolah'] as Map<String, dynamic>?;
+      final parsed = UserProfile.fromJson({
+        ...current.toJson(),
+        ...data,
+        if (sekolah != null && sekolah['nama_sekolah'] != null)
+          'sekolah_nama': sekolah['nama_sekolah'],
+        if (sekolah != null && sekolah['logo_url'] != null)
+          'sekolah_logo_url': sekolah['logo_url'],
+      });
+      final periodik = data['periodik'] as Map<String, dynamic>?;
+      await tokenStorage.saveUserProfile(parsed.toJson());
+      if (periodik != null) {
+        await tokenStorage.savePeriodik(periodik);
+      }
+      return (user: parsed, periodik: periodik);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<UserProfile> uploadProfilePhoto({
+    required UserProfile current,
+    required Uint8List bytes,
+    required String filename,
+  }) async {
+    final endpoint = switch (current.role) {
+      UserRole.siswa => '/siswa/profil/upload-foto',
+      UserRole.guruBk => '/guru-bk/profil/upload-foto',
+      UserRole.guru => '/guru/profil/upload-foto',
+    };
+    final formData = FormData.fromMap({
+      'foto': MultipartFile.fromBytes(bytes, filename: filename),
+    });
+    final resp = await clients.sismik.post<Map<String, dynamic>>(
+      endpoint,
+      data: formData,
+      options: Options(contentType: 'multipart/form-data'),
+    );
+    final data = resp.data ?? const <String, dynamic>{};
+    if (data['success'] == false) {
+      throw Exception(data['message']?.toString() ?? 'Gagal mengunggah foto.');
+    }
+    final newFoto = data['foto']?.toString();
+    final newFotoUrl = data['foto_url']?.toString();
+    final updated = current.copyWith(
+      foto: newFoto ?? current.foto,
+      fotoUrl: newFotoUrl ??
+          (newFoto != null
+              ? current.copyWith(foto: newFoto).resolvedFotoUrl
+              : current.fotoUrl),
+    );
+    await tokenStorage.saveUserProfile(updated.toJson());
+    return updated;
   }
 
   Future<void> logout() async {

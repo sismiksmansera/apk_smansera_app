@@ -2,6 +2,8 @@ enum BackendService { sismik, delta, pustaka }
 
 class ApiConfig {
   static const String sismikBaseUrl = 'https://sismik.smansera.app/api';
+  static String get sismikOrigin =>
+      sismikBaseUrl.replaceFirst(RegExp(r'/api/?$'), '');
   static const String deltaBaseUrl = 'https://delta.smansera.app/api';
   static const String pustakaBaseUrl = 'https://pustaka.smansera.app/api';
 

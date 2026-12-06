@@ -1,3 +1,5 @@
+import '../../../core/config/api_config.dart';
+
 enum UserRole {
   siswa('siswa', 'Siswa', 'NISN'),
   guru('guru', 'Guru', 'NIP'),
@@ -33,6 +35,9 @@ class UserProfile {
     this.nis,
     this.nip,
     this.foto,
+    this.fotoUrl,
+    this.sekolahNama,
+    this.sekolahLogoUrl,
   });
 
   final int id;
@@ -42,8 +47,59 @@ class UserProfile {
   final String? nis;
   final String? nip;
   final String? foto;
+  final String? fotoUrl;
+  final String? sekolahNama;
+  final String? sekolahLogoUrl;
 
   String get identityNumber => nisn ?? nip ?? nis ?? id.toString();
+
+  String get initials {
+    final parts = nama.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    if (parts.isEmpty) return role.label.isNotEmpty ? role.label[0].toUpperCase() : 'U';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+  }
+
+  String? get resolvedFotoUrl {
+    if (fotoUrl != null && fotoUrl!.trim().isNotEmpty) return fotoUrl!.trim();
+    if (foto == null || foto!.trim().isEmpty) return null;
+    final clean = foto!.trim();
+    if (clean.startsWith('http')) return clean;
+    final folder = switch (role) {
+      UserRole.siswa => 'siswa',
+      UserRole.guruBk => 'guru_bk',
+      UserRole.guru => 'guru',
+    };
+    return '${ApiConfig.sismikOrigin}/storage/$folder/$clean';
+  }
+
+  String get resolvedSekolahLogoUrl {
+    if (sekolahLogoUrl != null && sekolahLogoUrl!.trim().isNotEmpty) {
+      return sekolahLogoUrl!.trim();
+    }
+    return '${ApiConfig.sismikOrigin}/assets/images/logo-sekolah.png';
+  }
+
+  UserProfile copyWith({
+    String? nama,
+    String? foto,
+    String? fotoUrl,
+    String? sekolahNama,
+    String? sekolahLogoUrl,
+  }) {
+    return UserProfile(
+      id: id,
+      nama: nama ?? this.nama,
+      role: role,
+      nisn: nisn,
+      nis: nis,
+      nip: nip,
+      foto: foto ?? this.foto,
+      fotoUrl: fotoUrl ?? this.fotoUrl,
+      sekolahNama: sekolahNama ?? this.sekolahNama,
+      sekolahLogoUrl: sekolahLogoUrl ?? this.sekolahLogoUrl,
+    );
+  }
 
   factory UserProfile.fromJson(Map<String, dynamic> json) {
     return UserProfile(
@@ -54,6 +110,9 @@ class UserProfile {
       nis: json['nis']?.toString(),
       nip: json['nip']?.toString(),
       foto: json['foto']?.toString(),
+      fotoUrl: json['foto_url']?.toString(),
+      sekolahNama: json['sekolah_nama']?.toString(),
+      sekolahLogoUrl: json['sekolah_logo_url']?.toString(),
     );
   }
 
@@ -65,6 +124,9 @@ class UserProfile {
         'nis': nis,
         'nip': nip,
         'foto': foto,
+        'foto_url': fotoUrl,
+        'sekolah_nama': sekolahNama,
+        'sekolah_logo_url': sekolahLogoUrl,
       };
 }
 

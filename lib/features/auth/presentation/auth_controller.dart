@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/token_storage.dart';
@@ -30,6 +31,38 @@ class AuthController extends StateNotifier<AuthState> {
   Future<void> restore() async {
     final restored = await _repo.restoreSession();
     state = restored;
+    if (restored.isAuthenticated) {
+      await refreshUserProfile();
+    }
+  }
+
+  Future<void> refreshUserProfile() async {
+    final cur = state.user;
+    if (cur == null) return;
+    final refreshed = await _repo.refreshUserProfile(cur);
+    if (refreshed != null) {
+      state = state.copyWith(
+        user: refreshed.user,
+        periodik: refreshed.periodik ?? state.periodik,
+      );
+    }
+  }
+
+  Future<UserProfile> uploadProfilePhoto({
+    required Uint8List bytes,
+    required String filename,
+  }) async {
+    final cur = state.user;
+    if (cur == null) {
+      throw Exception('Sesi pengguna tidak ditemukan.');
+    }
+    final updated = await _repo.uploadProfilePhoto(
+      current: cur,
+      bytes: bytes,
+      filename: filename,
+    );
+    state = state.copyWith(user: updated);
+    return updated;
   }
 
   Future<bool> login({
