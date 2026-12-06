@@ -1637,34 +1637,17 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
 
   Future<void> _openManualJamModal() async {
     final selected = Set<int>.from(_manualJam);
-    final result = await showModalBottomSheet<List<int>>(
+    final result = await showAuroraCenterModal<List<int>>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
-            return Container(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 22),
-              decoration: const BoxDecoration(
-                color: Color(0xFFF7FAFF),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-              ),
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: AppTheme.muted.withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Container(
@@ -1702,6 +1685,15 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                             ),
                           ],
                         ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          size: 20,
+                          color: AppTheme.muted,
+                        ),
+                        visualDensity: VisualDensity.compact,
                       ),
                     ],
                   ),

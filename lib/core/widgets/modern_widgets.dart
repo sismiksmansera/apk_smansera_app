@@ -787,7 +787,66 @@ class AuroraPickerOption<T> {
   });
 }
 
-/// Shows an Aurora Glass bottom sheet modal for choosing one option from [options].
+/// Opens an Aurora Glass centered modal dialog with fade + scale animation.
+Future<T?> showAuroraCenterModal<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  double maxWidth = 440,
+  double maxHeightFraction = 0.78,
+}) {
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: Colors.black.withValues(alpha: 0.45),
+    transitionDuration: const Duration(milliseconds: 220),
+    pageBuilder: (ctx, _, __) {
+      return SafeArea(
+        child: AnimatedPadding(
+          duration: const Duration(milliseconds: 150),
+          padding: EdgeInsets.fromLTRB(
+            18,
+            18,
+            18,
+            18 + MediaQuery.viewInsetsOf(ctx).bottom,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: maxWidth,
+                maxHeight: MediaQuery.sizeOf(ctx).height * maxHeightFraction,
+              ),
+              child: Material(
+                color: const Color(0xFFF7FAFF),
+                elevation: 18,
+                shadowColor: const Color(0x330F172A),
+                borderRadius: BorderRadius.circular(24),
+                clipBehavior: Clip.antiAlias,
+                child: builder(ctx),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+    transitionBuilder: (_, anim, __, child) {
+      final curved = CurvedAnimation(
+        parent: anim,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.92, end: 1.0).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+/// Shows a centered Aurora Glass modal dialog for choosing one option from [options].
 Future<T?> showAuroraOptionPickerModal<T>({
   required BuildContext context,
   required String title,
@@ -800,10 +859,8 @@ Future<T?> showAuroraOptionPickerModal<T>({
   String searchHint = 'Cari pilihan...',
 }) {
   final showSearch = searchable ?? (options.length > 6);
-  return showModalBottomSheet<T>(
+  return showAuroraCenterModal<T>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
     builder: (ctx) {
       var query = '';
       return StatefulBuilder(
@@ -819,276 +876,249 @@ Future<T?> showAuroraOptionPickerModal<T>({
                           (opt.badge?.toLowerCase().contains(q) ?? false),
                     )
                     .toList();
-          final maxHeight = MediaQuery.sizeOf(ctx).height * 0.78;
-          return Container(
-            constraints: BoxConstraints(maxHeight: maxHeight),
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(ctx).bottom,
-            ),
-            decoration: const BoxDecoration(
-              color: Color(0xFFF7FAFF),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(height: 10),
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppTheme.muted.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              accentColor,
-                              accentColor.withValues(alpha: 0.72),
-                            ],
-                          ),
-                          borderRadius: BorderRadius.circular(11),
-                          boxShadow: [
-                            BoxShadow(
-                              color: accentColor.withValues(alpha: 0.25),
-                              blurRadius: 8,
-                              offset: const Offset(0, 3),
-                            ),
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            accentColor,
+                            accentColor.withValues(alpha: 0.72),
                           ],
                         ),
-                        child: Icon(headerIcon, color: Colors.white, size: 18),
+                        borderRadius: BorderRadius.circular(11),
+                        boxShadow: [
+                          BoxShadow(
+                            color: accentColor.withValues(alpha: 0.25),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 11),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
+                      child: Icon(headerIcon, color: Colors.white, size: 18),
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.ink,
+                            ),
+                          ),
+                          if (subtitle != null && subtitle.isNotEmpty)
                             Text(
-                              title,
+                              subtitle,
                               style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                                color: AppTheme.ink,
+                                fontSize: 10.5,
+                                color: AppTheme.muted,
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
-                            if (subtitle != null && subtitle.isNotEmpty)
-                              Text(
-                                subtitle,
-                                style: const TextStyle(
-                                  fontSize: 10.5,
-                                  color: AppTheme.muted,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                          ],
-                        ),
+                        ],
                       ),
-                      IconButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          size: 20,
-                          color: AppTheme.muted,
-                        ),
-                        visualDensity: VisualDensity.compact,
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        size: 20,
+                        color: AppTheme.muted,
                       ),
-                    ],
-                  ),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
                 ),
-                if (showSearch)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                    child: TextField(
-                      onChanged: (v) => setModalState(() => query = v),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.ink,
+              ),
+              if (showSearch)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  child: TextField(
+                    onChanged: (v) => setModalState(() => query = v),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.ink,
+                    ),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: searchHint,
+                      hintStyle: const TextStyle(fontSize: 11.5),
+                      prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                      filled: true,
+                      fillColor: Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
                       ),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        hintText: searchHint,
-                        hintStyle: const TextStyle(fontSize: 11.5),
-                        prefixIcon: const Icon(Icons.search_rounded, size: 18),
-                        filled: true,
-                        fillColor: Colors.white,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color: AppTheme.cardBorder.withValues(alpha: 0.8),
                         ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(
-                            color: AppTheme.cardBorder.withValues(alpha: 0.8),
-                          ),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(
-                            color: AppTheme.cardBorder.withValues(alpha: 0.8),
-                          ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color: AppTheme.cardBorder.withValues(alpha: 0.8),
                         ),
                       ),
                     ),
                   ),
-                const Divider(height: 1),
-                Flexible(
-                  child: filtered.isEmpty
-                      ? const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 28),
-                          child: Text(
-                            'Tidak ada pilihan yang cocok.',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: AppTheme.muted,
-                            ),
+                ),
+              const Divider(height: 1),
+              Flexible(
+                child: filtered.isEmpty
+                    ? const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 28),
+                        child: Text(
+                          'Tidak ada pilihan yang cocok.',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: AppTheme.muted,
                           ),
-                        )
-                      : ListView.separated(
-                          shrinkWrap: true,
-                          padding: const EdgeInsets.fromLTRB(14, 10, 14, 22),
-                          itemCount: filtered.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 7),
-                          itemBuilder: (_, idx) {
-                            final opt = filtered[idx];
-                            final selected = opt.value == currentValue;
-                            final optAccent = opt.accentColor ?? accentColor;
-                            return InkWell(
-                              onTap: () => Navigator.of(ctx).pop(opt.value),
-                              borderRadius: BorderRadius.circular(14),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 160),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 13,
-                                  vertical: 11,
-                                ),
-                                decoration: BoxDecoration(
+                        ),
+                      )
+                    : ListView.separated(
+                        shrinkWrap: true,
+                        padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 7),
+                        itemBuilder: (_, idx) {
+                          final opt = filtered[idx];
+                          final selected = opt.value == currentValue;
+                          final optAccent = opt.accentColor ?? accentColor;
+                          return InkWell(
+                            onTap: () => Navigator.of(ctx).pop(opt.value),
+                            borderRadius: BorderRadius.circular(14),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 160),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 13,
+                                vertical: 11,
+                              ),
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? optAccent.withValues(alpha: 0.1)
+                                    : Colors.white,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
                                   color: selected
-                                      ? optAccent.withValues(alpha: 0.1)
-                                      : Colors.white,
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: selected
-                                        ? optAccent.withValues(alpha: 0.65)
-                                        : AppTheme.cardBorder.withValues(
-                                            alpha: 0.85,
-                                          ),
-                                    width: selected ? 1.4 : 1,
-                                  ),
-                                  boxShadow: selected
-                                      ? [
-                                          BoxShadow(
-                                            color: optAccent.withValues(
-                                              alpha: 0.12,
-                                            ),
-                                            blurRadius: 8,
-                                            offset: const Offset(0, 3),
-                                          ),
-                                        ]
-                                      : null,
+                                      ? optAccent.withValues(alpha: 0.65)
+                                      : AppTheme.cardBorder.withValues(
+                                          alpha: 0.85,
+                                        ),
+                                  width: selected ? 1.4 : 1,
                                 ),
-                                child: Row(
-                                  children: [
-                                    if (opt.badge != null || opt.icon != null)
-                                      Container(
-                                        width: 30,
-                                        height: 30,
-                                        margin: const EdgeInsets.only(
-                                          right: 10,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: selected
-                                              ? optAccent
-                                              : optAccent.withValues(
-                                                  alpha: 0.12,
-                                                ),
-                                          borderRadius: BorderRadius.circular(
-                                            9,
+                                boxShadow: selected
+                                    ? [
+                                        BoxShadow(
+                                          color: optAccent.withValues(
+                                            alpha: 0.12,
                                           ),
+                                          blurRadius: 8,
+                                          offset: const Offset(0, 3),
                                         ),
-                                        alignment: Alignment.center,
-                                        child: opt.badge != null
-                                            ? Text(
-                                                opt.badge!,
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w800,
-                                                  color: selected
-                                                      ? Colors.white
-                                                      : optAccent,
-                                                ),
-                                              )
-                                            : Icon(
-                                                opt.icon,
-                                                size: 16,
+                                      ]
+                                    : null,
+                              ),
+                              child: Row(
+                                children: [
+                                  if (opt.badge != null || opt.icon != null)
+                                    Container(
+                                      width: 30,
+                                      height: 30,
+                                      margin: const EdgeInsets.only(right: 10),
+                                      decoration: BoxDecoration(
+                                        color: selected
+                                            ? optAccent
+                                            : optAccent.withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(9),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: opt.badge != null
+                                          ? Text(
+                                              opt.badge!,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w800,
                                                 color: selected
                                                     ? Colors.white
                                                     : optAccent,
                                               ),
-                                      ),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            opt.label,
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: selected
-                                                  ? FontWeight.w800
-                                                  : FontWeight.w600,
+                                            )
+                                          : Icon(
+                                              opt.icon,
+                                              size: 16,
                                               color: selected
-                                                  ? optAccent
-                                                  : AppTheme.ink,
+                                                  ? Colors.white
+                                                  : optAccent,
+                                            ),
+                                    ),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          opt.label,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: selected
+                                                ? FontWeight.w800
+                                                : FontWeight.w600,
+                                            color: selected
+                                                ? optAccent
+                                                : AppTheme.ink,
+                                          ),
+                                        ),
+                                        if (opt.subtitle != null &&
+                                            opt.subtitle!.isNotEmpty) ...[
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            opt.subtitle!,
+                                            style: const TextStyle(
+                                              fontSize: 10,
+                                              color: AppTheme.muted,
+                                              fontWeight: FontWeight.w500,
                                             ),
                                           ),
-                                          if (opt.subtitle != null &&
-                                              opt.subtitle!.isNotEmpty) ...[
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              opt.subtitle!,
-                                              style: const TextStyle(
-                                                fontSize: 10,
-                                                color: AppTheme.muted,
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                            ),
-                                          ],
                                         ],
-                                      ),
+                                      ],
                                     ),
-                                    const SizedBox(width: 8),
-                                    Icon(
-                                      selected
-                                          ? Icons.check_circle_rounded
-                                          : Icons.radio_button_unchecked_rounded,
-                                      size: 18,
-                                      color: selected
-                                          ? optAccent
-                                          : AppTheme.muted.withValues(
-                                              alpha: 0.45,
-                                            ),
-                                    ),
-                                  ],
-                                ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Icon(
+                                    selected
+                                        ? Icons.check_circle_rounded
+                                        : Icons.radio_button_unchecked_rounded,
+                                    size: 18,
+                                    color: selected
+                                        ? optAccent
+                                        : AppTheme.muted.withValues(
+                                            alpha: 0.45,
+                                          ),
+                                  ),
+                                ],
                               ),
-                            );
-                          },
-                        ),
-                ),
-              ],
-            ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
           );
         },
       );
