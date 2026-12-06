@@ -399,9 +399,9 @@ class _UserPhotoModalContentState
                     ),
                   ),
                   icon: const Icon(Icons.photo_library_rounded, size: 17),
-                  label: Text(
+                  label: const Text(
                     kIsWeb ? 'Ganti Foto Profil' : 'Pilih Galeri',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                     ),
