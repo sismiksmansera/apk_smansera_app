@@ -201,7 +201,8 @@ class SismikRepository {
     return resp.data ?? const <String, dynamic>{};
   }
 
-  Future<List<String>> fetchTanggalAktifPresensi({
+  Future<({List<String> tanggal, Map<String, Map<String, dynamic>> detail})>
+      fetchTanggalAktifDetailedPresensi({
     required dynamic idRombel,
     required String mapel,
     String tipe = 'reguler',
@@ -219,12 +220,58 @@ class SismikRepository {
       },
     );
     if (resp.data is Map) {
-      final raw = (resp.data as Map)['tanggal'];
-      if (raw is List) {
-        return raw.map((e) => e.toString()).toList();
+      final map = resp.data as Map;
+      final raw = map['tanggal'];
+      final dates = raw is List
+          ? raw.map((e) => e.toString()).toList()
+          : const <String>[];
+      final detailRaw = map['detail'];
+      final detail = <String, Map<String, dynamic>>{};
+      if (detailRaw is Map) {
+        detailRaw.forEach((k, v) {
+          if (v is Map) {
+            detail[k.toString()] = Map<String, dynamic>.from(v);
+          }
+        });
       }
+      return (tanggal: dates, detail: detail);
     }
-    return const [];
+    return (tanggal: const <String>[], detail: const <String, Map<String, dynamic>>{});
+  }
+
+  Future<List<String>> fetchTanggalAktifPresensi({
+    required dynamic idRombel,
+    required String mapel,
+    String tipe = 'reguler',
+    required String min,
+    required String max,
+  }) async {
+    final res = await fetchTanggalAktifDetailedPresensi(
+      idRombel: idRombel,
+      mapel: mapel,
+      tipe: tipe,
+      min: min,
+      max: max,
+    );
+    return res.tanggal;
+  }
+
+  Future<Map<String, dynamic>> fetchJadwalTanggalPresensi({
+    required String tanggal,
+    dynamic idRombel,
+    String? mapel,
+    String tipe = 'reguler',
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/presensi/jadwal-tanggal',
+      queryParameters: {
+        'tanggal': tanggal,
+        if (idRombel != null) 'id_rombel': idRombel,
+        if (mapel != null && mapel.isNotEmpty) 'mapel': mapel,
+        'tipe': tipe,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
   }
 
   Future<List<Map<String, dynamic>>> fetchJpUntukTanggal({

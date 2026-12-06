@@ -113,6 +113,28 @@ String _formatTanggalId(String ymd) {
   return '$hari, ${dt.day} $bln ${dt.year}';
 }
 
+String _formatShortDate(String ymd) {
+  final dt = DateTime.tryParse(ymd);
+  if (dt == null) return ymd;
+  final bln = _bulanId[(dt.month - 1).clamp(0, 11)];
+  return '${dt.day} $bln ${dt.year}';
+}
+
+String _formatPeriodeRange(Map<String, dynamic> periode) {
+  final m = periode['tanggal_mulai']?.toString() ?? '';
+  final a = periode['tanggal_akhir']?.toString() ?? '';
+  if (m.isEmpty && a.isEmpty) return '-';
+  if (a.isEmpty) return 'Mulai ${_formatShortDate(m)}';
+  return '${_formatShortDate(m)} – ${_formatShortDate(a)}';
+}
+
+String _formatJamLabel(String raw) {
+  final clean = raw.trim();
+  if (clean.isEmpty) return '-';
+  if (clean.toLowerCase().startsWith('jam')) return clean;
+  return 'Jam ke-$clean';
+}
+
 /// Halaman utama Presensi Siswa Guru (`/guru/presensi-selector`):
 /// 1. Pilih Mata Pelajaran & Rombel via modal Aurora
 /// 2. Lihat rekap presensi per siswa & ketuk untuk melihat/mengubah riwayat pertemuan
@@ -128,7 +150,12 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
   List<Map<String, dynamic>> _mapelList = [];
   List<Map<String, dynamic>> _rombelList = [];
   List<Map<String, dynamic>> _rekapList = [];
+  List<Map<String, dynamic>> _periodes = [];
   Map<String, dynamic>? _periodik;
+
+  String _jadwalTanggalStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+  Map<String, dynamic>? _jadwalHariData;
+  bool _loadingJadwalHari = false;
 
   Map<String, dynamic>? _selectedMapel;
   Map<String, dynamic>? _selectedRombel;
@@ -168,15 +195,26 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
       final list = (res.data['mapel_list'] as List? ?? const [])
           .whereType<Map<String, dynamic>>()
           .toList();
+      final periodesRaw = (res.data['periodes'] as List? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
       final periodikRaw = res.data['periodik'];
+      final todayServer = periodikRaw is Map
+          ? periodikRaw['today']?.toString()
+          : null;
       if (mounted) {
         setState(() {
           _mapelList = list;
+          _periodes = periodesRaw;
           if (periodikRaw is Map) {
             _periodik = Map<String, dynamic>.from(periodikRaw);
           }
+          if (todayServer != null && todayServer.isNotEmpty) {
+            _jadwalTanggalStr = todayServer;
+          }
           _loadingInit = false;
         });
+        await _loadJadwalTanggal();
       }
     } catch (e) {
       if (mounted) {
@@ -184,6 +222,76 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
           _loadingInit = false;
           _error = e.toString();
         });
+      }
+    }
+  }
+
+  Future<void> _loadJadwalTanggal() async {
+    setState(() => _loadingJadwalHari = true);
+    try {
+      final res = await ref
+          .read(sismikRepositoryProvider)
+          .fetchJadwalTanggalPresensi(tanggal: _jadwalTanggalStr);
+      if (mounted) {
+        setState(() {
+          _jadwalHariData = res;
+          _loadingJadwalHari = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingJadwalHari = false);
+    }
+  }
+
+  Future<void> _pickJadwalTanggal() async {
+    final range = _semesterDateRange();
+    final minDt = DateTime.tryParse(range.$1) ?? DateTime(2024);
+    final maxDt = DateTime.tryParse(range.$2) ?? DateTime(2030);
+    var initial = DateTime.tryParse(_jadwalTanggalStr) ?? DateTime.now();
+    if (initial.isBefore(minDt)) initial = minDt;
+    if (initial.isAfter(maxDt)) initial = maxDt;
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: minDt,
+      lastDate: maxDt,
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _jadwalTanggalStr = DateFormat('yyyy-MM-dd').format(picked);
+      });
+      await _loadJadwalTanggal();
+    }
+  }
+
+  Future<void> _pickPeriodeShortcut() async {
+    if (_periodes.isEmpty) {
+      await _pickJadwalTanggal();
+      return;
+    }
+    final chosen = await showAuroraOptionPickerModal<Map<String, dynamic>>(
+      context: context,
+      title: 'Periode Jadwal Terdaftar',
+      subtitle: 'Pilih periode untuk melihat jadwal aktif pada tanggal mulainya',
+      headerIcon: Icons.date_range_rounded,
+      accentColor: AppTheme.primary,
+      options: _periodes.reversed.map((p) {
+        final kode = p['kode']?.toString() ?? '-';
+        return AuroraPickerOption<Map<String, dynamic>>(
+          value: p,
+          label: 'Periode $kode',
+          subtitle: _formatPeriodeRange(p),
+          icon: Icons.event_note_rounded,
+          accentColor: AppTheme.primary,
+        );
+      }).toList(),
+    );
+    if (chosen != null && mounted) {
+      final mulai = chosen['tanggal_mulai']?.toString();
+      if (mulai != null && mulai.length >= 10) {
+        setState(() => _jadwalTanggalStr = mulai.substring(0, 10));
+        await _loadJadwalTanggal();
       }
     }
   }
@@ -258,22 +366,35 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
     }
   }
 
-  Future<void> _openCreatePresensi() async {
-    if (_selectedMapel == null || _selectedRombel == null) return;
-    final namaMapel =
-        _selectedMapel!['nama_mapel']?.toString() ??
-        _selectedMapel!['mapel']?.toString() ??
+  Future<void> _openCreatePresensi({
+    dynamic idRombel,
+    String? namaRombel,
+    String? mapel,
+    String? tipeRombel,
+    String? initialDate,
+  }) async {
+    final targetRombelId = idRombel ?? _selectedRombel?['id'];
+    final targetRombelNama =
+        namaRombel ?? _selectedRombel?['nama_rombel']?.toString() ?? '-';
+    final targetMapel = mapel ??
+        _selectedMapel?['nama_mapel']?.toString() ??
+        _selectedMapel?['mapel']?.toString() ??
         '';
+    final targetTipe =
+        tipeRombel ?? _selectedRombel?['tipe_rombel']?.toString() ?? 'reguler';
+    if (targetRombelId == null || targetMapel.isEmpty) return;
+
     final range = _semesterDateRange();
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => _BuatPresensiScreen(
-          idRombel: _selectedRombel!['id'],
-          namaRombel: _selectedRombel!['nama_rombel']?.toString() ?? '-',
-          mapel: namaMapel,
-          tipeRombel: _selectedRombel!['tipe_rombel']?.toString() ?? 'reguler',
+          idRombel: targetRombelId,
+          namaRombel: targetRombelNama,
+          mapel: targetMapel,
+          tipeRombel: targetTipe,
           minDate: range.$1,
           maxDate: range.$2,
+          initialDate: initialDate,
           periodLabel: _periodik != null
               ? '${_periodik!['tahun_pelajaran'] ?? ''} • ${_periodik!['semester'] ?? ''}'
               : null,
@@ -283,6 +404,213 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
     if (changed == true) {
       _loadRekap();
     }
+  }
+
+  Widget _buildJadwalTanggalCard() {
+    final periode = _jadwalHariData?['periode'] is Map
+        ? Map<String, dynamic>.from(_jadwalHariData!['periode'] as Map)
+        : null;
+    final slots = (_jadwalHariData?['semua_jadwal_hari'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.95),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: AppTheme.primary.withValues(alpha: 0.2),
+        ),
+        boxShadow: AppTheme.softShadow(AppTheme.primary),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: AppTheme.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: const Icon(
+                  Icons.event_note_rounded,
+                  size: 16,
+                  color: AppTheme.primary,
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Jadwal Aktif per Tanggal',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.muted,
+                      ),
+                    ),
+                    Text(
+                      _formatTanggalId(_jadwalTanggalStr),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.ink,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_periodes.isNotEmpty)
+                InkWell(
+                  onTap: _pickPeriodeShortcut,
+                  borderRadius: BorderRadius.circular(9),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primary.withValues(alpha: 0.09),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: const Text(
+                      'Periode',
+                      style: TextStyle(
+                        fontSize: 9.8,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.primary,
+                      ),
+                    ),
+                  ),
+                ),
+              const SizedBox(width: 6),
+              InkWell(
+                onTap: _pickJadwalTanggal,
+                borderRadius: BorderRadius.circular(9),
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: const Icon(
+                    Icons.calendar_month_rounded,
+                    size: 15,
+                    color: AppTheme.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+            decoration: BoxDecoration(
+              color: periode != null
+                  ? const Color(0xFFECFDF5)
+                  : const Color(0xFFFFFBEB),
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(
+                color: periode != null
+                    ? AppTheme.emerald.withValues(alpha: 0.3)
+                    : const Color(0xFFFDE68A),
+              ),
+            ),
+            child: Text(
+              periode != null
+                  ? 'Periode ${periode['kode']} (${_formatPeriodeRange(periode)})'
+                  : 'Tidak ada periode jadwal aktif pada tanggal ini',
+              style: TextStyle(
+                fontSize: 9.8,
+                fontWeight: FontWeight.w700,
+                color: periode != null
+                    ? const Color(0xFF065F46)
+                    : const Color(0xFFB45309),
+              ),
+            ),
+          ),
+          if (_loadingJadwalHari)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Center(
+                child: SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            )
+          else if (slots.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'Tidak ada jam mengajar terjadwal untuk Anda pada tanggal ini.',
+                style: TextStyle(fontSize: 10, color: AppTheme.muted),
+              ),
+            )
+          else ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: slots.map((s) {
+                return InkWell(
+                  onTap: () => _openCreatePresensi(
+                    idRombel: s['id_rombel'],
+                    namaRombel: s['nama_rombel']?.toString(),
+                    mapel: s['nama_mapel']?.toString(),
+                    tipeRombel: s['tipe_rombel']?.toString() ?? 'reguler',
+                    initialDate: _jadwalTanggalStr,
+                  ),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0FDF4),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: AppTheme.emerald.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${s['nama_rombel']} • ${_formatJamLabel(s['jam_text']?.toString() ?? '')}',
+                          style: const TextStyle(
+                            fontSize: 10.2,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF065F46),
+                          ),
+                        ),
+                        Text(
+                          '${s['nama_mapel']} (${s['jam_waktu'] ?? '-'})',
+                          style: const TextStyle(
+                            fontSize: 9,
+                            color: AppTheme.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   Future<void> _openDetailSiswa(Map<String, dynamic> siswa) async {
@@ -354,6 +682,7 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(14, 12, 14, 86),
                   children: [
+                    _buildJadwalTanggalCard(),
                     Container(
                       padding: const EdgeInsets.all(13),
                       decoration: BoxDecoration(
@@ -1364,6 +1693,7 @@ class _BuatPresensiScreen extends ConsumerStatefulWidget {
     this.tipeRombel = 'reguler',
     required this.minDate,
     required this.maxDate,
+    this.initialDate,
     this.periodLabel,
   });
 
@@ -1373,6 +1703,7 @@ class _BuatPresensiScreen extends ConsumerStatefulWidget {
   final String tipeRombel;
   final String minDate;
   final String maxDate;
+  final String? initialDate;
   final String? periodLabel;
 
   @override
@@ -1381,9 +1712,18 @@ class _BuatPresensiScreen extends ConsumerStatefulWidget {
 }
 
 class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
+  late dynamic _activeIdRombel;
+  late String _activeNamaRombel;
+  late String _activeMapel;
+  late String _activeTipeRombel;
+
   String _selectedDateStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
   List<String> _tanggalAktif = [];
   Set<String> _tanggalAktifSet = {};
+  Map<String, Map<String, dynamic>> _tanggalAktifDetail = {};
+  Map<String, dynamic>? _activePeriode;
+  List<Map<String, dynamic>> _semuaJadwalHari = [];
+
   List<Map<String, dynamic>> _jpList = [];
   Map<String, dynamic>? _selectedJp;
   List<int> _manualJam = [1, 2];
@@ -1401,7 +1741,11 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
   @override
   void initState() {
     super.initState();
-    _initScreen();
+    _activeIdRombel = widget.idRombel;
+    _activeNamaRombel = widget.namaRombel;
+    _activeMapel = widget.mapel;
+    _activeTipeRombel = widget.tipeRombel;
+    _initScreen(preferredDate: widget.initialDate);
   }
 
   String _pickDefaultDate(List<String> activeDates) {
@@ -1417,7 +1761,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
     return latestPast ?? activeDates.first;
   }
 
-  Future<void> _initScreen() async {
+  Future<void> _initScreen({String? preferredDate}) async {
     setState(() {
       _loadingInit = true;
       _error = null;
@@ -1425,34 +1769,46 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
     try {
       final repo = ref.read(sismikRepositoryProvider);
       final results = await Future.wait([
-        repo.fetchTanggalAktifPresensi(
-          idRombel: widget.idRombel,
-          mapel: widget.mapel,
-          tipe: widget.tipeRombel,
+        repo.fetchTanggalAktifDetailedPresensi(
+          idRombel: _activeIdRombel,
+          mapel: _activeMapel,
+          tipe: _activeTipeRombel,
           min: widget.minDate,
           max: widget.maxDate,
         ),
         repo.fetchGuruSection(
           '/guru/presensi/siswa',
-          'sismik:guru:presensi_siswa:${widget.idRombel}:${widget.mapel}',
-          query: {'id_rombel': widget.idRombel, 'mapel': widget.mapel},
+          'sismik:guru:presensi_siswa:$_activeTipeRombel:$_activeIdRombel:$_activeMapel',
+          query: {
+            'id_rombel': _activeIdRombel,
+            'mapel': _activeMapel,
+            'tipe': _activeTipeRombel,
+          },
         ),
       ]);
 
-      final activeDates = List<String>.from(results[0] as List<String>)..sort();
+      final taRes = results[0] as ({
+        List<String> tanggal,
+        Map<String, Map<String, dynamic>> detail
+      });
+      final activeDates = List<String>.from(taRes.tanggal)..sort();
       final dynamic siswaRes = results[1];
       final siswaRaw = (siswaRes.data['siswa'] as List? ?? const [])
           .whereType<Map<String, dynamic>>()
           .toList();
 
-      final initialDate = _pickDefaultDate(activeDates);
+      final initialDate = (preferredDate != null && preferredDate.isNotEmpty)
+          ? preferredDate
+          : _pickDefaultDate(activeDates);
 
       if (!mounted) return;
       setState(() {
         _tanggalAktif = activeDates;
         _tanggalAktifSet = activeDates.toSet();
+        _tanggalAktifDetail = taRes.detail;
         _selectedDateStr = initialDate;
         _siswa = siswaRaw;
+        _statusByNisn.clear();
         for (final s in siswaRaw) {
           final nisn = s['nisn']?.toString() ?? '';
           if (nisn.isNotEmpty) {
@@ -1472,6 +1828,25 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
     }
   }
 
+  Future<void> _switchTargetJadwal(Map<String, dynamic> slot) async {
+    final newId = slot['id_rombel'];
+    final newNama = slot['nama_rombel']?.toString() ?? '-';
+    final newMapel = slot['nama_mapel']?.toString() ?? _activeMapel;
+    final newTipe = slot['tipe_rombel']?.toString() ?? 'reguler';
+    if (newId.toString() == _activeIdRombel.toString() &&
+        newTipe == _activeTipeRombel &&
+        newMapel == _activeMapel) {
+      return;
+    }
+    setState(() {
+      _activeIdRombel = newId;
+      _activeNamaRombel = newNama;
+      _activeMapel = newMapel;
+      _activeTipeRombel = newTipe;
+    });
+    await _initScreen(preferredDate: _selectedDateStr);
+  }
+
   String _currentJamCommaString() {
     if (_selectedJp != null) {
       final list = _selectedJp!['jam_list'] as List?;
@@ -1488,8 +1863,10 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
 
   String _currentJamDisplayText() {
     if (_selectedJp != null) {
-      return _selectedJp!['jam_text']?.toString() ??
-          'Jam ke-${_currentJamCommaString()}';
+      final raw = _selectedJp!['jam_text']?.toString() ?? '';
+      return raw.isNotEmpty
+          ? _formatJamLabel(raw)
+          : _formatJamLabel(_currentJamCommaString());
     }
     if (_manualJam.isNotEmpty) {
       final sorted = [..._manualJam]..sort();
@@ -1506,18 +1883,29 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
       _hasExistingRecord = false;
     });
     try {
-      final list = await ref
+      final res = await ref
           .read(sismikRepositoryProvider)
-          .fetchJpUntukTanggal(
-            idRombel: widget.idRombel,
-            mapel: widget.mapel,
-            tipe: widget.tipeRombel,
+          .fetchJadwalTanggalPresensi(
             tanggal: _selectedDateStr,
+            idRombel: _activeIdRombel,
+            mapel: _activeMapel,
+            tipe: _activeTipeRombel,
           );
+      final slotRombel = (res['slot_rombel'] as List? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
+      final semuaHari = (res['semua_jadwal_hari'] as List? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
+      final periodeRaw = res['periode'];
       if (!mounted) return;
       setState(() {
-        _jpList = list;
-        _selectedJp = list.isNotEmpty ? list.first : null;
+        _activePeriode = periodeRaw is Map
+            ? Map<String, dynamic>.from(periodeRaw)
+            : null;
+        _semuaJadwalHari = semuaHari;
+        _jpList = slotRombel;
+        _selectedJp = slotRombel.isNotEmpty ? slotRombel.first : null;
         _loadingJp = false;
       });
       await _loadExistingData();
@@ -1540,9 +1928,9 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
       final res = await ref
           .read(sismikRepositoryProvider)
           .fetchDataPresensiTanggal(
-            idRombel: widget.idRombel,
-            mapel: widget.mapel,
-            tipe: widget.tipeRombel,
+            idRombel: _activeIdRombel,
+            mapel: _activeMapel,
+            tipe: _activeTipeRombel,
             tanggal: _selectedDateStr,
             jam: jamStr,
           );
@@ -1556,8 +1944,17 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
             final sid = s['id']?.toString() ?? '';
             final nisn = s['nisn']?.toString() ?? '';
             final rec = raw[sid] ?? raw[nisn];
-            if (rec is Map && rec['presensi'] != null) {
-              _statusByNisn[nisn] = rec['presensi'].toString();
+            final code = (rec is Map
+                    ? rec['presensi']?.toString()
+                    : rec?.toString())
+                ?.trim()
+                .toUpperCase();
+            if (nisn.isNotEmpty) {
+              _statusByNisn[nisn] =
+                  (code != null &&
+                          ['H', 'D', 'I', 'S', 'A', 'B'].contains(code))
+                      ? code
+                      : 'H';
             }
           }
         } else {
@@ -1584,19 +1981,27 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
       context: context,
       title: 'Pilih Tanggal Jadwal Aktif',
       subtitle:
-          '${widget.mapel} • ${widget.namaRombel} (${ordered.length} pertemuan)',
+          '$_activeMapel • $_activeNamaRombel (${ordered.length} pertemuan)',
       headerIcon: Icons.event_available_rounded,
       accentColor: AppTheme.emerald,
       currentValue: _selectedDateStr,
       options: ordered.map((d) {
         final isToday = d == todayStr;
         final isFuture = d.compareTo(todayStr) > 0;
+        final info = _tanggalAktifDetail[d];
+        final jamTxt = info?['jam_text']?.toString() ?? '';
+        final jamWaktu = info?['jam_waktu']?.toString() ?? '';
+        final kode = info?['kode']?.toString() ?? '';
+        final parts = <String>[
+          if (jamTxt.isNotEmpty)
+            '${_formatJamLabel(jamTxt)}${jamWaktu.isNotEmpty ? ' ($jamWaktu)' : ''}',
+          if (kode.isNotEmpty) 'Periode $kode',
+          if (isToday) 'Hari Ini' else if (isFuture) 'Mendatang',
+        ];
         return AuroraPickerOption<String>(
           value: d,
           label: _formatTanggalId(d),
-          subtitle: isToday
-              ? '$d • Hari Ini'
-              : (isFuture ? '$d • Jadwal Mendatang' : '$d • Pertemuan Terjadwal'),
+          subtitle: parts.isNotEmpty ? parts.join(' • ') : d,
           icon: isToday ? Icons.today_rounded : Icons.calendar_today_rounded,
           accentColor: isToday
               ? const Color(0xFF059669)
@@ -1831,8 +2236,8 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
       }).toList();
 
       final result = await ref.read(sismikRepositoryProvider).submitPresensi(
-            mataPelajaran: widget.mapel,
-            idRombel: widget.idRombel,
+            mataPelajaran: _activeMapel,
+            idRombel: _activeIdRombel,
             jamKe: jamKe,
             tanggal: _selectedDateStr,
             data: data,
@@ -1878,7 +2283,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
 
     return Scaffold(
       appBar: AuroraGlassAppBar(
-        title: '${widget.mapel} • ${widget.namaRombel}',
+        title: '$_activeMapel • $_activeNamaRombel',
         subtitle: widget.periodLabel ?? 'Catat Kehadiran Pertemuan',
         gradient: AppTheme.sismikGradient,
         actions: [
@@ -2173,6 +2578,117 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                                 ),
                               ],
                             ),
+                            const SizedBox(height: 9),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _activePeriode != null
+                                    ? const Color(0xFFECFDF5)
+                                    : const Color(0xFFFFFBEB),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: _activePeriode != null
+                                      ? AppTheme.emerald.withValues(alpha: 0.3)
+                                      : const Color(0xFFFDE68A),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    _activePeriode != null
+                                        ? Icons.verified_rounded
+                                        : Icons.info_outline_rounded,
+                                    size: 14,
+                                    color: _activePeriode != null
+                                        ? AppTheme.emerald
+                                        : const Color(0xFFD97706),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      _activePeriode != null
+                                          ? 'Periode Aktif: ${_activePeriode!['kode']} (${_formatPeriodeRange(_activePeriode!)})'
+                                          : 'Tanggal ini di luar rentang periode jadwal aktif',
+                                      style: TextStyle(
+                                        fontSize: 9.8,
+                                        fontWeight: FontWeight.w700,
+                                        color: _activePeriode != null
+                                            ? const Color(0xFF065F46)
+                                            : const Color(0xFFB45309),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (_semuaJadwalHari.isNotEmpty) ...[
+                              const SizedBox(height: 9),
+                              Text(
+                                'Rombel Terjadwal (${_formatTanggalId(_selectedDateStr)})',
+                                style: const TextStyle(
+                                  fontSize: 9.8,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.muted,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: _semuaJadwalHari.map((slot) {
+                                    final isCur = slot['id_rombel']
+                                                .toString() ==
+                                            _activeIdRombel.toString() &&
+                                        (slot['tipe_rombel']?.toString() ??
+                                                'reguler') ==
+                                            _activeTipeRombel &&
+                                        slot['nama_mapel']?.toString() ==
+                                            _activeMapel;
+                                    final jt = _formatJamLabel(
+                                      slot['jam_text']?.toString() ?? '',
+                                    );
+                                    return Padding(
+                                      padding: const EdgeInsets.only(right: 6),
+                                      child: InkWell(
+                                        onTap: () => _switchTargetJadwal(slot),
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 9,
+                                            vertical: 5,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: isCur
+                                                ? AppTheme.primary
+                                                : const Color(0xFFF8FAFC),
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                            border: Border.all(
+                                              color: isCur
+                                                  ? AppTheme.primary
+                                                  : AppTheme.cardBorder,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            '${slot['nama_rombel']} • $jt',
+                                            style: TextStyle(
+                                              fontSize: 9.8,
+                                              fontWeight: FontWeight.w700,
+                                              color: isCur
+                                                  ? Colors.white
+                                                  : AppTheme.ink,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 11),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2260,8 +2776,10 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               Text(
-                                                b['jam_text']?.toString() ??
-                                                    '-',
+                                                _formatJamLabel(
+                                                  b['jam_text']?.toString() ??
+                                                      '-',
+                                                ),
                                                 style: TextStyle(
                                                   fontSize: 11.2,
                                                   fontWeight: FontWeight.w800,
