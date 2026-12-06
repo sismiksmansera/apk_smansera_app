@@ -11,10 +11,10 @@ class GuruCptpRppScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return DefaultTabController(
+    return const DefaultTabController(
       length: 3,
       child: Scaffold(
-        appBar: const AuroraGlassAppBar(
+        appBar: AuroraGlassAppBar(
           title: 'CP - TP & RPP',
           subtitle: 'Capaian, tujuan & rencana ajar',
           gradient: AppTheme.sismikGradient,
@@ -32,7 +32,7 @@ class GuruCptpRppScreen extends ConsumerWidget {
             ],
           ),
         ),
-        body: const TabBarView(
+        body: TabBarView(
           children: [
             _GuruListTab(
               endpoint: '/guru/cptp',

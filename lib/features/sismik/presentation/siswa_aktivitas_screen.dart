@@ -11,10 +11,10 @@ class SiswaAktivitasScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return DefaultTabController(
+    return const DefaultTabController(
       length: 6,
       child: Scaffold(
-        appBar: const AuroraGlassAppBar(
+        appBar: AuroraGlassAppBar(
           title: 'Aktivitas & Pembinaan Siswa',
           subtitle: 'Mapel, prestasi, ekskul & BK',
           gradient: AppTheme.sismikGradient,
@@ -36,7 +36,7 @@ class SiswaAktivitasScreen extends ConsumerWidget {
             ],
           ),
         ),
-        body: const TabBarView(
+        body: TabBarView(
           children: [
             _SimpleApiListTab(
               endpoint: '/siswa/mapel',
