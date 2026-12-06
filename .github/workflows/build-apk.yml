@@ -36,6 +36,7 @@ jobs:
           cp /tmp/flutter_wrap/android/gradle.properties android/gradle.properties
           cp /tmp/flutter_wrap/android/app/build.gradle.kts android/app/build.gradle.kts
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle.kts
+          cp -rn /tmp/flutter_wrap/android/app/src/main/res/* android/app/src/main/res/
           cp /tmp/flutter_wrap/android/gradlew android/gradlew
           chmod +x android/gradlew
 
