@@ -1,11 +1,10 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/connectivity_service.dart';
 import '../../../core/sync/offline_repository.dart';
+import '../../../core/utils/local_file_helper.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../sismik/data/sismik_repository.dart';
 
@@ -115,15 +114,11 @@ class PustakaRepository {
 
   // ==================== DIGITAL PDF READER ====================
 
-  Future<File> getOrDownloadPdf(int assetId) async {
-    final dir = await getApplicationDocumentsDirectory();
-    final pdfDir = Directory(p.join(dir.path, 'pustaka_ebooks'));
-    if (!await pdfDir.exists()) {
-      await pdfDir.create(recursive: true);
-    }
-    final file = File(p.join(pdfDir.path, 'asset_$assetId.pdf'));
-    if (await file.exists() && await file.length() > 0) {
-      return file;
+  Future<String?> getOrDownloadPdfPath(int assetId) async {
+    if (kIsWeb) return null;
+    final path = await resolveCachePath('pustaka_ebooks', 'asset_$assetId.pdf');
+    if (path != null && await cachedFileExists(path)) {
+      return path;
     }
 
     final online = await connectivity.isOnline();
@@ -131,8 +126,10 @@ class PustakaRepository {
       throw Exception('E-book belum diunduh dan perangkat sedang offline.');
     }
 
-    await clients.pustaka.download('/digital/$assetId/stream', file.path);
-    return file;
+    if (path != null) {
+      await clients.pustaka.download('/digital/$assetId/stream', path);
+    }
+    return path;
   }
 
   Future<void> syncReadingProgress({

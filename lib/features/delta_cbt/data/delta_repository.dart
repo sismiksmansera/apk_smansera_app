@@ -1,15 +1,14 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/connectivity_service.dart';
 import '../../../core/sync/offline_repository.dart';
 import '../../../core/sync/sync_engine.dart';
+import '../../../core/utils/local_file_helper.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../sismik/data/sismik_repository.dart';
 
@@ -91,13 +90,8 @@ class DeltaRepository {
   }
 
   Future<void> _prefetchQuestionImages(List<dynamic> questions) async {
+    if (kIsWeb) return;
     try {
-      final dir = await getApplicationDocumentsDirectory();
-      final imgDir = Directory(p.join(dir.path, 'delta_exam_images'));
-      if (!await imgDir.exists()) {
-        await imgDir.create(recursive: true);
-      }
-
       final imgRegex = RegExp(r'''src=["']([^"']+)["']''', caseSensitive: false);
       final urls = <String>{};
 
@@ -121,10 +115,10 @@ class DeltaRepository {
 
       for (final url in urls) {
         final fileName = url.hashCode.toUnsigned(32).toRadixString(16);
-        final file = File(p.join(imgDir.path, fileName));
-        if (!await file.exists()) {
+        final path = await resolveCachePath('delta_exam_images', fileName);
+        if (path != null && !(await cachedFileExists(path))) {
           try {
-            await clients.delta.download(url, file.path);
+            await clients.delta.download(url, path);
           } catch (_) {}
         }
       }
@@ -291,11 +285,12 @@ class DeltaRepository {
   }
 
   Future<Map<String, dynamic>> uploadOmrScan({
-    required String imagePath,
+    required Uint8List bytes,
+    required String filename,
     int? sessionId,
   }) async {
     final formData = FormData.fromMap({
-      'files': await MultipartFile.fromFile(imagePath, filename: p.basename(imagePath)),
+      'files': MultipartFile.fromBytes(bytes, filename: filename),
       if (sessionId != null) 'session_id': sessionId,
     });
     final resp = await clients.delta.post<Map<String, dynamic>>(

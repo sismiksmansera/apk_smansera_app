@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -14,6 +14,7 @@ class TeacherOmrScanScreen extends ConsumerStatefulWidget {
 class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen> {
   final _picker = ImagePicker();
   XFile? _selectedImage;
+  Uint8List? _imageBytes;
   bool _uploading = false;
   Map<String, dynamic>? _result;
   String? _error;
@@ -21,8 +22,10 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen> {
   Future<void> _pick(ImageSource source) async {
     final file = await _picker.pickImage(source: source, imageQuality: 90);
     if (file != null) {
+      final bytes = await file.readAsBytes();
       setState(() {
         _selectedImage = file;
+        _imageBytes = bytes;
         _result = null;
         _error = null;
       });
@@ -30,15 +33,16 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen> {
   }
 
   Future<void> _upload() async {
-    if (_selectedImage == null) return;
+    if (_selectedImage == null || _imageBytes == null) return;
     setState(() {
       _uploading = true;
       _error = null;
     });
     try {
-      final res = await ref
-          .read(deltaRepositoryProvider)
-          .uploadOmrScan(imagePath: _selectedImage!.path);
+      final res = await ref.read(deltaRepositoryProvider).uploadOmrScan(
+            bytes: _imageBytes!,
+            filename: _selectedImage!.name,
+          );
       setState(() {
         _result = res;
         _uploading = false;
@@ -78,11 +82,11 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen> {
             ],
           ),
           const SizedBox(height: 16),
-          if (_selectedImage != null) ...[
+          if (_imageBytes != null) ...[
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: Image.file(
-                File(_selectedImage!.path),
+              child: Image.memory(
+                _imageBytes!,
                 height: 240,
                 fit: BoxFit.cover,
               ),

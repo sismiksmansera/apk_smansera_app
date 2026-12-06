@@ -1,15 +1,12 @@
-import 'dart:io';
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'connection/connection.dart';
 import 'tables.dart';
 
 part 'app_database.g.dart';
 
 @DriftDatabase(tables: [SyncQueueItems, LocalCacheEntries])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(_openConnection());
+  AppDatabase() : super(openConnection());
 
   AppDatabase.forTesting(super.executor);
 
@@ -105,12 +102,4 @@ class AppDatabase extends _$AppDatabase {
     await delete(syncQueueItems).go();
     await delete(localCacheEntries).go();
   }
-}
-
-LazyDatabase _openConnection() {
-  return LazyDatabase(() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dir.path, 'smansera_offline.sqlite'));
-    return NativeDatabase.createInBackground(file);
-  });
 }

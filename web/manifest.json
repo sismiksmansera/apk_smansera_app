@@ -1,0 +1,10 @@
+{
+    "name": "Smansera App",
+    "short_name": "Smansera",
+    "start_url": ".",
+    "display": "standalone",
+    "background_color": "#0F4C81",
+    "theme_color": "#0F4C81",
+    "description": "Aplikasi resmi SMAN 1 Seputih Raman: SISMIK, Delta CBT, Pustaka.",
+    "orientation": "portrait-primary"
+}

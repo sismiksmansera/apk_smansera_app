@@ -1,7 +1,8 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdfrx/pdfrx.dart';
+import '../../../core/config/api_config.dart';
 import '../data/pustaka_repository.dart';
 
 class EbookReaderScreen extends ConsumerStatefulWidget {
@@ -20,7 +21,7 @@ class EbookReaderScreen extends ConsumerStatefulWidget {
 
 class _EbookReaderScreenState extends ConsumerState<EbookReaderScreen> {
   final _pdfController = PdfViewerController();
-  File? _pdfFile;
+  String? _pdfPath;
   String? _error;
   bool _loading = true;
   int _currentPage = 1;
@@ -33,11 +34,16 @@ class _EbookReaderScreenState extends ConsumerState<EbookReaderScreen> {
   }
 
   Future<void> _prepareFile() async {
+    if (kIsWeb) {
+      setState(() => _loading = false);
+      return;
+    }
     try {
-      final file = await ref.read(pustakaRepositoryProvider).getOrDownloadPdf(widget.assetId);
+      final path =
+          await ref.read(pustakaRepositoryProvider).getOrDownloadPdfPath(widget.assetId);
       if (mounted) {
         setState(() {
-          _pdfFile = file;
+          _pdfPath = path;
           _loading = false;
         });
       }
@@ -84,21 +90,39 @@ class _EbookReaderScreenState extends ConsumerState<EbookReaderScreen> {
                     child: Text(_error!, textAlign: TextAlign.center),
                   ),
                 )
-              : PdfViewer.file(
-                  _pdfFile!.path,
-                  controller: _pdfController,
-                  params: PdfViewerParams(
-                    onPageChanged: (pageNumber) {
-                      final page = pageNumber ?? 1;
-                      final total = _pdfController.pageCount;
-                      setState(() {
-                        _currentPage = page;
-                        _totalPages = total;
-                      });
-                      _syncProgress(page, total);
-                    },
-                  ),
-                ),
+              : kIsWeb
+                  ? PdfViewer.uri(
+                      Uri.parse(
+                        '${ApiConfig.pustakaBaseUrl}/digital/${widget.assetId}/stream',
+                      ),
+                      controller: _pdfController,
+                      params: PdfViewerParams(
+                        onPageChanged: (pageNumber) {
+                          final page = pageNumber ?? 1;
+                          final total = _pdfController.pageCount;
+                          setState(() {
+                            _currentPage = page;
+                            _totalPages = total;
+                          });
+                          _syncProgress(page, total);
+                        },
+                      ),
+                    )
+                  : PdfViewer.file(
+                      _pdfPath!,
+                      controller: _pdfController,
+                      params: PdfViewerParams(
+                        onPageChanged: (pageNumber) {
+                          final page = pageNumber ?? 1;
+                          final total = _pdfController.pageCount;
+                          setState(() {
+                            _currentPage = page;
+                            _totalPages = total;
+                          });
+                          _syncProgress(page, total);
+                        },
+                      ),
+                    ),
     );
   }
 }
