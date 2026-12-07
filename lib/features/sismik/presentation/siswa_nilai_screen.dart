@@ -15,11 +15,36 @@ class SiswaNilaiScreen extends ConsumerStatefulWidget {
 
 class _SiswaNilaiScreenState extends ConsumerState<SiswaNilaiScreen> {
   Future<CachedResult<Map<String, dynamic>>>? _future;
+  final Set<String> _expandedBlocks = <String>{};
+
+  static const _allBlockKeys = ['proses', 'praktik', 'akb', 'asesmen'];
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  void _toggleBlock(String key) {
+    setState(() {
+      if (_expandedBlocks.contains(key)) {
+        _expandedBlocks.remove(key);
+      } else {
+        _expandedBlocks.add(key);
+      }
+    });
+  }
+
+  void _toggleAllBlocks() {
+    setState(() {
+      if (_expandedBlocks.length == _allBlockKeys.length) {
+        _expandedBlocks.clear();
+      } else {
+        _expandedBlocks
+          ..clear()
+          ..addAll(_allBlockKeys);
+      }
+    });
   }
 
   void _load() {
@@ -177,299 +202,349 @@ class _SiswaNilaiScreenState extends ConsumerState<SiswaNilaiScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-
-                  // 1. Nilai Proses Mata Pelajaran
+                  const SizedBox(height: 14),
                   ModernSectionHeader(
-                    title: 'Nilai Proses Mata Pelajaran',
-                    subtitle: 'Ketuk kartu mapel untuk melihat riwayat penilaian',
+                    title: 'Jenis Penilaian',
+                    subtitle: 'Ketuk setiap blok untuk buka/tutup rincian',
                     accentColor: AppTheme.primary,
-                    trailing: _SectionCountPill(
-                      text: '${perMapel.length} Mapel',
-                      color: AppTheme.primary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  if (perMapel.isEmpty)
-                    const EmptyModernState(
-                      icon: Icons.assignment_outlined,
-                      title: 'Belum Ada Nilai Proses',
-                      subtitle:
-                          'Nilai harian/proses pada periode aktif belum tersedia.',
-                      color: AppTheme.primary,
-                    )
-                  else
-                    ...perMapel.map((item) {
-                      final mapel = item['mapel']?.toString() ?? '-';
-                      final tot = safeJsonInt(item['total_nilai']);
-                      final avg = safeJsonDouble(item['rata_rata']);
-                      final hi = safeJsonDouble(item['tertinggi']);
-                      final lo = safeJsonDouble(item['terendah']);
-                      final kompetenMapel = item['status'] == 'kompeten';
-                      final sc = _scoreColor(avg);
-
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 9),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(15),
-                          border: Border.all(
-                            color: sc.withValues(alpha: 0.24),
-                          ),
-                          boxShadow: AppTheme.softShadow(sc),
+                    trailing: InkWell(
+                      onTap: _toggleAllBlocks,
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
                         ),
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(15),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => _SiswaNilaiMapelDetailScreen(
-                                  mapelData: item,
-                                  periodik: periodik,
-                                ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.primary.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: AppTheme.primary.withValues(alpha: 0.22),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _expandedBlocks.length == _allBlockKeys.length
+                                  ? Icons.unfold_less_rounded
+                                  : Icons.unfold_more_rounded,
+                              size: 14,
+                              color: AppTheme.primary,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              _expandedBlocks.length == _allBlockKeys.length
+                                  ? 'Tutup Semua'
+                                  : 'Buka Semua',
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.primary,
                               ),
                             ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // 1. Blok Nilai Proses Mata Pelajaran
+                  _CollapsibleNilaiBlock(
+                    title: 'Nilai Proses Mata Pelajaran',
+                    subtitle: 'Ketuk kartu mapel untuk riwayat penilaian',
+                    badgeText: '${perMapel.length} Mapel',
+                    icon: Icons.menu_book_rounded,
+                    accentColor: AppTheme.primary,
+                    expanded: _expandedBlocks.contains('proses'),
+                    onToggle: () => _toggleBlock('proses'),
+                    children: perMapel.isEmpty
+                        ? const [
+                            _SmallEmptyCard(
+                              text:
+                                  'Belum ada nilai harian/proses pada periode aktif.',
+                            ),
+                          ]
+                        : perMapel.map((item) {
+                            final mapel = item['mapel']?.toString() ?? '-';
+                            final tot = safeJsonInt(item['total_nilai']);
+                            final avg = safeJsonDouble(item['rata_rata']);
+                            final hi = safeJsonDouble(item['tertinggi']);
+                            final lo = safeJsonDouble(item['terendah']);
+                            final kompetenMapel = item['status'] == 'kompeten';
+                            final sc = _scoreColor(avg);
+
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              decoration: BoxDecoration(
+                                color: AppTheme.surface,
+                                borderRadius: BorderRadius.circular(13),
+                                border: Border.all(
+                                  color: sc.withValues(alpha: 0.24),
+                                ),
+                              ),
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(13),
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          _SiswaNilaiMapelDetailScreen(
+                                        mapelData: item,
+                                        periodik: periodik,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(11),
+                                    child: Row(
                                       children: [
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
                                                 mapel,
                                                 style: const TextStyle(
                                                   fontWeight: FontWeight.w800,
-                                                  fontSize: 13,
+                                                  fontSize: 12.6,
                                                   color: AppTheme.ink,
                                                 ),
                                               ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Wrap(
-                                          spacing: 6,
-                                          runSpacing: 4,
-                                          children: [
-                                            _StatusBadge(
-                                              text: kompetenMapel
-                                                  ? 'Kompeten'
-                                                  : 'Perlu Perbaikan',
-                                              color: kompetenMapel
-                                                  ? AppTheme.emerald
-                                                  : AppTheme.accentAmber,
-                                            ),
-                                            Text(
-                                              '$tot Nilai · ↑${hi.toStringAsFixed(0)} · ↓${lo.toStringAsFixed(0)}',
-                                              style: const TextStyle(
-                                                fontSize: 10.5,
-                                                color: AppTheme.muted,
-                                                fontWeight: FontWeight.w600,
+                                              const SizedBox(height: 4),
+                                              Wrap(
+                                                spacing: 6,
+                                                runSpacing: 4,
+                                                children: [
+                                                  _StatusBadge(
+                                                    text: kompetenMapel
+                                                        ? 'Kompeten'
+                                                        : 'Perlu Perbaikan',
+                                                    color: kompetenMapel
+                                                        ? AppTheme.emerald
+                                                        : AppTheme.accentAmber,
+                                                  ),
+                                                  Text(
+                                                    '$tot Nilai · ↑${hi.toStringAsFixed(0)} · ↓${lo.toStringAsFixed(0)}',
+                                                    style: const TextStyle(
+                                                      fontSize: 10.2,
+                                                      color: AppTheme.muted,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 6,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: sc.withValues(alpha: 0.12),
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                          ),
+                                          child: Text(
+                                            avg.toStringAsFixed(1),
+                                            style: TextStyle(
+                                              fontSize: 13.8,
+                                              fontWeight: FontWeight.w800,
+                                              color: sc,
                                             ),
-                                          ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        const Icon(
+                                          Icons.chevron_right_rounded,
+                                          size: 18,
+                                          color: AppTheme.muted,
                                         ),
                                       ],
                                     ),
                                   ),
-                                  const SizedBox(width: 10),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 11,
-                                      vertical: 7,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: sc.withValues(alpha: 0.12),
-                                      borderRadius: BorderRadius.circular(11),
-                                    ),
-                                    child: Text(
-                                      avg.toStringAsFixed(1),
-                                      style: TextStyle(
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: sc,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  const Icon(
-                                    Icons.chevron_right_rounded,
-                                    color: AppTheme.muted,
-                                  ),
-                                ],
+                                ),
                               ),
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
+                            );
+                          }).toList(),
+                  ),
 
-                  // 2. Penilaian Praktik
-                  const SizedBox(height: 14),
-                  ModernSectionHeader(
+                  // 2. Blok Penilaian Praktik
+                  _CollapsibleNilaiBlock(
                     title: 'Penilaian Praktik',
                     subtitle: 'Instrumen & rubrik penilaian praktik guru',
+                    badgeText: '${praktik.length} Instrumen',
+                    icon: Icons.fact_check_rounded,
                     accentColor: AppTheme.indigo,
-                    trailing: _SectionCountPill(
-                      text: '${praktik.length} Instrumen',
-                      color: AppTheme.indigo,
-                    ),
+                    expanded: _expandedBlocks.contains('praktik'),
+                    onToggle: () => _toggleBlock('praktik'),
+                    children: praktik.isEmpty
+                        ? const [
+                            _SmallEmptyCard(
+                              text:
+                                  'Belum ada penilaian praktik pada periode ini.',
+                            ),
+                          ]
+                        : praktik
+                            .asMap()
+                            .entries
+                            .map(
+                              (e) => _PraktikInstrumenCard(
+                                ins: e.value,
+                                initiallyExpanded: e.key == 0,
+                              ),
+                            )
+                            .toList(),
                   ),
-                  const SizedBox(height: 8),
-                  if (praktik.isEmpty)
-                    const _SmallEmptyCard(
-                      text: 'Belum ada penilaian praktik pada periode ini.',
-                    )
-                  else
-                    ...praktik.asMap().entries.map(
-                          (e) => _PraktikInstrumenCard(
-                            ins: e.value,
-                            initiallyExpanded: e.key == 0,
-                          ),
-                        ),
 
-                  // 3. Nilai Asesmen Kompetensi Berkelanjutan (AKB)
-                  const SizedBox(height: 14),
-                  ModernSectionHeader(
+                  // 3. Blok Nilai Asesmen Kompetensi Berkelanjutan (AKB)
+                  _CollapsibleNilaiBlock(
                     title: 'Asesmen Kompetensi Berkelanjutan',
                     subtitle: 'Progres ketuntasan sesi & percobaan CBT',
+                    badgeText: '$akbTuntas/$akbTotalSesi Tuntas',
+                    icon: Icons.layers_rounded,
                     accentColor: AppTheme.secondary,
-                    trailing: _SectionCountPill(
-                      text: '$akbTuntas/$akbTotalSesi Tuntas',
-                      color: AppTheme.secondary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  if (akbByMapel.isEmpty)
-                    const _SmallEmptyCard(
-                      text: 'Belum ada asesmen kompetensi berkelanjutan pada periode ini.',
-                    )
-                  else
-                    ...akbByMapel.asMap().entries.map(
-                          (e) => _AkbMapelCard(
-                            mapelData: e.value,
-                            initiallyExpanded: e.key == 0,
-                          ),
-                        ),
-
-                  // 4. Nilai Asesmen Sekolah
-                  const SizedBox(height: 14),
-                  ModernSectionHeader(
-                    title: 'Nilai Asesmen Sekolah',
-                    subtitle: 'Hasil asesmen sumatif / ASTS / ASAS semester aktif',
-                    accentColor: AppTheme.emerald,
-                    trailing: _SectionCountPill(
-                      text: '${asesmenSekolah.length} Mapel',
-                      color: AppTheme.emerald,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  if (asesmenSekolah.isEmpty)
-                    const _SmallEmptyCard(
-                      text: 'Belum ada nilai asesmen sekolah untuk periode ini.',
-                    )
-                  else
-                    ...asesmenSekolah.map((group) {
-                      final mapel = group['mata_pelajaran']?.toString() ?? '-';
-                      final rows = safeJsonMapList(group['asesmen']);
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 9),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(15),
-                          border: Border.all(color: AppTheme.cardBorder),
-                          boxShadow: AppTheme.softShadow(),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    mapel,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 13,
-                                      color: AppTheme.ink,
-                                    ),
-                                  ),
-                                ),
-                                Text(
-                                  '${rows.length} asesmen',
-                                  style: const TextStyle(
-                                    fontSize: 10.5,
-                                    color: AppTheme.muted,
-                                  ),
-                                ),
-                              ],
+                    expanded: _expandedBlocks.contains('akb'),
+                    onToggle: () => _toggleBlock('akb'),
+                    children: akbByMapel.isEmpty
+                        ? const [
+                            _SmallEmptyCard(
+                              text:
+                                  'Belum ada asesmen kompetensi berkelanjutan pada periode ini.',
                             ),
-                            const Divider(height: 14),
-                            ...rows.map((r) {
-                              final val = safeJsonDouble(r['nilai']);
-                              final c = _scoreColor(val);
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 6),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+                          ]
+                        : akbByMapel
+                            .asMap()
+                            .entries
+                            .map(
+                              (e) => _AkbMapelCard(
+                                mapelData: e.value,
+                                initiallyExpanded: e.key == 0,
+                              ),
+                            )
+                            .toList(),
+                  ),
+
+                  // 4. Blok Nilai Asesmen Sekolah
+                  _CollapsibleNilaiBlock(
+                    title: 'Nilai Asesmen Sekolah',
+                    subtitle: 'Hasil sumatif / ASTS / ASAS semester aktif',
+                    badgeText: '${asesmenSekolah.length} Mapel',
+                    icon: Icons.school_rounded,
+                    accentColor: AppTheme.emerald,
+                    expanded: _expandedBlocks.contains('asesmen'),
+                    onToggle: () => _toggleBlock('asesmen'),
+                    children: asesmenSekolah.isEmpty
+                        ? const [
+                            _SmallEmptyCard(
+                              text:
+                                  'Belum ada nilai asesmen sekolah untuk periode ini.',
+                            ),
+                          ]
+                        : asesmenSekolah.map((group) {
+                            final mapel =
+                                group['mata_pelajaran']?.toString() ?? '-';
+                            final rows = safeJsonMapList(group['asesmen']);
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.all(11),
+                              decoration: BoxDecoration(
+                                color: AppTheme.surface,
+                                borderRadius: BorderRadius.circular(13),
+                                border: Border.all(color: AppTheme.cardBorder),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          mapel,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 12.6,
+                                            color: AppTheme.ink,
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        '${rows.length} asesmen',
+                                        style: const TextStyle(
+                                          fontSize: 10.2,
+                                          color: AppTheme.muted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const Divider(height: 12),
+                                  ...rows.map((r) {
+                                    final val = safeJsonDouble(r['nilai']);
+                                    final c = _scoreColor(val);
+                                    return Padding(
+                                      padding: const EdgeInsets.only(bottom: 5),
+                                      child: Row(
                                         children: [
-                                          Text(
-                                            r['jenis_asesmen']?.toString() ??
-                                                '-',
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
-                                              color: AppTheme.ink,
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  r['jenis_asesmen']
+                                                          ?.toString() ??
+                                                      '-',
+                                                  style: const TextStyle(
+                                                    fontSize: 11.8,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: AppTheme.ink,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  '${r['semester'] ?? ''} · ${r['tahun_pelajaran'] ?? ''}',
+                                                  style: const TextStyle(
+                                                    fontSize: 10,
+                                                    color: AppTheme.muted,
+                                                  ),
+                                                ),
+                                              ],
                                             ),
                                           ),
-                                          Text(
-                                            '${r['semester'] ?? ''} · ${r['tahun_pelajaran'] ?? ''}',
-                                            style: const TextStyle(
-                                              fontSize: 10.2,
-                                              color: AppTheme.muted,
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 9,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: c.withValues(alpha: 0.12),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              val.toStringAsFixed(1),
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 12.5,
+                                                color: c,
+                                              ),
                                             ),
                                           ),
                                         ],
                                       ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: c.withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(9),
-                                      ),
-                                      child: Text(
-                                        val.toStringAsFixed(1),
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 13,
-                                          color: c,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }),
-                          ],
-                        ),
-                      );
-                    }),
+                                    );
+                                  }),
+                                ],
+                              ),
+                            );
+                          }).toList(),
+                  ),
                 ],
               ),
             );
@@ -740,6 +815,119 @@ class _CompactNilaiKpi extends StatelessWidget {
               color: AppTheme.muted,
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CollapsibleNilaiBlock extends StatelessWidget {
+  const _CollapsibleNilaiBlock({
+    required this.title,
+    required this.subtitle,
+    required this.badgeText,
+    required this.icon,
+    required this.accentColor,
+    required this.expanded,
+    required this.onToggle,
+    required this.children,
+  });
+
+  final String title;
+  final String subtitle;
+  final String badgeText;
+  final IconData icon;
+  final Color accentColor;
+  final bool expanded;
+  final VoidCallback onToggle;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 11),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: expanded
+              ? accentColor.withValues(alpha: 0.35)
+              : AppTheme.cardBorder,
+        ),
+        boxShadow: AppTheme.softShadow(expanded ? accentColor : null),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onToggle,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 11,
+                ),
+                decoration: BoxDecoration(
+                  color: expanded
+                      ? accentColor.withValues(alpha: 0.06)
+                      : Colors.white,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(icon, size: 18, color: accentColor),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                              color: AppTheme.ink,
+                            ),
+                          ),
+                          Text(
+                            subtitle,
+                            style: const TextStyle(
+                              fontSize: 10.2,
+                              color: AppTheme.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    _SectionCountPill(text: badgeText, color: accentColor),
+                    const SizedBox(width: 4),
+                    Icon(
+                      expanded
+                          ? Icons.expand_less_rounded
+                          : Icons.expand_more_rounded,
+                      color: accentColor,
+                      size: 20,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (expanded) ...[
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(11, 10, 11, 6),
+              child: Column(children: children),
+            ),
+          ],
         ],
       ),
     );
