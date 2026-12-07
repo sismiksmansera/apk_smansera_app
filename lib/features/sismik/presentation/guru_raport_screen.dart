@@ -4,6 +4,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/modern_widgets.dart';
 import '../data/sismik_repository.dart';
 import 'guru_penilaian_modals.dart';
+import 'guru_raport_modals.dart';
 
 class GuruRaportScreen extends ConsumerStatefulWidget {
   const GuruRaportScreen({super.key});
@@ -739,8 +740,16 @@ class _GuruRaportScreenState extends ConsumerState<GuruRaportScreen> {
                       padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
                       children: [
                         _buildSelectorCard(),
-                        if (_selectedRombels.isNotEmpty) ...[
+                        if (_selectedMapel != null &&
+                            _selectedRombels.isNotEmpty) ...[
                           const SizedBox(height: 12),
+                          KompetensiRaportPanel(
+                            idMapel: _selectedMapel!['id'],
+                            mapelName:
+                                _selectedMapel!['nama_mapel']?.toString() ?? '',
+                            selectedRombels: _selectedRombels,
+                            includeCrossTeacher: _includeCrossTeacher,
+                          ),
                           if (_allFinalized) _buildFinalizedBanner(),
                           if (!_allFinalized && _draftUpdatedAt != null)
                             _buildDraftBanner(),
@@ -1434,6 +1443,42 @@ class _GuruRaportScreenState extends ConsumerState<GuruRaportScreen> {
                 ],
               ),
             ),
+          Container(
+            decoration: const BoxDecoration(
+              color: Color(0xFFF8FAFC),
+              border: Border(top: BorderSide(color: AppTheme.cardBorder)),
+            ),
+            child: InkWell(
+              onTap: () => showNilaiSebelumnyaModal(
+                context: context,
+                ref: ref,
+                student: st,
+                mapelName: _selectedMapel?['nama_mapel']?.toString() ?? '',
+              ),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.history_rounded,
+                      size: 14.5,
+                      color: AppTheme.indigo,
+                    ),
+                    SizedBox(width: 5),
+                    Text(
+                      'Nilai Semester Sebelumnya',
+                      style: TextStyle(
+                        fontSize: 10.8,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.indigo,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

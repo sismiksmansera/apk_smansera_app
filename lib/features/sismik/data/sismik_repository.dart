@@ -754,6 +754,45 @@ class SismikRepository {
     return resp.data ?? const <String, dynamic>{};
   }
 
+  Future<Map<String, dynamic>> fetchNilaiRaportKompetensi({
+    required dynamic idMapel,
+    required String mapel,
+    required String rombel,
+    bool includeCrossTeacher = false,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/nilai-raport/kompetensi',
+      queryParameters: {
+        'id_mapel': idMapel,
+        'mapel': mapel,
+        'rombel': rombel,
+        if (includeCrossTeacher) 'include_cross_teacher': 1,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> simpanNilaiRaportKompetensi(
+    Map<String, dynamic> payload,
+  ) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/nilai-raport/kompetensi/simpan',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchNilaiRaportSebelumnya({
+    required String nisn,
+    required String mapel,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/nilai-raport/nilai-sebelumnya',
+      queryParameters: {'nisn': nisn, 'mapel': mapel},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
   String _encodeRombelsQuery(List<Map<String, dynamic>> rombels) {
     final list = rombels
         .map(
