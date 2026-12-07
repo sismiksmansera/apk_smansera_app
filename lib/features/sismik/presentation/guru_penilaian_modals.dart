@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../../core/config/api_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/modern_widgets.dart';
 import '../data/sismik_repository.dart';
@@ -20,6 +21,217 @@ String formatDetailNilai(dynamic raw) {
   return val.toStringAsFixed(2);
 }
 
+String _resolveStudentPhotoUrl(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return '';
+  if (trimmed.contains('/api/media')) {
+    return trimmed.startsWith('/')
+        ? '${ApiConfig.sismikOrigin}$trimmed'
+        : trimmed;
+  }
+  final storageMatch = RegExp(r'/storage/(.+)$').firstMatch(trimmed);
+  if (storageMatch != null && storageMatch.group(1) != null) {
+    final rel = storageMatch.group(1)!.replaceFirst(RegExp(r'^/+'), '');
+    return '${ApiConfig.sismikOrigin}/api/media?path=${Uri.encodeComponent(rel)}';
+  }
+  if (trimmed.startsWith('/')) {
+    return '${ApiConfig.sismikOrigin}$trimmed';
+  }
+  return trimmed;
+}
+
+String _studentInitials(Map<String, dynamic> siswa) {
+  final given = siswa['initials']?.toString().trim() ?? '';
+  if (given.isNotEmpty) return given;
+  final nama = siswa['nama']?.toString().trim() ?? '';
+  if (nama.isEmpty) return 'S';
+  final parts =
+      nama.split(RegExp(r'\s+')).where((e) => e.isNotEmpty).take(2).toList();
+  return parts.map((e) => e[0].toUpperCase()).join();
+}
+
+/// Tampilkan modal pratinjau foto siswa secara utuh dari tengah layar.
+void showStudentPhotoPreview(
+  BuildContext context,
+  Map<String, dynamic> siswa,
+) {
+  final resolvedUrl =
+      _resolveStudentPhotoUrl(siswa['foto_path']?.toString() ?? '');
+  final fotoExists = siswa['foto_exists'] == true && resolvedUrl.isNotEmpty;
+  final nama = siswa['nama']?.toString() ?? 'Siswa';
+  final nisn = siswa['nisn']?.toString() ?? '';
+  final nis = siswa['nis']?.toString() ?? '';
+  final initials = _studentInitials(siswa);
+  final identityParts = <String>[
+    if (nisn.isNotEmpty && nisn != '-') 'NISN $nisn',
+    if (nis.isNotEmpty && nis != '-') 'NIS $nis',
+  ];
+
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => Dialog(
+      backgroundColor: Colors.white,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 8, 10),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      color: AppTheme.secondary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(
+                      Icons.person_rounded,
+                      size: 18,
+                      color: AppTheme.secondary,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          nama,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.ink,
+                          ),
+                        ),
+                        if (identityParts.isNotEmpty)
+                          Text(
+                            identityParts.join(' • '),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppTheme.muted,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: AppTheme.muted,
+                    ),
+                    onPressed: () => Navigator.of(ctx).pop(),
+                  ),
+                ],
+              ),
+            ),
+            if (fotoExists)
+              InteractiveViewer(
+                minScale: 1,
+                maxScale: 4,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 360),
+                  child: Image.network(
+                    resolvedUrl,
+                    width: double.infinity,
+                    fit: BoxFit.contain,
+                    loadingBuilder: (_, child, progress) {
+                      if (progress == null) return child;
+                      return const SizedBox(
+                        height: 240,
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: AppTheme.secondary,
+                          ),
+                        ),
+                      );
+                    },
+                    errorBuilder: (_, __, ___) => _MissingStudentPhotoView(
+                      initials: initials,
+                      message: 'Foto gagal dimuat',
+                    ),
+                  ),
+                ),
+              )
+            else
+              _MissingStudentPhotoView(
+                initials: initials,
+                message: 'Belum ada foto siswa di SISMIK',
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _MissingStudentPhotoView extends StatelessWidget {
+  const _MissingStudentPhotoView({
+    required this.initials,
+    required this.message,
+  });
+
+  final String initials;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      height: 220,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF0A2E52), Color(0xFF0F4C81), Color(0xFF0891B2)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 78,
+            height: 78,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white.withValues(alpha: 0.16),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.45),
+                width: 2,
+              ),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              initials,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            message,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.88),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Avatar foto siswa (dengan fallback inisial).
 class PenilaianStudentAvatar extends StatelessWidget {
   const PenilaianStudentAvatar({
@@ -30,6 +242,8 @@ class PenilaianStudentAvatar extends StatelessWidget {
     this.size = 42,
     this.backgroundColor,
     this.textColor = Colors.white,
+    this.borderColor,
+    this.onTap,
   });
 
   final bool fotoExists;
@@ -38,26 +252,29 @@ class PenilaianStudentAvatar extends StatelessWidget {
   final double size;
   final Color? backgroundColor;
   final Color textColor;
+  final Color? borderColor;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final bg = backgroundColor ?? Colors.white.withValues(alpha: 0.22);
-    return Container(
+    final resolvedUrl = _resolveStudentPhotoUrl(fotoPath);
+    final avatar = Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         color: bg,
         shape: BoxShape.circle,
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.35),
+          color: borderColor ?? Colors.white.withValues(alpha: 0.35),
           width: 1.5,
         ),
       ),
       clipBehavior: Clip.antiAlias,
       alignment: Alignment.center,
-      child: fotoExists && fotoPath.isNotEmpty
+      child: fotoExists && resolvedUrl.isNotEmpty
           ? Image.network(
-              fotoPath,
+              resolvedUrl,
               width: size,
               height: size,
               fit: BoxFit.cover,
@@ -79,6 +296,8 @@ class PenilaianStudentAvatar extends StatelessWidget {
               ),
             ),
     );
+    if (onTap == null) return avatar;
+    return GestureDetector(onTap: onTap, child: avatar);
   }
 }
 

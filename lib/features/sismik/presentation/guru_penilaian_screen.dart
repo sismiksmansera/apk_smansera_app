@@ -297,56 +297,6 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
     }
   }
 
-  void _showPhotoPreview(Map<String, dynamic> siswa) {
-    final fotoExists = siswa['foto_exists'] == true;
-    final fotoPath = siswa['foto_path']?.toString() ?? '';
-    if (!fotoExists || fotoPath.isEmpty) return;
-
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Image.network(
-                  fotoPath,
-                  height: 240,
-                  width: 240,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox(
-                    height: 160,
-                    child: Center(
-                      child: Icon(Icons.broken_image_outlined, size: 40),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                siswa['nama']?.toString() ?? '-',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13.5,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              Text(
-                'NISN: ${siswa['nisn'] ?? '-'}',
-                style: const TextStyle(fontSize: 11, color: AppTheme.muted),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   List<Map<String, dynamic>> get _filteredSiswa {
     final q = _searchQuery.trim().toLowerCase();
     return _siswaData.where((s) {
@@ -733,7 +683,7 @@ class _GuruPenilaianScreenState extends ConsumerState<GuruPenilaianScreen> {
                       child: Row(
                         children: [
                           GestureDetector(
-                            onTap: () => _showPhotoPreview(siswa),
+                            onTap: () => showStudentPhotoPreview(context, siswa),
                             child: Container(
                               padding: const EdgeInsets.all(1.5),
                               decoration: BoxDecoration(

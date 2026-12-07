@@ -1332,6 +1332,10 @@ class _GuruRaportScreenState extends ConsumerState<GuruRaportScreen> {
                   fotoPath: st['foto_path']?.toString() ?? '',
                   initials: st['initials']?.toString() ?? 'S',
                   size: 36,
+                  backgroundColor: AppTheme.primary.withValues(alpha: 0.1),
+                  textColor: AppTheme.primary,
+                  borderColor: AppTheme.primary.withValues(alpha: 0.25),
+                  onTap: () => showStudentPhotoPreview(context, st),
                 ),
                 const SizedBox(width: 10),
                 Expanded(

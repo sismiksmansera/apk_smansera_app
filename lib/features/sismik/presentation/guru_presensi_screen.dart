@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/modern_widgets.dart';
 import '../data/sismik_repository.dart';
+import 'guru_penilaian_modals.dart';
 
 class _StatusMeta {
   final String code;
@@ -892,34 +893,22 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
                                   children: [
                                     Row(
                                       children: [
-                                        Container(
-                                          width: 34,
-                                          height: 34,
-                                          decoration: BoxDecoration(
-                                            gradient: LinearGradient(
-                                              begin: Alignment.topLeft,
-                                              end: Alignment.bottomRight,
-                                              colors: [
-                                                color.withValues(alpha: 0.18),
-                                                color.withValues(alpha: 0.08),
-                                              ],
-                                            ),
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: color.withValues(
-                                                alpha: 0.3,
-                                              ),
-                                            ),
+                                        PenilaianStudentAvatar(
+                                          fotoExists: s['foto_exists'] == true,
+                                          fotoPath:
+                                              s['foto_path']?.toString() ?? '',
+                                          initials:
+                                              s['initials']?.toString() ?? 'S',
+                                          size: 36,
+                                          backgroundColor: color.withValues(
+                                            alpha: 0.14,
                                           ),
-                                          alignment: Alignment.center,
-                                          child: Text(
-                                            s['initials']?.toString() ?? 'S',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w800,
-                                              color: color,
-                                            ),
+                                          textColor: color,
+                                          borderColor: color.withValues(
+                                            alpha: 0.3,
                                           ),
+                                          onTap: () =>
+                                              showStudentPhotoPreview(context, s),
                                         ),
                                         const SizedBox(width: 9),
                                         Expanded(
@@ -2961,24 +2950,24 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
                             children: [
                               Row(
                                 children: [
-                                  Container(
-                                    width: 30,
-                                    height: 30,
-                                    decoration: BoxDecoration(
-                                      color: activeMeta.color.withValues(
-                                        alpha: 0.14,
-                                      ),
-                                      shape: BoxShape.circle,
+                                  PenilaianStudentAvatar(
+                                    fotoExists: s['foto_exists'] == true,
+                                    fotoPath: s['foto_path']?.toString() ?? '',
+                                    initials:
+                                        (s['initials']?.toString().isNotEmpty ??
+                                                false)
+                                            ? s['initials'].toString()
+                                            : initials,
+                                    size: 34,
+                                    backgroundColor: activeMeta.color.withValues(
+                                      alpha: 0.14,
                                     ),
-                                    alignment: Alignment.center,
-                                    child: Text(
-                                      initials,
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w800,
-                                        color: activeMeta.color,
-                                      ),
+                                    textColor: activeMeta.color,
+                                    borderColor: activeMeta.color.withValues(
+                                      alpha: 0.3,
                                     ),
+                                    onTap: () =>
+                                        showStudentPhotoPreview(context, s),
                                   ),
                                   const SizedBox(width: 8),
                                   Expanded(
