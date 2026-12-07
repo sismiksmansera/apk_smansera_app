@@ -92,21 +92,23 @@ class _SiswaSholatRekapScreenState
               );
             }
 
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
             final result = snapshot.data!;
             final data = result.data;
             final muslim = data['muslim'] != false;
             final putri = data['putri'] == true;
             final dari = data['dari']?.toString() ?? '';
             final sampai = data['sampai']?.toString() ?? '';
-            final labels =
-                (data['labels'] as Map<String, dynamic>?) ?? const {};
-            final ringkasan = data['ringkasan'] as Map<String, dynamic>?;
+            final labels = safeJsonMap(data['labels']);
+            final ringkasanMap = safeJsonMap(data['ringkasan']);
+            final ringkasan = ringkasanMap.isEmpty ? null : ringkasanMap;
             final sesiTampil = (data['sesi_tampil'] as List? ?? const [])
                 .map((e) => e.toString())
                 .toList();
-            final riwayat = (data['riwayat'] as List? ?? const [])
-                .whereType<Map<String, dynamic>>()
-                .toList();
+            final riwayat = safeJsonMapList(data['riwayat']);
 
             return RefreshIndicator(
               onRefresh: () async => setState(_load),

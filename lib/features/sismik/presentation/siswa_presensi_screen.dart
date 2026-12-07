@@ -43,7 +43,7 @@ class _SiswaPresensiScreenState extends ConsumerState<SiswaPresensiScreen> {
     };
     _future = ref.read(sismikRepositoryProvider).fetchSiswaSection(
           '/siswa/presensi',
-          'sismik:siswa:presensi:${_tanggalMulai ?? ""}:${_tanggalSelesai ?? ""}',
+          'sismik:siswa:presensi:v2:${_tanggalMulai ?? ""}:${_tanggalSelesai ?? ""}',
           query: q.isEmpty ? null : q,
         );
   }
@@ -159,9 +159,7 @@ class _SiswaPresensiScreenState extends ConsumerState<SiswaPresensiScreen> {
                   );
                 }
 
-                final rows = (snap.data?['data'] as List? ?? const [])
-                    .whereType<Map<String, dynamic>>()
-                    .toList();
+                final rows = safeJsonMapList(snap.data?['data']);
                 if (rows.isEmpty) {
                   return const Padding(
                     padding: EdgeInsets.all(24),
@@ -239,24 +237,25 @@ class _SiswaPresensiScreenState extends ConsumerState<SiswaPresensiScreen> {
               );
             }
 
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
             final result = snapshot.data!;
             final data = result.data;
-            final periodik = data['periodik'] as Map<String, dynamic>?;
+            final periodikMap = safeJsonMap(data['periodik']);
+            final periodik = periodikMap.isEmpty ? null : periodikMap;
             final mulai = data['tanggal_mulai']?.toString() ?? '';
             final selesai = data['tanggal_selesai']?.toString() ?? '';
             final minDate = data['min_date']?.toString();
             final maxDate = data['max_date']?.toString();
-            final summary =
-                (data['summary'] as Map<String, dynamic>?) ?? const {};
-            final totalHari =
-                (data['total_hari'] as Map<String, dynamic>?) ?? const {};
-            final perMapel = (data['per_mapel'] as List? ?? const [])
-                .whereType<Map<String, dynamic>>()
-                .toList();
+            final summary = safeJsonMap(data['summary']);
+            final totalHari = safeJsonMap(data['total_hari']);
+            final perMapel = safeJsonMapList(data['per_mapel']);
 
-            final totalPresensi = (summary['total'] as num?)?.toInt() ?? 0;
-            final totalHadir = (summary['hadir'] as num?)?.toInt() ?? 0;
-            final persenAll = (summary['persentase_kehadiran'] as num?)?.toDouble() ??
+            final totalPresensi = safeJsonInt(summary['total']);
+            final totalHadir = safeJsonInt(summary['hadir']);
+            final persenAll = trySafeJsonDouble(summary['persentase_kehadiran']) ??
                 (totalPresensi > 0 ? (totalHadir / totalPresensi) * 100 : 0);
 
             return RefreshIndicator(
@@ -415,9 +414,8 @@ class _SiswaPresensiScreenState extends ConsumerState<SiswaPresensiScreen> {
                           'A' => 'alfa',
                           _ => 'bolos',
                         };
-                        final count = (summary[apiKey] as num?)?.toInt() ?? 0;
-                        final hariCount =
-                            (totalHari[apiKey] as num?)?.toInt() ?? 0;
+                        final count = safeJsonInt(summary[apiKey]);
+                        final hariCount = safeJsonInt(totalHari[apiKey]);
                         return Expanded(
                           child: InkWell(
                             borderRadius: BorderRadius.circular(10),
@@ -520,14 +518,14 @@ class _SiswaPresensiScreenState extends ConsumerState<SiswaPresensiScreen> {
                           '-';
                       final hasAlt = m['has_alternatif'] == true;
                       final altName = m['nama_alternatif']?.toString() ?? '';
-                      final h = (m['hadir'] as num?)?.toInt() ?? 0;
-                      final d = (m['dispen'] as num?)?.toInt() ?? 0;
-                      final i = (m['izin'] as num?)?.toInt() ?? 0;
-                      final s = (m['sakit'] as num?)?.toInt() ?? 0;
-                      final a = (m['alfa'] as num?)?.toInt() ?? 0;
-                      final b = (m['bolos'] as num?)?.toInt() ?? 0;
-                      final tot = (m['total'] as num?)?.toInt() ?? 0;
-                      final persen = (m['persentase'] as num?)?.toDouble() ??
+                      final h = safeJsonInt(m['hadir']);
+                      final d = safeJsonInt(m['dispen']);
+                      final i = safeJsonInt(m['izin']);
+                      final s = safeJsonInt(m['sakit']);
+                      final a = safeJsonInt(m['alfa']);
+                      final b = safeJsonInt(m['bolos']);
+                      final tot = safeJsonInt(m['total']);
+                      final persen = trySafeJsonDouble(m['persentase']) ??
                           (tot > 0 ? (h / tot) * 100 : 0);
                       final pctColor = persen >= 90
                           ? AppTheme.emerald

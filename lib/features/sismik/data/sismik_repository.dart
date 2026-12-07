@@ -6,6 +6,36 @@ import '../../../core/sync/offline_repository.dart';
 import '../../../core/sync/sync_engine.dart';
 import '../../auth/presentation/auth_controller.dart';
 
+int safeJsonInt(dynamic v, [int fallback = 0]) {
+  if (v == null) return fallback;
+  if (v is int) return v;
+  if (v is num) return v.toInt();
+  return int.tryParse(v.toString().trim()) ??
+      double.tryParse(v.toString().trim())?.toInt() ??
+      fallback;
+}
+
+double safeJsonDouble(dynamic v, [double fallback = 0]) {
+  return trySafeJsonDouble(v) ?? fallback;
+}
+
+double? trySafeJsonDouble(dynamic v) {
+  if (v == null) return null;
+  if (v is num) return v.toDouble();
+  return double.tryParse(v.toString().trim());
+}
+
+Map<String, dynamic> safeJsonMap(dynamic v) {
+  if (v is Map<String, dynamic>) return v;
+  if (v is Map) return Map<String, dynamic>.from(v);
+  return const <String, dynamic>{};
+}
+
+List<Map<String, dynamic>> safeJsonMapList(dynamic v) {
+  if (v is! List) return const <Map<String, dynamic>>[];
+  return v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+}
+
 final offlineRepositoryProvider = Provider<OfflineRepository>((ref) {
   return OfflineRepository(
     db: ref.watch(appDatabaseProvider),

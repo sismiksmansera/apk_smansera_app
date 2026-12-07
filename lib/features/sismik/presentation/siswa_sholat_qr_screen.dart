@@ -63,8 +63,8 @@ class _SiswaSholatQrScreenState extends ConsumerState<SiswaSholatQrScreen> {
     try {
       final resp = await ref.read(sismikRepositoryProvider).fetchSholatKartu();
       if (!mounted) return;
-      final kartu = (resp['kartu'] as Map<String, dynamic>?) ?? const {};
-      final sesiMap = (kartu['sesi'] as Map<String, dynamic>?) ?? const {};
+      final kartu = safeJsonMap(resp['kartu']);
+      final sesiMap = safeJsonMap(kartu['sesi']);
       final keys = sesiMap.keys.toList();
 
       String? nextSelected = _selectedSesi;
@@ -138,11 +138,13 @@ class _SiswaSholatQrScreenState extends ConsumerState<SiswaSholatQrScreen> {
     final hariLabel = _kartuResp['hari_ini_label']?.toString() ?? 'Hari Ini';
     final libur = _kartuResp['libur']?.toString();
     final pengecualianHariIni = _kartuResp['pengecualian_hari_ini']?.toString();
-    final kartu = (_kartuResp['kartu'] as Map<String, dynamic>?) ?? const {};
-    final sesiMap = (kartu['sesi'] as Map<String, dynamic>?) ?? const {};
+    final kartu = safeJsonMap(_kartuResp['kartu']);
+    final sesiMap = safeJsonMap(kartu['sesi']);
     final halanganHariIni = kartu['halangan_hari_ini']?.toString();
     final selectedItem = _selectedSesi != null
-        ? (sesiMap[_selectedSesi] as Map<String, dynamic>?)
+        ? (sesiMap[_selectedSesi] is Map
+            ? safeJsonMap(sesiMap[_selectedSesi])
+            : null)
         : null;
 
     return Scaffold(

@@ -25,7 +25,7 @@ class _SiswaNilaiScreenState extends ConsumerState<SiswaNilaiScreen> {
   void _load() {
     _future = ref.read(sismikRepositoryProvider).fetchSiswaSection(
           '/siswa/nilai',
-          'sismik:siswa:nilai',
+          'sismik:siswa:nilai:v2',
         );
   }
 
@@ -68,32 +68,26 @@ class _SiswaNilaiScreenState extends ConsumerState<SiswaNilaiScreen> {
                 ),
               );
             }
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
 
             final result = snapshot.data!;
             final data = result.data;
-            final periodik = data['periodik'] as Map<String, dynamic>?;
-            final totalNilai = (data['total_nilai'] as num?)?.toInt() ?? 0;
-            final rataAll =
-                (data['rata_rata_keseluruhan'] as num?)?.toDouble() ?? 0;
-            final kompeten = (data['mapel_kompeten'] as num?)?.toInt() ?? 0;
-            final totalMapel = (data['total_mapel'] as num?)?.toInt() ?? 0;
+            final periodikMap = safeJsonMap(data['periodik']);
+            final periodik = periodikMap.isEmpty ? null : periodikMap;
+            final totalNilai = safeJsonInt(data['total_nilai']);
+            final rataAll = safeJsonDouble(data['rata_rata_keseluruhan']);
+            final kompeten = safeJsonInt(data['mapel_kompeten']);
+            final totalMapel = safeJsonInt(data['total_mapel']);
 
-            final perMapel = (data['per_mapel'] as List? ?? const [])
-                .whereType<Map<String, dynamic>>()
-                .toList();
-            final praktik = (data['penilaian_praktik'] as List? ?? const [])
-                .whereType<Map<String, dynamic>>()
-                .toList();
-            final akbByMapel = (data['akb_by_mapel'] as List? ?? const [])
-                .whereType<Map<String, dynamic>>()
-                .toList();
-            final akbTuntas = (data['akb_tuntas'] as num?)?.toInt() ?? 0;
-            final akbTotalSesi =
-                (data['akb_total_sesi'] as num?)?.toInt() ?? 0;
+            final perMapel = safeJsonMapList(data['per_mapel']);
+            final praktik = safeJsonMapList(data['penilaian_praktik']);
+            final akbByMapel = safeJsonMapList(data['akb_by_mapel']);
+            final akbTuntas = safeJsonInt(data['akb_tuntas']);
+            final akbTotalSesi = safeJsonInt(data['akb_total_sesi']);
             final asesmenSekolah =
-                (data['nilai_asesmen_sekolah'] as List? ?? const [])
-                    .whereType<Map<String, dynamic>>()
-                    .toList();
+                safeJsonMapList(data['nilai_asesmen_sekolah']);
 
             return RefreshIndicator(
               onRefresh: () async => setState(_load),
@@ -207,10 +201,10 @@ class _SiswaNilaiScreenState extends ConsumerState<SiswaNilaiScreen> {
                   else
                     ...perMapel.map((item) {
                       final mapel = item['mapel']?.toString() ?? '-';
-                      final tot = (item['total_nilai'] as num?)?.toInt() ?? 0;
-                      final avg = (item['rata_rata'] as num?)?.toDouble() ?? 0;
-                      final hi = (item['tertinggi'] as num?)?.toDouble() ?? 0;
-                      final lo = (item['terendah'] as num?)?.toDouble() ?? 0;
+                      final tot = safeJsonInt(item['total_nilai']);
+                      final avg = safeJsonDouble(item['rata_rata']);
+                      final hi = safeJsonDouble(item['tertinggi']);
+                      final lo = safeJsonDouble(item['terendah']);
                       final kompetenMapel = item['status'] == 'kompeten';
                       final sc = _scoreColor(avg);
 
@@ -384,9 +378,7 @@ class _SiswaNilaiScreenState extends ConsumerState<SiswaNilaiScreen> {
                   else
                     ...asesmenSekolah.map((group) {
                       final mapel = group['mata_pelajaran']?.toString() ?? '-';
-                      final rows = (group['asesmen'] as List? ?? const [])
-                          .whereType<Map<String, dynamic>>()
-                          .toList();
+                      final rows = safeJsonMapList(group['asesmen']);
                       return Container(
                         margin: const EdgeInsets.only(bottom: 9),
                         padding: const EdgeInsets.all(12),
@@ -422,8 +414,7 @@ class _SiswaNilaiScreenState extends ConsumerState<SiswaNilaiScreen> {
                             ),
                             const Divider(height: 14),
                             ...rows.map((r) {
-                              final val =
-                                  (r['nilai'] as num?)?.toDouble() ?? 0;
+                              final val = safeJsonDouble(r['nilai']);
                               final c = _scoreColor(val);
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 6),
@@ -508,12 +499,10 @@ class _SiswaNilaiMapelDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mapel = mapelData['mapel']?.toString() ?? '-';
-    final avg = (mapelData['rata_rata'] as num?)?.toDouble() ?? 0;
-    final hi = (mapelData['tertinggi'] as num?)?.toDouble() ?? 0;
-    final lo = (mapelData['terendah'] as num?)?.toDouble() ?? 0;
-    final list = (mapelData['nilai'] as List? ?? const [])
-        .whereType<Map<String, dynamic>>()
-        .toList();
+    final avg = safeJsonDouble(mapelData['rata_rata']);
+    final hi = safeJsonDouble(mapelData['tertinggi']);
+    final lo = safeJsonDouble(mapelData['terendah']);
+    final list = safeJsonMapList(mapelData['nilai']);
 
     return Scaffold(
       appBar: AuroraGlassAppBar(
@@ -573,7 +562,7 @@ class _SiswaNilaiMapelDetailScreen extends StatelessWidget {
               )
             else
               ...list.map((n) {
-                final nilaiNum = (n['nilai'] as num?)?.toDouble() ?? 0;
+                final nilaiNum = safeJsonDouble(n['nilai']);
                 final sc = _scoreColor(nilaiNum);
                 final percobaan = n['percobaan_ke'];
                 final materi = n['materi']?.toString() ?? '-';
@@ -856,10 +845,8 @@ class _PraktikInstrumenCardState extends State<_PraktikInstrumenCard> {
   @override
   Widget build(BuildContext context) {
     final ins = widget.ins;
-    final total = (ins['total'] as num?)?.toDouble();
-    final kriteria = (ins['kriteria'] as List? ?? const [])
-        .whereType<Map<String, dynamic>>()
-        .toList();
+    final total = trySafeJsonDouble(ins['total']);
+    final kriteria = safeJsonMapList(ins['kriteria']);
     final scoreColor = total == null
         ? AppTheme.muted
         : (total >= 85
@@ -956,7 +943,7 @@ class _PraktikInstrumenCardState extends State<_PraktikInstrumenCard> {
                   const Divider(height: 10),
                   ...kriteria.map((k) {
                     final label = k['label']?.toString();
-                    final skor = (k['nilai_skor'] as num?)?.toDouble();
+                    final skor = trySafeJsonDouble(k['nilai_skor']);
                     final c = skor == null
                         ? AppTheme.muted
                         : (skor >= 85
@@ -1046,10 +1033,8 @@ class _AkbMapelCardState extends State<_AkbMapelCard> {
   @override
   Widget build(BuildContext context) {
     final m = widget.mapelData;
-    final sesiList = (m['sesi'] as List? ?? const [])
-        .whereType<Map<String, dynamic>>()
-        .toList();
-    final totalSkor = (m['total_skor'] as num?)?.toDouble() ?? 0;
+    final sesiList = safeJsonMapList(m['sesi']);
+    final totalSkor = safeJsonDouble(m['total_skor']);
     final c = totalSkor >= 85
         ? AppTheme.emerald
         : (totalSkor >= 75 ? AppTheme.primary : AppTheme.accentAmber);
@@ -1142,12 +1127,9 @@ class _AkbMapelCardState extends State<_AkbMapelCard> {
                 children: List.generate(sesiList.length, (idx) {
                   final sesi = sesiList[idx];
                   final tuntas = sesi['tuntas'] == true;
-                  final terbaik =
-                      (sesi['nilai_terbaik'] as num?)?.toDouble() ?? 0;
-                  final kkm = (sesi['kkm'] as num?)?.toDouble() ?? 0;
-                  final items = (sesi['items'] as List? ?? const [])
-                      .whereType<Map<String, dynamic>>()
-                      .toList();
+                  final terbaik = safeJsonDouble(sesi['nilai_terbaik']);
+                  final kkm = safeJsonDouble(sesi['kkm']);
+                  final items = safeJsonMapList(sesi['items']);
                   final isOpen = _openSesi.contains(idx);
 
                   return Container(
@@ -1225,7 +1207,7 @@ class _AkbMapelCardState extends State<_AkbMapelCard> {
                             padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
                             child: Column(
                               children: items.map((p) {
-                                final nv = (p['nilai'] as num?)?.toDouble() ?? 0;
+                                final nv = safeJsonDouble(p['nilai']);
                                 return Container(
                                   margin: const EdgeInsets.only(top: 5),
                                   padding: const EdgeInsets.symmetric(
