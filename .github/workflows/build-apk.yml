@@ -40,29 +40,14 @@ jobs:
         run: |
           mkdir -p ~/.gradle/init.d
           cat << 'EOF' > ~/.gradle/init.d/maven-mirror.gradle
-          gradle.beforeSettings { settings ->
-              def repo = settings.pluginManagement.repositories.maven {
-                  url = uri("https://maven-central.storage-download.googleapis.com/maven2")
-              }
-              settings.pluginManagement.repositories.remove(repo)
-              settings.pluginManagement.repositories.add(0, repo)
-          }
-          allprojects {
-              buildscript {
-                  repositories {
-                      def repo = maven {
-                          url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+          gradle.settingsEvaluated { settings ->
+              [settings.pluginManagement.repositories, settings.dependencyResolutionManagement.repositories].each { handler ->
+                  handler.withType(MavenArtifactRepository).configureEach { repo ->
+                      def u = repo.url?.toString() ?: ""
+                      if (u.contains("repo.maven.apache.org") || u.contains("repo1.maven.org")) {
+                          repo.setUrl("https://maven-central.storage-download.googleapis.com/maven2")
                       }
-                      remove(repo)
-                      add(0, repo)
                   }
-              }
-              repositories {
-                  def repo = maven {
-                      url = uri("https://maven-central.storage-download.googleapis.com/maven2")
-                  }
-                  remove(repo)
-                  add(0, repo)
               }
           }
           EOF
