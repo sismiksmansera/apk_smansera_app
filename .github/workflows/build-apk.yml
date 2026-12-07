@@ -26,6 +26,47 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Configure Gradle Maven mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat << 'EOF' > ~/.gradle/init.d/maven-mirror.gradle
+          gradle.beforeSettings { settings ->
+              def repo = settings.pluginManagement.repositories.maven {
+                  url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+              }
+              settings.pluginManagement.repositories.remove(repo)
+              settings.pluginManagement.repositories.add(0, repo)
+          }
+          allprojects {
+              buildscript {
+                  repositories {
+                      def repo = maven {
+                          url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+                      }
+                      remove(repo)
+                      add(0, repo)
+                  }
+              }
+              repositories {
+                  def repo = maven {
+                      url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+                  }
+                  remove(repo)
+                  add(0, repo)
+              }
+          }
+          EOF
+
       - name: Sync Android Gradle config with Flutter SDK
         run: |
           flutter create --platforms=android --org id.sch.smansera --project-name smansera_app /tmp/flutter_wrap
@@ -41,6 +82,10 @@ jobs:
           s = open(p).read()
           s = s.replace("android {", "android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }", 1)
           open(p, "w").write(s)
+          for gp in ["android/settings.gradle.kts", "android/build.gradle.kts"]:
+              txt = open(gp).read()
+              txt = txt.replace("mavenCentral()", "maven { url = uri(\"https://maven-central.storage-download.googleapis.com/maven2\") }\n        mavenCentral()")
+              open(gp, "w").write(txt)
           '
           cp -rn /tmp/flutter_wrap/android/app/src/main/res/* android/app/src/main/res/
           cp /tmp/flutter_wrap/android/gradlew android/gradlew
@@ -59,7 +104,18 @@ jobs:
         run: flutter test
 
       - name: Build Release APK
-        run: flutter build apk --release
+        run: |
+          for attempt in 1 2 3; do
+            echo "=== Build APK attempt $attempt ==="
+            if flutter build apk --release; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Retrying APK build after transient network/Gradle error..."
+              sleep 20
+            fi
+          done
+          exit 1
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
