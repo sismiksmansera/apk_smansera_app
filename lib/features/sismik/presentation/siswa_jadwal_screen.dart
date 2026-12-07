@@ -22,6 +22,7 @@ class JadwalPelajaranScreen extends ConsumerStatefulWidget {
 class _JadwalPelajaranScreenState extends ConsumerState<JadwalPelajaranScreen> {
   Future<CachedResult<Map<String, dynamic>>>? _future;
   String _teacherView = 'my_schedule'; // my_schedule | all_schedule
+  String? _selectedKode;
 
   @override
   void initState() {
@@ -37,11 +38,21 @@ class _JadwalPelajaranScreenState extends ConsumerState<JadwalPelajaranScreen> {
             query: {'view': _teacherView},
           );
     } else {
+      final kodeKey = _selectedKode ?? 'aktif';
       _future = ref.read(sismikRepositoryProvider).fetchSiswaSection(
             '/siswa/jadwal',
-            'sismik:siswa:jadwal',
+            'sismik:siswa:jadwal:$kodeKey',
+            query: _selectedKode != null ? {'kode': _selectedKode!} : null,
           );
     }
+  }
+
+  void _selectKode(String kode) {
+    if (_selectedKode == kode) return;
+    setState(() {
+      _selectedKode = kode;
+      _load();
+    });
   }
 
   void _switchTeacherView(String mode) {
@@ -287,20 +298,184 @@ class _JadwalPelajaranScreenState extends ConsumerState<JadwalPelajaranScreen> {
     );
   }
 
+  String _formatShortDate(String? raw) {
+    if (raw == null || raw.isEmpty) return '-';
+    final s = raw.length >= 10 ? raw.substring(0, 10) : raw;
+    final parts = s.split('-');
+    if (parts.length != 3) return s;
+    const months = [
+      '',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+    final m = int.tryParse(parts[1]) ?? 0;
+    final mLabel = (m >= 1 && m <= 12) ? months[m] : parts[1];
+    return '${int.tryParse(parts[2]) ?? parts[2]} $mLabel ${parts[0]}';
+  }
+
   Widget _buildSiswaJadwal(
     CachedResult<Map<String, dynamic>> result,
     Map<String, dynamic> data,
   ) {
-    final rawMap = (data['jadwal'] as Map<String, dynamic>?) ?? const {};
+    final rombel = data['rombel']?.toString() ?? '-';
+    final tp = data['tahun_pelajaran']?.toString() ?? '';
+    final sem = data['semester']?.toString() ?? '';
+    final totalMapel = (data['total_mapel'] as num?)?.toInt() ?? 0;
+    final hariIni = data['hari_ini']?.toString() ?? '';
+    final rombelSementara = (data['rombel_sementara'] as List? ?? const [])
+        .map((e) => e.toString())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final kodeCards = (data['kode_jadwal_cards'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final selectedKode = data['selected_kode']?.toString() ?? _selectedKode;
+
+    final rawMap = (data['jadwal'] is Map<String, dynamic>)
+        ? (data['jadwal'] as Map<String, dynamic>)
+        : const <String, dynamic>{};
     final days = rawMap.keys
         .where((k) => (rawMap[k] as List?)?.isNotEmpty == true)
         .toList();
+    final initialDayIndex = days.contains(hariIni) ? days.indexOf(hariIni) : 0;
+
+    final subtitleParts = <String>[
+      if (tp.isNotEmpty) 'TP $tp · $sem',
+      if (totalMapel > 0) '$totalMapel Mapel',
+      if (rombelSementara.isNotEmpty) '+ ${rombelSementara.join(", ")}',
+    ];
+
+    Widget buildKodePeriodSection() {
+      if (kodeCards.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: SizedBox(
+          height: 62,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: kodeCards.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (_, idx) {
+              final c = kodeCards[idx];
+              final kode = c['kode']?.toString() ?? '-';
+              final isAktif = c['is_aktif'] == true;
+              final isSelected = kode == selectedKode || c['is_selected'] == true;
+              final mulai = _formatShortDate(c['tanggal_mulai']?.toString());
+              final akhirRaw = c['tanggal_akhir']?.toString();
+              final akhir = akhirRaw == null || akhirRaw.isEmpty
+                  ? 'Sekarang'
+                  : _formatShortDate(akhirRaw);
+
+              return InkWell(
+                onTap: () => _selectKode(kode),
+                borderRadius: BorderRadius.circular(13),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: isSelected ? AppTheme.sismikGradient : null,
+                    color: isSelected ? null : Colors.white,
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(
+                      color: isSelected
+                          ? Colors.transparent
+                          : (isAktif
+                              ? AppTheme.emerald.withValues(alpha: 0.45)
+                              : AppTheme.cardBorder),
+                    ),
+                    boxShadow:
+                        isSelected ? AppTheme.softShadow(AppTheme.emerald) : null,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            kode,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: isSelected ? Colors.white : AppTheme.ink,
+                            ),
+                          ),
+                          if (isAktif) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? Colors.white.withValues(alpha: 0.22)
+                                    : AppTheme.emerald.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                'Aktif',
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w800,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : AppTheme.emerald,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '$mulai – $akhir',
+                        style: TextStyle(
+                          fontSize: 9.8,
+                          fontWeight: FontWeight.w500,
+                          color: isSelected
+                              ? Colors.white.withValues(alpha: 0.9)
+                              : AppTheme.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+    }
 
     if (days.isEmpty) {
       return Scaffold(
-        appBar: const AuroraGlassAppBar(
-          title: 'Jadwal Pelajaran',
+        appBar: AuroraGlassAppBar(
+          title: 'Jadwal $rombel',
+          subtitle:
+              subtitleParts.isNotEmpty ? subtitleParts.join(' · ') : 'Jadwal KBM',
           gradient: AppTheme.sismikGradient,
+          actions: [
+            AuroraGlassIconButton(
+              icon: Icons.refresh_rounded,
+              tooltip: 'Refresh Jadwal',
+              onPressed: () => setState(_load),
+            ),
+          ],
         ),
         body: ResponsiveBodyFrame(
           child: ListView(
@@ -310,10 +485,12 @@ class _JadwalPelajaranScreenState extends ConsumerState<JadwalPelajaranScreen> {
                 fromCache: result.fromCache,
                 cachedAt: result.cachedAt,
               ),
+              buildKodePeriodSection(),
               const EmptyModernState(
                 icon: Icons.event_busy_rounded,
                 title: 'Belum Ada Jadwal Aktif',
-                subtitle: 'Jadwal pelajaran untuk rombel ini belum tersedia.',
+                subtitle:
+                    'Jadwal pelajaran rombel pada periode jadwal yang dipilih belum tersedia.',
                 color: AppTheme.emerald,
               ),
             ],
@@ -323,12 +500,23 @@ class _JadwalPelajaranScreenState extends ConsumerState<JadwalPelajaranScreen> {
     }
 
     return DefaultTabController(
+      key: ValueKey('siswa-jadwal-$selectedKode-${days.join(",")}'),
       length: days.length,
+      initialIndex: initialDayIndex,
       child: Scaffold(
         appBar: AuroraGlassAppBar(
-          title: 'Jadwal ${data['rombel'] ?? 'Pelajaran'}',
-          subtitle: 'Jadwal KBM Aktif Mingguan',
+          title: 'Jadwal $rombel',
+          subtitle: subtitleParts.isNotEmpty
+              ? subtitleParts.join(' · ')
+              : 'Jadwal KBM Aktif Mingguan',
           gradient: AppTheme.sismikGradient,
+          actions: [
+            AuroraGlassIconButton(
+              icon: Icons.refresh_rounded,
+              tooltip: 'Refresh Jadwal',
+              onPressed: () => setState(_load),
+            ),
+          ],
           bottom: TabBar(
             isScrollable: true,
             labelColor: Colors.white,
@@ -340,7 +528,13 @@ class _JadwalPelajaranScreenState extends ConsumerState<JadwalPelajaranScreen> {
               fontSize: 12,
               fontWeight: FontWeight.w700,
             ),
-            tabs: days.map((d) => Tab(text: d)).toList(),
+            tabs: days
+                .map(
+                  (d) => Tab(
+                    text: d == hariIni ? '$d · Hari Ini' : d,
+                  ),
+                )
+                .toList(),
           ),
         ),
         body: ResponsiveBodyFrame(
@@ -348,9 +542,14 @@ class _JadwalPelajaranScreenState extends ConsumerState<JadwalPelajaranScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-                child: OfflineSnapshotBanner(
-                  fromCache: result.fromCache,
-                  cachedAt: result.cachedAt,
+                child: Column(
+                  children: [
+                    OfflineSnapshotBanner(
+                      fromCache: result.fromCache,
+                      cachedAt: result.cachedAt,
+                    ),
+                    buildKodePeriodSection(),
+                  ],
                 ),
               ),
               Expanded(
@@ -362,7 +561,7 @@ class _JadwalPelajaranScreenState extends ConsumerState<JadwalPelajaranScreen> {
                     return RefreshIndicator(
                       onRefresh: () async => setState(_load),
                       child: ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
+                        padding: const EdgeInsets.fromLTRB(14, 6, 14, 24),
                         itemCount: items.length,
                         itemBuilder: (_, idx) {
                           final item = items[idx];
@@ -374,15 +573,30 @@ class _JadwalPelajaranScreenState extends ConsumerState<JadwalPelajaranScreen> {
                           final mapel = item['nama_mapel']?.toString() ??
                               item['mapel']?.toString() ??
                               '-';
+                          final altMapel =
+                              item['nama_mapel_alternatif']?.toString() ?? '';
+                          final tipeRombel =
+                              item['tipe_rombel']?.toString() ?? 'reguler';
                           final guru = item['nama_guru']?.toString() ??
                               item['guru']?.toString() ??
                               '-';
-                          return _JadwalItemTile(
-                            jamLabel: jamText,
-                            waktuLabel: waktu,
-                            title: mapel,
-                            subtitle: guru,
-                            accent: AppTheme.primary,
+                          final subtitle = [
+                            guru,
+                            if (altMapel.isNotEmpty) 'Alt: $altMapel',
+                            if (tipeRombel == 'sementara') 'Rombel Lintas',
+                          ].join(' · ');
+
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: _JadwalItemTile(
+                              jamLabel: jamText,
+                              waktuLabel: waktu,
+                              title: mapel,
+                              subtitle: subtitle,
+                              accent: tipeRombel == 'sementara'
+                                  ? AppTheme.indigo
+                                  : AppTheme.primary,
+                            ),
                           );
                         },
                       ),

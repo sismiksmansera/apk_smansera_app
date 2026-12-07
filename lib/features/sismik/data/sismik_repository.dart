@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/network/connectivity_service.dart';
@@ -43,10 +44,53 @@ class SismikRepository {
     );
   }
 
+  Future<Map<String, dynamic>> fetchSholatKartu() async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>('/siswa/sholat/kartu');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
   Future<Map<String, dynamic>> fetchSholatToken(String sesi) async {
     final resp = await _clients.sismik.get<Map<String, dynamic>>(
       '/siswa/sholat/token',
       queryParameters: {'sesi': sesi},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchSiswaPresensiDetail({
+    required String filterType,
+    required String filterValue,
+    String? tanggalMulai,
+    String? tanggalSelesai,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/siswa/presensi/detail',
+      queryParameters: {
+        'filter_type': filterType,
+        'filter_value': filterValue,
+        if (tanggalMulai != null && tanggalMulai.isNotEmpty)
+          'tanggal_mulai': tanggalMulai,
+        if (tanggalSelesai != null && tanggalSelesai.isNotEmpty)
+          'tanggal_selesai': tanggalSelesai,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchFormulirDetail(
+    String slug, {
+    bool edit = false,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/siswa/formulir/$slug',
+      queryParameters: edit ? const {'edit': '1'} : null,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchFormulirRiwayat(String slug) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/siswa/formulir/$slug/riwayat',
     );
     return resp.data ?? const <String, dynamic>{};
   }
@@ -131,6 +175,44 @@ class SismikRepository {
     );
   }
 
+  Future<Map<String, dynamic>> submitFormulirOnline({
+    required String slug,
+    required Map<String, dynamic> answers,
+    Map<String, ({List<int> bytes, String filename})> files = const {},
+    bool isEdit = false,
+  }) async {
+    final endpoint =
+        isEdit ? '/siswa/formulir/$slug/update' : '/siswa/formulir/$slug';
+    if (files.isEmpty) {
+      final resp = await _clients.sismik.post<Map<String, dynamic>>(
+        endpoint,
+        data: answers,
+      );
+      return resp.data ?? const <String, dynamic>{};
+    }
+
+    final formMap = <String, dynamic>{};
+    answers.forEach((k, v) {
+      if (v is List) {
+        formMap[k] = v.map((e) => e.toString()).toList();
+      } else if (v != null) {
+        formMap[k] = v.toString();
+      }
+    });
+    for (final entry in files.entries) {
+      formMap[entry.key] = MultipartFile.fromBytes(
+        entry.value.bytes,
+        filename: entry.value.filename,
+      );
+    }
+    final formData = FormData.fromMap(formMap);
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      endpoint,
+      data: formData,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
   // ==================== PETUGAS SHOLAT ====================
 
   Future<Map<String, dynamic>> fetchPetugasSholatStatus() async {
@@ -142,6 +224,27 @@ class SismikRepository {
     final resp = await _clients.sismik.post<Map<String, dynamic>>(
       '/sholat/petugas/scan',
       data: {'qr': qr},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<List<Map<String, dynamic>>> cariSiswaSholat(String query) async {
+    final resp = await _clients.sismik.get<List<dynamic>>(
+      '/sholat/petugas/cari-siswa',
+      queryParameters: {'q': query},
+    );
+    return (resp.data ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> catatManualSholat({
+    required int siswaId,
+    required String sesi,
+  }) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/sholat/petugas/catat-manual',
+      data: {'siswa_id': siswaId, 'sesi': sesi},
     );
     return resp.data ?? const <String, dynamic>{};
   }

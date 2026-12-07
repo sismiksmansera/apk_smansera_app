@@ -33,6 +33,9 @@ class SismikHubScreen extends ConsumerWidget {
     final periodik = auth.periodik;
     final isTeacher = user?.role.isTeacherGroup ?? false;
 
+    final isMuslimSiswa = (user?.isMuslim ?? false) && (user?.sholatFiturAktif ?? true);
+    final isPetugasSiswa = user?.isPetugasSholat == true;
+
     final primaryBento = isTeacher
         ? <_SismikModule>[
             _SismikModule(
@@ -69,17 +72,20 @@ class SismikHubScreen extends ConsumerWidget {
             ),
           ]
         : <_SismikModule>[
-            _SismikModule(
-              title: 'QR Sholat',
-              subtitle: 'Duha, Dzuhur & Jum\'at',
-              badge: 'QR',
-              icon: Icons.qr_code_2_rounded,
-              color: const Color(0xFF0D9488),
-              builder: (_) => const SiswaSholatQrScreen(),
-            ),
+            if (isMuslimSiswa)
+              _SismikModule(
+                title: 'QR Sholat',
+                subtitle: user?.isPutri == true
+                    ? 'Duha, Dzuhur & Halangan'
+                    : 'Duha, Dzuhur & Jum\'at',
+                badge: 'QR',
+                icon: Icons.qr_code_2_rounded,
+                color: const Color(0xFF0D9488),
+                builder: (_) => const SiswaSholatQrScreen(),
+              ),
             _SismikModule(
               title: 'Jadwal KBM',
-              subtitle: 'Jadwal mapel per hari',
+              subtitle: 'Jadwal aktif sesuai tanggal',
               badge: 'Jadwal',
               icon: Icons.schedule_rounded,
               color: AppTheme.indigo,
@@ -95,12 +101,21 @@ class SismikHubScreen extends ConsumerWidget {
             ),
             _SismikModule(
               title: 'Nilai Akademik',
-              subtitle: 'Nilai proses & raport',
+              subtitle: 'Proses, praktik, AKB & asesmen',
               badge: 'Nilai',
               icon: Icons.school_rounded,
               color: AppTheme.primary,
               builder: (_) => const SiswaNilaiScreen(),
             ),
+            if (!isMuslimSiswa)
+              _SismikModule(
+                title: 'Formulir Dinamis',
+                subtitle: 'Kuesioner & formulir aktif',
+                badge: 'Form',
+                icon: Icons.assignment_rounded,
+                color: AppTheme.secondary,
+                builder: (_) => const SiswaFormulirListScreen(),
+              ),
           ];
 
     final secondaryList = isTeacher
@@ -163,21 +178,25 @@ class SismikHubScreen extends ConsumerWidget {
             ),
           ]
         : <_SismikModule>[
-            _SismikModule(
-              title: 'Scan QR Sholat (Petugas)',
-              subtitle: 'Khusus siswa petugas scan sholat',
-              badge: 'Kamera',
-              icon: Icons.qr_code_scanner_rounded,
-              color: AppTheme.primary,
-              builder: (_) => const PetugasSholatScanScreen(),
-            ),
-            _SismikModule(
-              title: 'Rekap Presensi Sholat',
-              subtitle: 'Riwayat pelaksanaan sholat harian',
-              icon: Icons.mosque_rounded,
-              color: AppTheme.secondary,
-              builder: (_) => const SiswaSholatRekapScreen(),
-            ),
+            if (isPetugasSiswa)
+              _SismikModule(
+                title: 'Scan QR Sholat (Petugas)',
+                subtitle: 'Khusus siswa petugas scan presensi sholat',
+                badge: 'Petugas',
+                icon: Icons.qr_code_scanner_rounded,
+                color: AppTheme.primary,
+                builder: (_) => const PetugasSholatScanScreen(),
+              ),
+            if (isMuslimSiswa)
+              _SismikModule(
+                title: 'Rekap Presensi Sholat',
+                subtitle: user?.isPutri == true
+                    ? 'Riwayat Duha, Dzuhur & Halangan'
+                    : 'Riwayat Duha, Dzuhur & Jum\'at',
+                icon: Icons.mosque_rounded,
+                color: AppTheme.secondary,
+                builder: (_) => const SiswaSholatRekapScreen(),
+              ),
             _SismikModule(
               title: 'TKA & Pemilihan PT',
               subtitle: 'Pilih 2 mapel TKA & cari kampus/prodi',

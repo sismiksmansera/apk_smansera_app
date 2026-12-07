@@ -10,6 +10,7 @@ import '../auth/presentation/profile_photo_widgets.dart';
 import '../delta_cbt/presentation/student_sessions_screen.dart';
 import '../pustaka/presentation/opac_katalog_screen.dart';
 import '../sismik/data/sismik_repository.dart';
+import '../sismik/presentation/petugas_sholat_scan_screen.dart';
 import '../sismik/presentation/siswa_sholat_qr_screen.dart';
 
 class SiswaHomeScreen extends ConsumerStatefulWidget {
@@ -188,18 +189,46 @@ class _SiswaHomeScreenState extends ConsumerState<SiswaHomeScreen> {
                 crossAxisSpacing: 9,
                 childAspectRatio: 1.38,
                 children: [
-                  BentoActionCard(
-                    icon: Icons.qr_code_2_rounded,
-                    title: 'QR Sholat',
-                    subtitle: 'Tampilkan QR presensi',
-                    badge: 'QR',
-                    color: const Color(0xFF0D9488),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const SiswaSholatQrScreen(),
+                  if ((user.isMuslim ?? siswaInfo['is_muslim'] == true) &&
+                      (user.sholatFiturAktif ??
+                          data['sholat_fitur_aktif'] != false))
+                    BentoActionCard(
+                      icon: Icons.qr_code_2_rounded,
+                      title: 'QR Sholat',
+                      subtitle: (user.isPutri ?? siswaInfo['is_putri'] == true)
+                          ? 'Duha, Dzuhur & Halangan'
+                          : 'Duha, Dzuhur & Jum\'at',
+                      badge: 'QR',
+                      color: const Color(0xFF0D9488),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const SiswaSholatQrScreen(),
+                        ),
+                      ),
+                    )
+                  else
+                    BentoActionCard(
+                      icon: Icons.schedule_rounded,
+                      title: 'Jadwal KBM',
+                      subtitle: 'Jadwal mapel aktif',
+                      badge: 'KBM',
+                      color: const Color(0xFF0D9488),
+                      onTap: () => widget.onNavigateTab(1),
+                    ),
+                  if (user.isPetugasSholat == true ||
+                      siswaInfo['is_petugas_sholat'] == true)
+                    BentoActionCard(
+                      icon: Icons.qr_code_scanner_rounded,
+                      title: 'Scan QR Sholat',
+                      subtitle: 'Mode petugas presensi',
+                      badge: 'Petugas',
+                      color: const Color(0xFF059669),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const PetugasSholatScanScreen(),
+                        ),
                       ),
                     ),
-                  ),
                   BentoActionCard(
                     icon: Icons.assignment_turned_in_rounded,
                     title: 'Ujian CBT',

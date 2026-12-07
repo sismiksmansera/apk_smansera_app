@@ -38,6 +38,12 @@ class UserProfile {
     this.fotoUrl,
     this.sekolahNama,
     this.sekolahLogoUrl,
+    this.agama,
+    this.jk,
+    this.isMuslim,
+    this.isPutri,
+    this.isPetugasSholat,
+    this.sholatFiturAktif,
   });
 
   final int id;
@@ -50,6 +56,12 @@ class UserProfile {
   final String? fotoUrl;
   final String? sekolahNama;
   final String? sekolahLogoUrl;
+  final String? agama;
+  final String? jk;
+  final bool? isMuslim;
+  final bool? isPutri;
+  final bool? isPetugasSholat;
+  final bool? sholatFiturAktif;
 
   String get identityNumber => nisn ?? nip ?? nis ?? id.toString();
 
@@ -101,6 +113,12 @@ class UserProfile {
     String? fotoUrl,
     String? sekolahNama,
     String? sekolahLogoUrl,
+    String? agama,
+    String? jk,
+    bool? isMuslim,
+    bool? isPutri,
+    bool? isPetugasSholat,
+    bool? sholatFiturAktif,
   }) {
     return UserProfile(
       id: id,
@@ -113,6 +131,12 @@ class UserProfile {
       fotoUrl: fotoUrl ?? this.fotoUrl,
       sekolahNama: sekolahNama ?? this.sekolahNama,
       sekolahLogoUrl: sekolahLogoUrl ?? this.sekolahLogoUrl,
+      agama: agama ?? this.agama,
+      jk: jk ?? this.jk,
+      isMuslim: isMuslim ?? this.isMuslim,
+      isPutri: isPutri ?? this.isPutri,
+      isPetugasSholat: isPetugasSholat ?? this.isPetugasSholat,
+      sholatFiturAktif: sholatFiturAktif ?? this.sholatFiturAktif,
     );
   }
 
@@ -128,6 +152,12 @@ class UserProfile {
       fotoUrl: json['foto_url']?.toString(),
       sekolahNama: json['sekolah_nama']?.toString(),
       sekolahLogoUrl: json['sekolah_logo_url']?.toString(),
+      agama: json['agama']?.toString(),
+      jk: json['jk']?.toString(),
+      isMuslim: json['is_muslim'] as bool?,
+      isPutri: json['is_putri'] as bool?,
+      isPetugasSholat: json['is_petugas_sholat'] as bool?,
+      sholatFiturAktif: json['sholat_fitur_aktif'] as bool?,
     );
   }
 
@@ -142,6 +172,12 @@ class UserProfile {
         'foto_url': fotoUrl,
         'sekolah_nama': sekolahNama,
         'sekolah_logo_url': sekolahLogoUrl,
+        if (agama != null) 'agama': agama,
+        if (jk != null) 'jk': jk,
+        if (isMuslim != null) 'is_muslim': isMuslim,
+        if (isPutri != null) 'is_putri': isPutri,
+        if (isPetugasSholat != null) 'is_petugas_sholat': isPetugasSholat,
+        if (sholatFiturAktif != null) 'sholat_fitur_aktif': sholatFiturAktif,
       };
 }
 
