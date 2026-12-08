@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/modern_widgets.dart';
 import '../auth/presentation/auth_controller.dart';
 import '../auth/presentation/profile_photo_widgets.dart';
 import '../sismik/data/sismik_repository.dart';
