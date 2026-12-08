@@ -732,8 +732,7 @@ class _BkCatatanBimbinganScreenState
                                                     '${c['tanggal'] ?? '-'} • ${c['jenis_bimbingan'] ?? '-'}',
                                                     style: const TextStyle(
                                                       fontSize: 11.5,
-                                                      color: AppTheme
-                                                          .textSecondary,
+                                                      color: AppTheme.muted,
                                                     ),
                                                   ),
                                                 ],

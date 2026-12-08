@@ -357,8 +357,7 @@ class _BkPotensiKuliahScreenState extends ConsumerState<BkPotensiKuliahScreen> {
                                                     '${r['rombel'] ?? '-'} • NISN ${r['nisn'] ?? '-'}',
                                                     style: const TextStyle(
                                                         fontSize: 11.5,
-                                                        color: AppTheme
-                                                            .textSecondary),
+                                                        color: AppTheme.muted),
                                                   ),
                                                 ],
                                               ),
@@ -1728,7 +1727,7 @@ class _BkTugasTambahanScreenState extends ConsumerState<BkTugasTambahanScreen> {
                               leading: const Icon(Icons.supervisor_account_rounded,
                                   color: AppTheme.primaryDark),
                               title: const Text('Guru Wali / Siswa Wali',
-                                  style: TextStyle(fontWeight: FontWeight.w800)),
+                                  style: const TextStyle(fontWeight: FontWeight.w800)),
                               subtitle: Text(
                                   '${guruWali.length} kelompok semester binaan'),
                               trailing: const Icon(Icons.chevron_right_rounded),
@@ -1746,7 +1745,7 @@ class _BkTugasTambahanScreenState extends ConsumerState<BkTugasTambahanScreen> {
                                     title: Text(
                                         (e['nama_ekstrakurikuler'] ?? '-')
                                             .toString(),
-                                        style: TextStyle(
+                                        style: const TextStyle(
                                             fontWeight: FontWeight.w800)),
                                     subtitle: const Text('Pembina Ekstrakurikuler'),
                                   ),
@@ -1764,7 +1763,7 @@ class _BkTugasTambahanScreenState extends ConsumerState<BkTugasTambahanScreen> {
                                         color: AppTheme.primaryDark),
                                     title: Text(
                                         'Wali Kelas ${(w['nama_rombel'] ?? '-').toString()}',
-                                        style: TextStyle(
+                                        style: const TextStyle(
                                             fontWeight: FontWeight.w800)),
                                   ),
                                 ),
