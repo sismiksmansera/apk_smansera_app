@@ -1,7 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/modern_widgets.dart';
+
+String formatBkDate(dynamic raw) {
+  final str = (raw ?? '').toString().trim();
+  if (str.isEmpty || str == '-') return '-';
+  final dt = DateTime.tryParse(str);
+  if (dt == null) return str;
+  final local = str.endsWith('Z') || str.contains('T') ? dt.toLocal() : dt;
+  return DateFormat('dd MMM yyyy').format(local);
+}
 
 class ModernCard extends StatelessWidget {
   const ModernCard({
@@ -46,12 +56,14 @@ class BkDatePickerField extends StatelessWidget {
     required this.valueText,
     required this.onTap,
     this.icon = Icons.calendar_today_rounded,
+    this.compact = false,
   });
 
   final String label;
   final String valueText;
   final VoidCallback onTap;
   final IconData icon;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -61,11 +73,17 @@ class BkDatePickerField extends StatelessWidget {
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: label,
-          prefixIcon: Icon(icon, size: 18, color: AppTheme.primaryDark),
+          prefixIcon: compact
+              ? null
+              : Icon(icon, size: 18, color: AppTheme.primaryDark),
           suffixIcon: const Icon(Icons.expand_more_rounded, size: 20),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         ),
         child: Text(
           valueText,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontSize: 13.5,
             fontWeight: FontWeight.w600,

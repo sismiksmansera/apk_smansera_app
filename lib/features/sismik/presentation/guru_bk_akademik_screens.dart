@@ -22,6 +22,7 @@ class _BkPotensiKuliahScreenState extends ConsumerState<BkPotensiKuliahScreen> {
   final _searchCtrl = TextEditingController();
   String _angkatan = '';
   String _rombel = '';
+  String _mapel = '';
   List<String> _angkatanList = [];
   List<String> _rombelList = [];
   Map<String, dynamic> _stats = const {};
@@ -50,6 +51,7 @@ class _BkPotensiKuliahScreenState extends ConsumerState<BkPotensiKuliahScreen> {
       final res = await ref.read(sismikRepositoryProvider).fetchBkPotensiKuliah(
             angkatan: _angkatan,
             rombel: _rombel,
+            mapel: _mapel,
             search: _searchCtrl.text.trim(),
           );
       if (mounted) {
@@ -218,6 +220,7 @@ class _BkPotensiKuliahScreenState extends ConsumerState<BkPotensiKuliahScreen> {
                       Expanded(
                         child: BkDatePickerField(
                           label: 'Angkatan',
+                      compact: true,
                           valueText: _angkatan.isEmpty ? 'Default' : _angkatan,
                           onTap: () async {
                             final p = await showAuroraOptionPickerModal<String>(
@@ -242,6 +245,7 @@ class _BkPotensiKuliahScreenState extends ConsumerState<BkPotensiKuliahScreen> {
                       Expanded(
                         child: BkDatePickerField(
                           label: 'Rombel',
+                      compact: true,
                           valueText: _rombel.isEmpty ? 'Semua' : _rombel,
                           onTap: () async {
                             final p = await showAuroraOptionPickerModal<String>(
@@ -333,6 +337,7 @@ class _BkPotensiKuliahScreenState extends ConsumerState<BkPotensiKuliahScreen> {
                                         Row(
                                           children: [
                                             PenilaianStudentAvatar(
+                                              backgroundColor: AppTheme.primary,
                                               fotoPath: (r['foto_path'] ?? '').toString(),
                                               fotoExists:
                                                   r['foto_exists'] == true,
@@ -468,6 +473,7 @@ class _BkRekapTkaScreenState extends ConsumerState<BkRekapTkaScreen> {
   final _searchCtrl = TextEditingController();
   String _angkatan = '';
   String _rombel = '';
+  String _mapel = '';
   List<String> _angkatanList = [];
   List<String> _rombelList = [];
   Map<String, dynamic> _mapelStats = const {};
@@ -492,6 +498,7 @@ class _BkRekapTkaScreenState extends ConsumerState<BkRekapTkaScreen> {
       final res = await ref.read(sismikRepositoryProvider).fetchBkRekapTka(
             angkatan: _angkatan,
             rombel: _rombel,
+            mapel: _mapel,
             search: _searchCtrl.text.trim(),
           );
       if (mounted) {
@@ -528,6 +535,7 @@ class _BkRekapTkaScreenState extends ConsumerState<BkRekapTkaScreen> {
                       Expanded(
                         child: BkDatePickerField(
                           label: 'Angkatan',
+                      compact: true,
                           valueText: _angkatan.isEmpty ? 'Semua' : _angkatan,
                           onTap: () async {
                             final p = await showAuroraOptionPickerModal<String>(
@@ -552,6 +560,7 @@ class _BkRekapTkaScreenState extends ConsumerState<BkRekapTkaScreen> {
                       Expanded(
                         child: BkDatePickerField(
                           label: 'Rombel',
+                      compact: true,
                           valueText: _rombel.isEmpty ? 'Semua' : _rombel,
                           onTap: () async {
                             final p = await showAuroraOptionPickerModal<String>(
@@ -592,12 +601,18 @@ class _BkRekapTkaScreenState extends ConsumerState<BkRekapTkaScreen> {
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
-                        children: _mapelStats.entries.take(8).map((e) {
+                        children: _mapelStats.entries.take(10).map((e) {
+                          final active = _mapel == e.key;
                           return Padding(
                             padding: const EdgeInsets.only(right: 6),
-                            child: Chip(
+                            child: FilterChip(
+                              selected: active,
                               label: Text('${e.key}: ${e.value}',
                                   style: const TextStyle(fontSize: 11)),
+                              onSelected: (_) {
+                                setState(() => _mapel = active ? '' : e.key);
+                                _load();
+                              },
                             ),
                           );
                         }).toList(),
@@ -629,6 +644,7 @@ class _BkRekapTkaScreenState extends ConsumerState<BkRekapTkaScreen> {
                               child: Row(
                                 children: [
                                   PenilaianStudentAvatar(
+                                    backgroundColor: AppTheme.primary,
                                     fotoPath: (r['foto_path'] ?? '').toString(),
                                     fotoExists: r['foto_exists'] == true,
                                     initials:
@@ -734,78 +750,77 @@ class _BkRekapRaportScreenState extends ConsumerState<BkRekapRaportScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: BkDatePickerField(
-                      label: 'Angkatan',
-                      valueText: _angkatan.isEmpty ? '-' : _angkatan,
-                      onTap: () async {
-                        final p = await showAuroraOptionPickerModal<String>(
-                          context: context,
-                          title: 'Angkatan',
-                          options: _angkatanList
-                              .map((a) => AuroraPickerOption(value: a, label: a))
-                              .toList(),
-                          currentValue: _angkatan,
-                        );
-                        if (p != null) {
-                          setState(() {
-                            _angkatan = p;
-                            _rombel = '';
-                          });
-                          _load();
-                        }
-                      },
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: BkDatePickerField(
+                          label: 'Angkatan',
+                          compact: true,
+                          valueText: _angkatan.isEmpty ? '-' : _angkatan,
+                          onTap: () async {
+                            final p = await showAuroraOptionPickerModal<String>(
+                              context: context,
+                              title: 'Angkatan',
+                              options: _angkatanList
+                                  .map((a) => AuroraPickerOption(value: a, label: a))
+                                  .toList(),
+                              currentValue: _angkatan,
+                            );
+                            if (p != null) {
+                              setState(() {
+                                _angkatan = p;
+                                _rombel = '';
+                              });
+                              _load();
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: BkDatePickerField(
+                          label: 'Rombel',
+                          compact: true,
+                          valueText: _rombel.isEmpty ? '-' : _rombel,
+                          onTap: () async {
+                            final p = await showAuroraOptionPickerModal<String>(
+                              context: context,
+                              title: 'Rombel',
+                              options: _rombelList
+                                  .map((r) => AuroraPickerOption(value: r, label: r))
+                                  .toList(),
+                              currentValue: _rombel,
+                            );
+                            if (p != null) {
+                              setState(() => _rombel = p);
+                              _load();
+                            }
+                          },
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: BkDatePickerField(
-                      label: 'Rombel',
-                      valueText: _rombel.isEmpty ? '-' : _rombel,
-                      onTap: () async {
-                        final p = await showAuroraOptionPickerModal<String>(
-                          context: context,
-                          title: 'Rombel',
-                          options: _rombelList
-                              .map((r) => AuroraPickerOption(value: r, label: r))
-                              .toList(),
-                          currentValue: _rombel,
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [0, 1, 2, 3, 4, 5, 6].map((sem) {
+                        final active = _semesterKe == sem;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ChoiceChip(
+                            selected: active,
+                            label: Text(sem == 0 ? 'Sem Aktif' : 'Sem $sem'),
+                            onSelected: (_) {
+                              setState(() => _semesterKe = sem);
+                              _load();
+                            },
+                          ),
                         );
-                        if (p != null) {
-                          setState(() => _rombel = p);
-                          _load();
-                        }
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 96,
-                    child: BkDatePickerField(
-                      label: 'Sem',
-                      valueText: _semesterKe == 0 ? 'Aktif' : 'S$_semesterKe',
-                      onTap: () async {
-                        final p = await showAuroraOptionPickerModal<int>(
-                          context: context,
-                          title: 'Semester',
-                          options: const [
-                            AuroraPickerOption(value: 0, label: 'Aktif'),
-                            AuroraPickerOption(value: 1, label: 'Sem 1'),
-                            AuroraPickerOption(value: 2, label: 'Sem 2'),
-                            AuroraPickerOption(value: 3, label: 'Sem 3'),
-                            AuroraPickerOption(value: 4, label: 'Sem 4'),
-                            AuroraPickerOption(value: 5, label: 'Sem 5'),
-                            AuroraPickerOption(value: 6, label: 'Sem 6'),
-                          ],
-                          currentValue: _semesterKe,
-                        );
-                        if (p != null) {
-                          setState(() => _semesterKe = p);
-                          _load();
-                        }
-                      },
+                      }).toList(),
                     ),
                   ),
                 ],
@@ -835,6 +850,7 @@ class _BkRekapRaportScreenState extends ConsumerState<BkRekapRaportScreen> {
                               child: ExpansionTile(
                                 tilePadding: EdgeInsets.zero,
                                 leading: PenilaianStudentAvatar(
+                                  backgroundColor: AppTheme.primary,
                                   fotoPath: (s['foto_path'] ?? '').toString(),
                                   fotoExists: s['foto_exists'] == true,
                                   initials: (s['initials'] ?? 'S').toString(),
@@ -1019,6 +1035,7 @@ class _BkRiwayatAkademikScreenState
                     GestureDetector(
                       onTap: () => showStudentPhotoPreview(context, siswa),
                       child: PenilaianStudentAvatar(
+                        backgroundColor: AppTheme.primary,
                         fotoPath: (siswa['foto_path'] ?? '').toString(),
                         fotoExists: siswa['foto_exists'] == true,
                         initials: (siswa['initials'] ?? 'S').toString(),
@@ -1153,7 +1170,7 @@ class _BkCekPresensiScreenState extends ConsumerState<BkCekPresensiScreen> {
   List<Map<String, dynamic>> _rombels = [];
   int? _selectedRombelId;
   String _selectedRombelNama = 'Pilih Rombel';
-  String _tanggal = DateFormat('yyyy-MM-dd').format(DateTime.now());
+  String _tanggal = '';
   Map<String, dynamic> _summary = const {};
   List<Map<String, dynamic>> _students = [];
   bool _editEnabled = false;
@@ -1184,6 +1201,9 @@ class _BkCekPresensiScreenState extends ConsumerState<BkCekPresensiScreen> {
           _rombels = rombels;
           _selectedRombelId = rid;
           _selectedRombelNama = rname;
+          if (_tanggal.isEmpty && (res['tanggal'] ?? '').toString().isNotEmpty) {
+            _tanggal = res['tanggal'].toString();
+          }
           _summary = safeJsonMap(res['summary']);
           _students = safeJsonMapList(res['students']);
           _editEnabled = res['edit_presensi_enabled'] == true;
@@ -1218,6 +1238,7 @@ class _BkCekPresensiScreenState extends ConsumerState<BkCekPresensiScreen> {
                       Expanded(
                         child: BkDatePickerField(
                           label: 'Rombel',
+                      compact: true,
                           valueText: _selectedRombelNama,
                           onTap: () async {
                             final picked =
@@ -1255,7 +1276,8 @@ class _BkCekPresensiScreenState extends ConsumerState<BkCekPresensiScreen> {
                       Expanded(
                         child: BkDatePickerField(
                           label: 'Tanggal',
-                          valueText: _tanggal,
+                          compact: true,
+                          valueText: _tanggal.isEmpty ? 'Terbaru' : formatBkDate(_tanggal),
                           icon: Icons.calendar_today_rounded,
                           onTap: () async {
                             final dt = await showDatePicker(
@@ -1332,6 +1354,7 @@ class _BkCekPresensiScreenState extends ConsumerState<BkCekPresensiScreen> {
                               child: ExpansionTile(
                                 tilePadding: EdgeInsets.zero,
                                 leading: PenilaianStudentAvatar(
+                                  backgroundColor: AppTheme.primary,
                                   fotoPath: (s['foto_path'] ?? '').toString(),
                                   fotoExists: s['foto_exists'] == true,
                                   initials: (s['initials'] ?? 'S').toString(),

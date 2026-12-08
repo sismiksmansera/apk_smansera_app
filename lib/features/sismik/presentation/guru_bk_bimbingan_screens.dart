@@ -101,9 +101,10 @@ class _BkSiswaBimbinganScreenState
                   ),
                   const SizedBox(width: 8),
                   SizedBox(
-                    width: 108,
+                    width: 116,
                     child: BkDatePickerField(
                       label: 'Tingkat',
+                      compact: true,
                       valueText: _tingkat.isEmpty ? 'Semua' : _tingkat,
                       onTap: () async {
                         final picked = await showAuroraOptionPickerModal<String>(
@@ -182,6 +183,7 @@ class _BkSiswaBimbinganScreenState
                                         GestureDetector(
                                           onTap: () => showStudentPhotoPreview(context, s),
                                           child: PenilaianStudentAvatar(
+                                            backgroundColor: AppTheme.primary,
                                             fotoPath: fotoPath ?? '',
                                             fotoExists: fotoExists,
                                             initials: initials,
@@ -708,6 +710,7 @@ class _BkCatatanBimbinganScreenState
                                         Row(
                                           children: [
                                             PenilaianStudentAvatar(
+                                              backgroundColor: AppTheme.primary,
                                               fotoPath: (c['foto_path'] ?? '').toString(),
                                               fotoExists:
                                                   c['foto_exists'] == true,
@@ -729,7 +732,7 @@ class _BkCatatanBimbinganScreenState
                                                     ),
                                                   ),
                                                   Text(
-                                                    '${c['tanggal'] ?? '-'} • ${c['jenis_bimbingan'] ?? '-'}',
+                                                    '${formatBkDate(c['tanggal'])} • ${c['jenis_bimbingan'] ?? '-'}',
                                                     style: const TextStyle(
                                                       fontSize: 11.5,
                                                       color: AppTheme.muted,
@@ -1095,6 +1098,7 @@ class _BkPanggilanOrtuScreenState extends ConsumerState<BkPanggilanOrtuScreen> {
                                   Row(
                                     children: [
                                       PenilaianStudentAvatar(
+                                        backgroundColor: AppTheme.primary,
                                         fotoPath: (p['foto_path'] ?? '').toString(),
                                         fotoExists: p['foto_exists'] == true,
                                         initials:
@@ -1115,7 +1119,7 @@ class _BkPanggilanOrtuScreenState extends ConsumerState<BkPanggilanOrtuScreen> {
                                               ),
                                             ),
                                             Text(
-                                              '${p['tanggal_panggilan'] ?? '-'} • ${p['jam_panggilan'] ?? '-'} • ${p['tempat'] ?? '-'}',
+                                              '${formatBkDate(p['tanggal_panggilan'])} • ${p['jam_panggilan'] ?? '-'} • ${p['tempat'] ?? '-'}',
                                               style: const TextStyle(
                                                 fontSize: 11.5,
                                                 color: AppTheme.muted,
@@ -1474,7 +1478,7 @@ class _BkPelanggaranScreenState extends ConsumerState<BkPelanggaranScreen> {
                                       ),
                                       const Spacer(),
                                       Text(
-                                        (p['tanggal'] ?? '-').toString(),
+                                        formatBkDate(p['tanggal']),
                                         style: const TextStyle(
                                           fontSize: 12,
                                           color: AppTheme.muted,
@@ -1487,23 +1491,57 @@ class _BkPelanggaranScreenState extends ConsumerState<BkPelanggaranScreen> {
                                     Wrap(
                                       spacing: 6,
                                       runSpacing: 6,
-                                      children: siswaList.map((s) {
-                                        return Chip(
-                                          avatar: PenilaianStudentAvatar(
-                                            fotoPath: (s['foto_path'] ?? '').toString(),
-                                            fotoExists:
-                                                s['foto_exists'] == true,
-                                            initials: (s['initials'] ?? 'S')
-                                                .toString(),
-                                            size: 24,
+                                      children: [
+                                        ...siswaList.take(3).map((s) {
+                                          return Chip(
+                                            avatar: PenilaianStudentAvatar(
+                                              backgroundColor: AppTheme.primary,
+                                              fotoPath: (s['foto_path'] ?? '').toString(),
+                                              fotoExists: s['foto_exists'] == true,
+                                              initials: (s['initials'] ?? 'S').toString(),
+                                              size: 24,
+                                            ),
+                                            label: Text(
+                                              '${s['nama'] ?? '-'}',
+                                              style: const TextStyle(fontSize: 11.5),
+                                            ),
+                                          );
+                                        }),
+                                        if (siswaList.length > 3)
+                                          ActionChip(
+                                            label: Text(
+                                              '+${siswaList.length - 3} siswa lainnya',
+                                              style: const TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppTheme.primaryDark,
+                                              ),
+                                            ),
+                                            onPressed: () {
+                                              showBkFormModal<void>(
+                                                context: context,
+                                                title: 'Daftar Siswa Pelanggaran',
+                                                subtitle: '${siswaList.length} siswa tercatat',
+                                                child: Column(
+                                                  children: siswaList.map((s) {
+                                                    return ListTile(
+                                                      dense: true,
+                                                      leading: PenilaianStudentAvatar(
+                                                        backgroundColor: AppTheme.primary,
+                                                        fotoPath: (s['foto_path'] ?? '').toString(),
+                                                        fotoExists: s['foto_exists'] == true,
+                                                        initials: (s['initials'] ?? 'S').toString(),
+                                                        size: 32,
+                                                      ),
+                                                      title: Text((s['nama'] ?? '-').toString()),
+                                                      subtitle: Text('${s['rombel'] ?? '-'} • ${s['nisn'] ?? '-'}'),
+                                                    );
+                                                  }).toList(),
+                                                ),
+                                              );
+                                            },
                                           ),
-                                          label: Text(
-                                            '${s['nama'] ?? '-'}',
-                                            style:
-                                                const TextStyle(fontSize: 11.5),
-                                          ),
-                                        );
-                                      }).toList(),
+                                      ],
                                     ),
                                   const SizedBox(height: 6),
                                   Text(
@@ -1599,11 +1637,14 @@ class _BkJurnalScreenState extends ConsumerState<BkJurnalScreen> {
     String tanggal = (existing?['tanggal'] ??
             DateFormat('yyyy-MM-dd').format(DateTime.now()))
         .toString();
-    String jenisSubyek = (existing?['jenis_subyek'] ?? 'Siswa').toString();
+    String jenisAktivitas = (existing?['jenis_aktivitas'] ?? 'Rapat/Koordinasi').toString();
+    String tipeSubyek = (existing?['tipe_subyek'] ?? 'Lainnya').toString();
     final namaCtrl = TextEditingController(
-        text: (existing?['nama_subyek'] ?? '').toString());
-    final uraianCtrl =
-        TextEditingController(text: (existing?['uraian'] ?? '').toString());
+        text: (existing?['subyek_manual'] ?? existing?['nama_subyek'] ?? '').toString());
+    final uraianCtrl = TextEditingController(
+        text: (existing?['deskripsi'] ?? '').toString());
+    final ketCtrl = TextEditingController(
+        text: (existing?['keterangan'] ?? '').toString());
 
     final saved = await showBkFormModal<bool>(
       context: context,
@@ -1630,35 +1671,64 @@ class _BkJurnalScreenState extends ConsumerState<BkJurnalScreen> {
             ),
             const SizedBox(height: 10),
             BkDatePickerField(
-              label: 'Jenis Subyek',
-              valueText: jenisSubyek,
+              label: 'Jenis Aktivitas',
+              valueText: jenisAktivitas,
               onTap: () async {
                 final p = await showAuroraOptionPickerModal<String>(
                   context: ctx,
-                  title: 'Jenis Subyek',
+                  title: 'Jenis Aktivitas',
+                  options: const [
+                    AuroraPickerOption(value: 'Konseling Individu', label: 'Konseling Individu'),
+                    AuroraPickerOption(value: 'Konseling Kelompok', label: 'Konseling Kelompok'),
+                    AuroraPickerOption(value: 'Bimbingan Klasikal', label: 'Bimbingan Klasikal'),
+                    AuroraPickerOption(value: 'Home Visit', label: 'Home Visit'),
+                    AuroraPickerOption(value: 'Konferensi Kasus', label: 'Konferensi Kasus'),
+                    AuroraPickerOption(value: 'Rapat/Koordinasi', label: 'Rapat/Koordinasi'),
+                    AuroraPickerOption(value: 'Konsultasi Ortu', label: 'Konsultasi Ortu'),
+                    AuroraPickerOption(value: 'Lainnya', label: 'Lainnya'),
+                  ],
+                  currentValue: jenisAktivitas,
+                );
+                if (p != null) setModal(() => jenisAktivitas = p);
+              },
+            ),
+            const SizedBox(height: 10),
+            BkDatePickerField(
+              label: 'Tipe Subyek',
+              valueText: tipeSubyek,
+              onTap: () async {
+                final p = await showAuroraOptionPickerModal<String>(
+                  context: ctx,
+                  title: 'Tipe Subyek',
                   options: const [
                     AuroraPickerOption(value: 'Siswa', label: 'Siswa'),
                     AuroraPickerOption(value: 'Orang Tua', label: 'Orang Tua'),
                     AuroraPickerOption(value: 'Guru/Staf', label: 'Guru / Staf'),
-                    AuroraPickerOption(value: 'Umum', label: 'Umum'),
+                    AuroraPickerOption(value: 'Lainnya', label: 'Lainnya'),
                   ],
-                  currentValue: jenisSubyek,
+                  currentValue: tipeSubyek,
                 );
-                if (p != null) setModal(() => jenisSubyek = p);
+                if (p != null) setModal(() => tipeSubyek = p);
               },
             ),
             const SizedBox(height: 10),
             TextField(
               controller: namaCtrl,
               decoration:
-                  const InputDecoration(labelText: 'Nama Subyek / Pihak'),
+                  const InputDecoration(labelText: 'Subyek / Pihak Terkait'),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: uraianCtrl,
               maxLines: 3,
               decoration:
-                  const InputDecoration(labelText: 'Uraian Kegiatan BK *'),
+                  const InputDecoration(labelText: 'Deskripsi Kegiatan BK *'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: ketCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Keterangan'),
             ),
             const SizedBox(height: 16),
             FilledButton(
@@ -1667,9 +1737,11 @@ class _BkJurnalScreenState extends ConsumerState<BkJurnalScreen> {
                 final repo = ref.read(sismikRepositoryProvider);
                 final payload = {
                   'tanggal': tanggal,
-                  'jenis_subyek': jenisSubyek,
-                  'nama_subyek': namaCtrl.text.trim(),
-                  'uraian': uraianCtrl.text.trim(),
+                  'jenis_aktivitas': jenisAktivitas,
+                  'tipe_subyek': tipeSubyek,
+                  'subyek_manual': namaCtrl.text.trim(),
+                  'deskripsi': uraianCtrl.text.trim(),
+                  'keterangan': ketCtrl.text.trim(),
                 };
                 if (isEdit) {
                   await repo.updateBkJurnalManual(
@@ -1762,7 +1834,7 @@ class _BkJurnalScreenState extends ConsumerState<BkJurnalScreen> {
                                           ),
                                           const Spacer(),
                                           Text(
-                                            (e['tanggal'] ?? '-').toString(),
+                                            formatBkDate(e['tanggal']),
                                             style: const TextStyle(
                                                 fontSize: 12,
                                                 color: AppTheme.muted),
@@ -1811,15 +1883,17 @@ class _BkJurnalScreenState extends ConsumerState<BkJurnalScreen> {
                                     children: [
                                       Row(
                                         children: [
-                                          Text(
-                                            '${m['jenis_subyek'] ?? '-'} • ${m['nama_subyek'] ?? '-'}',
-                                            style: const TextStyle(
-                                                fontWeight: FontWeight.w800,
-                                                fontSize: 13.5),
+                                          Expanded(
+                                            child: Text(
+                                              '${m['jenis_aktivitas'] ?? '-'} • ${m['nama_subyek'] ?? '-'}',
+                                              style: const TextStyle(
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 13.5),
+                                            ),
                                           ),
-                                          const Spacer(),
+                                          const SizedBox(width: 8),
                                           Text(
-                                            (m['tanggal'] ?? '-').toString(),
+                                            formatBkDate(m['tanggal']),
                                             style: const TextStyle(
                                                 fontSize: 12,
                                                 color: AppTheme.muted),
@@ -1827,7 +1901,17 @@ class _BkJurnalScreenState extends ConsumerState<BkJurnalScreen> {
                                         ],
                                       ),
                                       const SizedBox(height: 6),
-                                      Text((m['uraian'] ?? '-').toString()),
+                                      Text((m['deskripsi'] ?? '-').toString()),
+                                      if ((m['keterangan'] ?? '').toString().trim().isNotEmpty) ...[
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          'Ket: ${m['keterangan']}',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: AppTheme.muted,
+                                          ),
+                                        ),
+                                      ],
                                       Row(
                                         mainAxisAlignment:
                                             MainAxisAlignment.end,
