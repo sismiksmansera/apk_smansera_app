@@ -708,8 +708,7 @@ class _BkCatatanBimbinganScreenState
                                         Row(
                                           children: [
                                             PenilaianStudentAvatar(
-                                              fotoPath:
-                                                  c['foto_path']?.toString(),
+                                              fotoPath: (c['foto_path'] ?? '').toString(),
                                               fotoExists:
                                                   c['foto_exists'] == true,
                                               initials: (c['initials'] ?? 'S')
@@ -795,8 +794,7 @@ class _BkCatatanBimbinganScreenState
                                                     .read(
                                                         sismikRepositoryProvider)
                                                     .deleteBkCatatan(
-                                                        SismikRepository
-                                                            .safeJsonInt(
+                                                        safeJsonInt(
                                                                 c['id']));
                                                 _load();
                                               },
@@ -1177,7 +1175,7 @@ class _BkPanggilanOrtuScreenState extends ConsumerState<BkPanggilanOrtuScreen> {
                                         },
                                         child: const Text('Hapus',
                                             style:
-                                                const TextStyle(color: Color(0xFFDC2626))),
+                                                TextStyle(color: Color(0xFFDC2626))),
                                       ),
                                     ],
                                   ),
@@ -1493,8 +1491,7 @@ class _BkPelanggaranScreenState extends ConsumerState<BkPelanggaranScreen> {
                                       children: siswaList.map((s) {
                                         return Chip(
                                           avatar: PenilaianStudentAvatar(
-                                            fotoPath:
-                                                s['foto_path']?.toString(),
+                                            fotoPath: (s['foto_path'] ?? '').toString(),
                                             fotoExists:
                                                 s['foto_exists'] == true,
                                             initials: (s['initials'] ?? 'S')
@@ -1545,7 +1542,7 @@ class _BkPelanggaranScreenState extends ConsumerState<BkPelanggaranScreen> {
                                         },
                                         child: const Text('Hapus',
                                             style:
-                                                const TextStyle(color: Color(0xFFDC2626))),
+                                                TextStyle(color: Color(0xFFDC2626))),
                                       ),
                                     ],
                                   ),
@@ -1847,8 +1844,7 @@ class _BkJurnalScreenState extends ConsumerState<BkJurnalScreen> {
                                                   .read(
                                                       sismikRepositoryProvider)
                                                   .deleteBkJurnalManual(
-                                                      SismikRepository
-                                                          .safeJsonInt(
+                                                      safeJsonInt(
                                                               m['id']));
                                               _load();
                                             },

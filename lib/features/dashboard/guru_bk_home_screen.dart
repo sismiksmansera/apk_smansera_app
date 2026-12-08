@@ -127,7 +127,7 @@ class _GuruBkHomeScreenState extends ConsumerState<GuruBkHomeScreen> {
                       const SizedBox(height: 6),
                       Text(
                         user?.nama ?? 'Guru BK',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: Colors.white,
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
@@ -289,7 +289,7 @@ class _GuruBkHomeScreenState extends ConsumerState<GuruBkHomeScreen> {
                       Expanded(
                         child: Text(
                           'Presensi Siswa Hari Ini ($hariIni)',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 14,
                             color: AppTheme.ink,

@@ -169,7 +169,7 @@ class _BkPotensiKuliahScreenState extends ConsumerState<BkPotensiKuliahScreen> {
                         if (ctx.mounted) Navigator.of(ctx).pop(true);
                       },
                       child: const Text('Reset',
-                          style: const TextStyle(color: Color(0xFFDC2626))),
+                          style: TextStyle(color: Color(0xFFDC2626))),
                     ),
                   ),
                 if (validasi.isNotEmpty) const SizedBox(width: 8),
@@ -333,8 +333,7 @@ class _BkPotensiKuliahScreenState extends ConsumerState<BkPotensiKuliahScreen> {
                                         Row(
                                           children: [
                                             PenilaianStudentAvatar(
-                                              fotoPath:
-                                                  r['foto_path']?.toString(),
+                                              fotoPath: (r['foto_path'] ?? '').toString(),
                                               fotoExists:
                                                   r['foto_exists'] == true,
                                               initials: (r['initials'] ?? 'S')
@@ -1383,8 +1382,7 @@ class _BkCekPresensiScreenState extends ConsumerState<BkCekPresensiScreen> {
                                                     .read(
                                                         sismikRepositoryProvider)
                                                     .updateBkCekPresensi(
-                                                        SismikRepository
-                                                            .safeJsonInt(
+                                                        safeJsonInt(
                                                                 jp['id']),
                                                         p);
                                                 _load();
@@ -1748,7 +1746,7 @@ class _BkTugasTambahanScreenState extends ConsumerState<BkTugasTambahanScreen> {
                                     title: Text(
                                         (e['nama_ekstrakurikuler'] ?? '-')
                                             .toString(),
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                             fontWeight: FontWeight.w800)),
                                     subtitle: const Text('Pembina Ekstrakurikuler'),
                                   ),
@@ -1766,7 +1764,7 @@ class _BkTugasTambahanScreenState extends ConsumerState<BkTugasTambahanScreen> {
                                         color: AppTheme.primaryDark),
                                     title: Text(
                                         'Wali Kelas ${(w['nama_rombel'] ?? '-').toString()}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                             fontWeight: FontWeight.w800)),
                                   ),
                                 ),
