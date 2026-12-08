@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/modern_widgets.dart';
 import '../data/sismik_repository.dart';
+import 'guru_bk_widgets.dart';
 import 'guru_penilaian_modals.dart';
 
 // ==================== POTENSI KULIAH & VALIDASI GURU BK ====================
@@ -53,10 +54,10 @@ class _BkPotensiKuliahScreenState extends ConsumerState<BkPotensiKuliahScreen> {
           );
       if (mounted) {
         setState(() {
-          _angkatanList = SismikRepository.safeJsonStringList(res['angkatan_list']);
-          _rombelList = SismikRepository.safeJsonStringList(res['rombel_list']);
-          _stats = SismikRepository.safeJsonMap(res['stats']);
-          _rows = SismikRepository.safeJsonMapList(res['rows']);
+          _angkatanList = safeJsonStringList(res['angkatan_list']);
+          _rombelList = safeJsonStringList(res['rombel_list']);
+          _stats = safeJsonMap(res['stats']);
+          _rows = safeJsonMapList(res['rows']);
           _loading = false;
         });
       }
@@ -75,10 +76,10 @@ class _BkPotensiKuliahScreenState extends ConsumerState<BkPotensiKuliahScreen> {
     final detail = await repo.fetchBkPotensiKuliahDetail(siswaId);
     if (!mounted) return;
 
-    final siswa = SismikRepository.safeJsonMap(detail['siswa']);
-    final validasi = SismikRepository.safeJsonMap(detail['validasi']);
-    final riwayat = SismikRepository.safeJsonMapList(detail['riwayat_nilai']);
-    final rataTotal = SismikRepository.trySafeJsonDouble(detail['rata_total']);
+    final siswa = safeJsonMap(detail['siswa']);
+    final validasi = safeJsonMap(detail['validasi']);
+    final riwayat = safeJsonMapList(detail['riwayat_nilai']);
+    final rataTotal = trySafeJsonDouble(detail['rata_total']);
 
     String eligible = (validasi['eligible'] ?? 'Tidak').toString();
     final ekonomiCtrl = TextEditingController(
@@ -90,7 +91,7 @@ class _BkPotensiKuliahScreenState extends ConsumerState<BkPotensiKuliahScreen> {
     final catatanCtrl =
         TextEditingController(text: (validasi['catatan_lain'] ?? '').toString());
 
-    final changed = await showAuroraCenterModal<bool>(
+    final changed = await showBkFormModal<bool>(
       context: context,
       title: 'Validasi Guru BK',
       subtitle: '${siswa['nama'] ?? '-'} • NISN ${siswa['nisn'] ?? '-'}',
@@ -119,7 +120,7 @@ class _BkPotensiKuliahScreenState extends ConsumerState<BkPotensiKuliahScreen> {
               ),
               const SizedBox(height: 10),
             ],
-            AuroraPickerField(
+            BkDatePickerField(
               label: 'Status Eligible SNBP',
               valueText: eligible,
               onTap: () async {
@@ -130,7 +131,7 @@ class _BkPotensiKuliahScreenState extends ConsumerState<BkPotensiKuliahScreen> {
                     AuroraPickerOption(value: 'Ya', label: 'Ya (Eligible)'),
                     AuroraPickerOption(value: 'Tidak', label: 'Tidak'),
                   ],
-                  selectedValue: eligible,
+                  currentValue: eligible,
                 );
                 if (p != null) setModal(() => eligible = p);
               },
@@ -215,7 +216,7 @@ class _BkPotensiKuliahScreenState extends ConsumerState<BkPotensiKuliahScreen> {
                   Row(
                     children: [
                       Expanded(
-                        child: AuroraPickerField(
+                        child: BkDatePickerField(
                           label: 'Angkatan',
                           valueText: _angkatan.isEmpty ? 'Default' : _angkatan,
                           onTap: () async {
@@ -228,7 +229,7 @@ class _BkPotensiKuliahScreenState extends ConsumerState<BkPotensiKuliahScreen> {
                                 ..._angkatanList.map((a) =>
                                     AuroraPickerOption(value: a, label: a)),
                               ],
-                              selectedValue: _angkatan,
+                              currentValue: _angkatan,
                             );
                             if (p != null) {
                               setState(() => _angkatan = p);
@@ -239,7 +240,7 @@ class _BkPotensiKuliahScreenState extends ConsumerState<BkPotensiKuliahScreen> {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: AuroraPickerField(
+                        child: BkDatePickerField(
                           label: 'Rombel',
                           valueText: _rombel.isEmpty ? 'Semua' : _rombel,
                           onTap: () async {
@@ -252,7 +253,7 @@ class _BkPotensiKuliahScreenState extends ConsumerState<BkPotensiKuliahScreen> {
                                 ..._rombelList.map((r) =>
                                     AuroraPickerOption(value: r, label: r)),
                               ],
-                              selectedValue: _rombel,
+                              currentValue: _rombel,
                             );
                             if (p != null) {
                               setState(() => _rombel = p);
@@ -280,16 +281,16 @@ class _BkPotensiKuliahScreenState extends ConsumerState<BkPotensiKuliahScreen> {
                   Row(
                     children: [
                       _StatPill('Total',
-                          '${SismikRepository.safeJsonInt(_stats['total'])}',
+                          '${safeJsonInt(_stats['total'])}',
                           AppTheme.primaryDark),
                       const SizedBox(width: 8),
                       _StatPill('Eligible',
-                          '${SismikRepository.safeJsonInt(_stats['eligible'])}',
+                          '${safeJsonInt(_stats['eligible'])}',
                           AppTheme.emerald),
                       const SizedBox(width: 8),
                       _StatPill(
                           'Belum',
-                          '${SismikRepository.safeJsonInt(_stats['belum_eligible'])}',
+                          '${safeJsonInt(_stats['belum_eligible'])}',
                           AppTheme.accentAmber),
                     ],
                   ),
@@ -320,7 +321,7 @@ class _BkPotensiKuliahScreenState extends ConsumerState<BkPotensiKuliahScreen> {
                                     const SizedBox(height: 10),
                                 itemBuilder: (_, i) {
                                   final r = _rows[i];
-                                  final sid = SismikRepository.safeJsonInt(
+                                  final sid = safeJsonInt(
                                       r['siswa_id']);
                                   final eligible = r['eligible'] == 'Ya';
                                   return ModernCard(
@@ -497,10 +498,10 @@ class _BkRekapTkaScreenState extends ConsumerState<BkRekapTkaScreen> {
           );
       if (mounted) {
         setState(() {
-          _angkatanList = SismikRepository.safeJsonStringList(res['angkatan_list']);
-          _rombelList = SismikRepository.safeJsonStringList(res['rombel_list']);
-          _mapelStats = SismikRepository.safeJsonMap(res['mapel_stats']);
-          _rows = SismikRepository.safeJsonMapList(res['data']);
+          _angkatanList = safeJsonStringList(res['angkatan_list']);
+          _rombelList = safeJsonStringList(res['rombel_list']);
+          _mapelStats = safeJsonMap(res['mapel_stats']);
+          _rows = safeJsonMapList(res['data']);
           _loading = false;
         });
       }
@@ -527,7 +528,7 @@ class _BkRekapTkaScreenState extends ConsumerState<BkRekapTkaScreen> {
                   Row(
                     children: [
                       Expanded(
-                        child: AuroraPickerField(
+                        child: BkDatePickerField(
                           label: 'Angkatan',
                           valueText: _angkatan.isEmpty ? 'Semua' : _angkatan,
                           onTap: () async {
@@ -540,7 +541,7 @@ class _BkRekapTkaScreenState extends ConsumerState<BkRekapTkaScreen> {
                                 ..._angkatanList.map((a) =>
                                     AuroraPickerOption(value: a, label: a)),
                               ],
-                              selectedValue: _angkatan,
+                              currentValue: _angkatan,
                             );
                             if (p != null) {
                               setState(() => _angkatan = p);
@@ -551,7 +552,7 @@ class _BkRekapTkaScreenState extends ConsumerState<BkRekapTkaScreen> {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: AuroraPickerField(
+                        child: BkDatePickerField(
                           label: 'Rombel',
                           valueText: _rombel.isEmpty ? 'Semua' : _rombel,
                           onTap: () async {
@@ -564,7 +565,7 @@ class _BkRekapTkaScreenState extends ConsumerState<BkRekapTkaScreen> {
                                 ..._rombelList.map((r) =>
                                     AuroraPickerOption(value: r, label: r)),
                               ],
-                              selectedValue: _rombel,
+                              currentValue: _rombel,
                             );
                             if (p != null) {
                               setState(() => _rombel = p);
@@ -711,9 +712,9 @@ class _BkRekapRaportScreenState extends ConsumerState<BkRekapRaportScreen> {
         setState(() {
           _angkatan = (res['angkatan_selected'] ?? _angkatan).toString();
           _rombel = (res['rombel_selected'] ?? _rombel).toString();
-          _angkatanList = SismikRepository.safeJsonStringList(res['angkatan_list']);
-          _rombelList = SismikRepository.safeJsonStringList(res['rombel_list']);
-          _students = SismikRepository.safeJsonMapList(res['students']);
+          _angkatanList = safeJsonStringList(res['angkatan_list']);
+          _rombelList = safeJsonStringList(res['rombel_list']);
+          _students = safeJsonMapList(res['students']);
           _loading = false;
         });
       }
@@ -738,7 +739,7 @@ class _BkRekapRaportScreenState extends ConsumerState<BkRekapRaportScreen> {
               child: Row(
                 children: [
                   Expanded(
-                    child: AuroraPickerField(
+                    child: BkDatePickerField(
                       label: 'Angkatan',
                       valueText: _angkatan.isEmpty ? '-' : _angkatan,
                       onTap: () async {
@@ -748,7 +749,7 @@ class _BkRekapRaportScreenState extends ConsumerState<BkRekapRaportScreen> {
                           options: _angkatanList
                               .map((a) => AuroraPickerOption(value: a, label: a))
                               .toList(),
-                          selectedValue: _angkatan,
+                          currentValue: _angkatan,
                         );
                         if (p != null) {
                           setState(() {
@@ -762,7 +763,7 @@ class _BkRekapRaportScreenState extends ConsumerState<BkRekapRaportScreen> {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: AuroraPickerField(
+                    child: BkDatePickerField(
                       label: 'Rombel',
                       valueText: _rombel.isEmpty ? '-' : _rombel,
                       onTap: () async {
@@ -772,7 +773,7 @@ class _BkRekapRaportScreenState extends ConsumerState<BkRekapRaportScreen> {
                           options: _rombelList
                               .map((r) => AuroraPickerOption(value: r, label: r))
                               .toList(),
-                          selectedValue: _rombel,
+                          currentValue: _rombel,
                         );
                         if (p != null) {
                           setState(() => _rombel = p);
@@ -784,7 +785,7 @@ class _BkRekapRaportScreenState extends ConsumerState<BkRekapRaportScreen> {
                   const SizedBox(width: 8),
                   SizedBox(
                     width: 96,
-                    child: AuroraPickerField(
+                    child: BkDatePickerField(
                       label: 'Sem',
                       valueText: _semesterKe == 0 ? 'Aktif' : 'S$_semesterKe',
                       onTap: () async {
@@ -800,7 +801,7 @@ class _BkRekapRaportScreenState extends ConsumerState<BkRekapRaportScreen> {
                             AuroraPickerOption(value: 5, label: 'Sem 5'),
                             AuroraPickerOption(value: 6, label: 'Sem 6'),
                           ],
-                          selectedValue: _semesterKe,
+                          currentValue: _semesterKe,
                         );
                         if (p != null) {
                           setState(() => _semesterKe = p);
@@ -829,8 +830,8 @@ class _BkRekapRaportScreenState extends ConsumerState<BkRekapRaportScreen> {
                           itemBuilder: (_, i) {
                             final s = _students[i];
                             final nilaiMap =
-                                SismikRepository.safeJsonMap(s['nilai']);
-                            final rata = SismikRepository.trySafeJsonDouble(
+                                safeJsonMap(s['nilai']);
+                            final rata = trySafeJsonDouble(
                                 s['rata_rata']);
                             return ModernCard(
                               child: ExpansionTile(
@@ -924,7 +925,7 @@ class _BkRiwayatAkademikScreenState
       final res = await ref.read(sismikRepositoryProvider).searchBkSiswa(q);
       if (mounted) {
         setState(() {
-          _searchResults = SismikRepository.safeJsonMapList(res['siswa']);
+          _searchResults = safeJsonMapList(res['siswa']);
           _loading = false;
         });
       }
@@ -952,13 +953,13 @@ class _BkRiwayatAkademikScreenState
 
   @override
   Widget build(BuildContext context) {
-    final siswa = SismikRepository.safeJsonMap(_detail?['siswa']);
-    final riwayat = SismikRepository.safeJsonMapList(_detail?['riwayat']);
+    final siswa = safeJsonMap(_detail?['siswa']);
+    final riwayat = safeJsonMapList(_detail?['riwayat']);
     final presensi =
-        SismikRepository.safeJsonMap(_detail?['presensi_summary']);
-    final catatanBk = SismikRepository.safeJsonMapList(_detail?['catatan_bk']);
+        safeJsonMap(_detail?['presensi_summary']);
+    final catatanBk = safeJsonMapList(_detail?['catatan_bk']);
     final pelanggaran =
-        SismikRepository.safeJsonMapList(_detail?['pelanggaran']);
+        safeJsonMapList(_detail?['pelanggaran']);
 
     return Scaffold(
       appBar: const AuroraGlassAppBar(
@@ -998,7 +999,7 @@ class _BkRiwayatAkademikScreenState
                   return ActionChip(
                     label: Text('${s['nama']} (${s['nisn']})'),
                     onPressed: () => _loadDetail(
-                        siswaId: SismikRepository.safeJsonInt(s['id'])),
+                        siswaId: safeJsonInt(s['id'])),
                   );
                 }).toList(),
               ),
@@ -1057,7 +1058,7 @@ class _BkRiwayatAkademikScreenState
                   style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
               const SizedBox(height: 8),
               ...riwayat.map((r) {
-                final nilaiList = SismikRepository.safeJsonMapList(r['nilai']);
+                final nilaiList = safeJsonMapList(r['nilai']);
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: ModernCard(
@@ -1174,19 +1175,19 @@ class _BkCekPresensiScreenState extends ConsumerState<BkCekPresensiScreen> {
             tanggal: _tanggal,
           );
       if (mounted) {
-        final rombels = SismikRepository.safeJsonMapList(res['rombels']);
+        final rombels = safeJsonMapList(res['rombels']);
         int? rid = _selectedRombelId;
         String rname = _selectedRombelNama;
         if (rid == null && rombels.isNotEmpty) {
-          rid = SismikRepository.safeJsonInt(rombels.first['id']);
+          rid = safeJsonInt(rombels.first['id']);
           rname = (rombels.first['nama_rombel'] ?? '-').toString();
         }
         setState(() {
           _rombels = rombels;
           _selectedRombelId = rid;
           _selectedRombelNama = rname;
-          _summary = SismikRepository.safeJsonMap(res['summary']);
-          _students = SismikRepository.safeJsonMapList(res['students']);
+          _summary = safeJsonMap(res['summary']);
+          _students = safeJsonMapList(res['students']);
           _editEnabled = res['edit_presensi_enabled'] == true;
           _loading = false;
         });
@@ -1217,7 +1218,7 @@ class _BkCekPresensiScreenState extends ConsumerState<BkCekPresensiScreen> {
                   Row(
                     children: [
                       Expanded(
-                        child: AuroraPickerField(
+                        child: BkDatePickerField(
                           label: 'Rombel',
                           valueText: _selectedRombelNama,
                           onTap: () async {
@@ -1227,18 +1228,18 @@ class _BkCekPresensiScreenState extends ConsumerState<BkCekPresensiScreen> {
                               title: 'Pilih Rombel',
                               options: _rombels
                                   .map((r) => AuroraPickerOption<int>(
-                                        value: SismikRepository.safeJsonInt(
+                                        value: safeJsonInt(
                                             r['id']),
                                         label: (r['nama_rombel'] ?? '-')
                                             .toString(),
                                       ))
                                   .toList(),
-                              selectedValue: _selectedRombelId,
+                              currentValue: _selectedRombelId,
                             );
                             if (picked != null) {
                               final match = _rombels.firstWhere(
                                 (r) =>
-                                    SismikRepository.safeJsonInt(r['id']) ==
+                                    safeJsonInt(r['id']) ==
                                     picked,
                                 orElse: () => const {},
                               );
@@ -1254,7 +1255,7 @@ class _BkCekPresensiScreenState extends ConsumerState<BkCekPresensiScreen> {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: AuroraPickerField(
+                        child: BkDatePickerField(
                           label: 'Tanggal',
                           valueText: _tanggal,
                           icon: Icons.calendar_today_rounded,
@@ -1295,7 +1296,7 @@ class _BkCekPresensiScreenState extends ConsumerState<BkCekPresensiScreen> {
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w800)),
                               Text(
-                                '${SismikRepository.safeJsonInt(_summary[k])}',
+                                '${safeJsonInt(_summary[k])}',
                                 style: const TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w900,
@@ -1328,7 +1329,7 @@ class _BkCekPresensiScreenState extends ConsumerState<BkCekPresensiScreen> {
                             final s = _students[i];
                             final status = (s['status'] ?? 'BELUM').toString();
                             final jps =
-                                SismikRepository.safeJsonMapList(s['jp_list']);
+                                safeJsonMapList(s['jp_list']);
                             return ModernCard(
                               child: ExpansionTile(
                                 tilePadding: EdgeInsets.zero,
@@ -1374,7 +1375,7 @@ class _BkCekPresensiScreenState extends ConsumerState<BkCekPresensiScreen> {
                                                   AuroraPickerOption(
                                                       value: 'B', label: 'Bolos'),
                                                 ],
-                                                selectedValue:
+                                                currentValue:
                                                     jp['presensi']?.toString(),
                                               );
                                               if (p != null) {
@@ -1432,7 +1433,7 @@ class _BkPengaduanScreenState extends ConsumerState<BkPengaduanScreen> {
       final res = await ref.read(sismikRepositoryProvider).fetchBkPengaduan();
       if (mounted) {
         setState(() {
-          _items = SismikRepository.safeJsonMapList(res['pengaduan']);
+          _items = safeJsonMapList(res['pengaduan']);
           _loading = false;
         });
       }
@@ -1445,7 +1446,7 @@ class _BkPengaduanScreenState extends ConsumerState<BkPengaduanScreen> {
     String status = (p['status'] ?? 'Menunggu').toString();
     final tanggapanCtrl =
         TextEditingController(text: (p['tanggapan'] ?? '').toString());
-    final saved = await showAuroraCenterModal<bool>(
+    final saved = await showBkFormModal<bool>(
       context: context,
       title: 'Tindak Lanjuti Pengaduan',
       subtitle: (p['nama_pelapor'] ?? '-').toString(),
@@ -1455,7 +1456,7 @@ class _BkPengaduanScreenState extends ConsumerState<BkPengaduanScreen> {
           children: [
             Text((p['deskripsi'] ?? '-').toString()),
             const SizedBox(height: 12),
-            AuroraPickerField(
+            BkDatePickerField(
               label: 'Status',
               valueText: status,
               onTap: () async {
@@ -1467,7 +1468,7 @@ class _BkPengaduanScreenState extends ConsumerState<BkPengaduanScreen> {
                     AuroraPickerOption(value: 'Diproses', label: 'Diproses'),
                     AuroraPickerOption(value: 'Selesai', label: 'Selesai'),
                   ],
-                  selectedValue: status,
+                  currentValue: status,
                 );
                 if (picked != null) setModal(() => status = picked);
               },
@@ -1482,7 +1483,7 @@ class _BkPengaduanScreenState extends ConsumerState<BkPengaduanScreen> {
             FilledButton(
               onPressed: () async {
                 await ref.read(sismikRepositoryProvider).updateBkPengaduan(
-                  SismikRepository.safeJsonInt(p['id']),
+                  safeJsonInt(p['id']),
                   {'status': status, 'tanggapan': tanggapanCtrl.text.trim()},
                 );
                 if (ctx.mounted) Navigator.of(ctx).pop(true);
@@ -1586,7 +1587,7 @@ class _BkFormulirScreenState extends ConsumerState<BkFormulirScreen> {
       final res = await ref.read(sismikRepositoryProvider).fetchBkFormulir();
       if (mounted) {
         setState(() {
-          _items = SismikRepository.safeJsonMapList(res['formulir']);
+          _items = safeJsonMapList(res['formulir']);
           _loading = false;
         });
       }
@@ -1681,7 +1682,7 @@ class _BkTugasTambahanScreenState extends ConsumerState<BkTugasTambahanScreen> {
           await ref.read(sismikRepositoryProvider).fetchBkTugasTambahan();
       if (mounted) {
         setState(() {
-          _tugas = SismikRepository.safeJsonMap(res['tugas']);
+          _tugas = safeJsonMap(res['tugas']);
           _loading = false;
         });
       }
@@ -1693,10 +1694,10 @@ class _BkTugasTambahanScreenState extends ConsumerState<BkTugasTambahanScreen> {
   @override
   Widget build(BuildContext context) {
     final ekskul =
-        SismikRepository.safeJsonMapList(_tugas['pembina_ekskul'] ?? _tugas['pembina_ekstrakurikuler']);
-    final waliKelas = SismikRepository.safeJsonMapList(_tugas['wali_kelas']);
-    final guruWali = SismikRepository.safeJsonMapList(_tugas['guru_wali']);
-    final tugasLain = SismikRepository.safeJsonMapList(_tugas['tugas_lainnya']);
+        safeJsonMapList(_tugas['pembina_ekskul'] ?? _tugas['pembina_ekstrakurikuler']);
+    final waliKelas = safeJsonMapList(_tugas['wali_kelas']);
+    final guruWali = safeJsonMapList(_tugas['guru_wali']);
+    final tugasLain = safeJsonMapList(_tugas['tugas_lainnya']);
 
     return Scaffold(
       appBar: const AuroraGlassAppBar(
@@ -1819,7 +1820,7 @@ class _BkSiswaWaliScreenState extends ConsumerState<_BkSiswaWaliScreen> {
       final res = await ref.read(sismikRepositoryProvider).fetchBkSiswaWali();
       if (mounted) {
         setState(() {
-          _siswa = SismikRepository.safeJsonMapList(res['siswa']);
+          _siswa = safeJsonMapList(res['siswa']);
           _loading = false;
         });
       }

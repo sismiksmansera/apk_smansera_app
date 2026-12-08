@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/modern_widgets.dart';
 import '../data/sismik_repository.dart';
 import 'guru_bk_akademik_screens.dart';
+import 'guru_bk_widgets.dart';
 import 'guru_penilaian_modals.dart';
 
 // ==================== SISWA BIMBINGAN ====================
@@ -50,7 +51,7 @@ class _BkSiswaBimbinganScreenState
           );
       if (mounted) {
         setState(() {
-          _siswa = SismikRepository.safeJsonMapList(res['siswa']);
+          _siswa = safeJsonMapList(res['siswa']);
           _loading = false;
         });
       }
@@ -101,7 +102,7 @@ class _BkSiswaBimbinganScreenState
                   const SizedBox(width: 8),
                   SizedBox(
                     width: 108,
-                    child: AuroraPickerField(
+                    child: BkDatePickerField(
                       label: 'Tingkat',
                       valueText: _tingkat.isEmpty ? 'Semua' : _tingkat,
                       onTap: () async {
@@ -114,7 +115,7 @@ class _BkSiswaBimbinganScreenState
                             AuroraPickerOption(value: 'XI', label: 'Kelas XI'),
                             AuroraPickerOption(value: 'XII', label: 'Kelas XII'),
                           ],
-                          selectedValue: _tingkat,
+                          currentValue: _tingkat,
                         );
                         if (picked != null && mounted) {
                           setState(() => _tingkat = picked);
@@ -159,7 +160,7 @@ class _BkSiswaBimbinganScreenState
                                   final rombel =
                                       (s['rombel_aktif'] ?? '-').toString();
                                   final jmlCatatan =
-                                      SismikRepository.safeJsonInt(
+                                      safeJsonInt(
                                           s['jumlah_catatan']);
                                   final fotoPath = s['foto_path']?.toString();
                                   final fotoExists = s['foto_exists'] == true;
@@ -326,7 +327,7 @@ class _BkCatatanBimbinganScreenState
       }
       if (mounted) {
         setState(() {
-          _items = SismikRepository.safeJsonMapList(res['catatan']);
+          _items = safeJsonMapList(res['catatan']);
           _loading = false;
         });
       }
@@ -371,7 +372,7 @@ class _BkCatatanBimbinganScreenState
       });
     }
 
-    final saved = await showAuroraCenterModal<bool>(
+    final saved = await showBkFormModal<bool>(
       context: context,
       title: isEdit ? 'Edit Catatan Bimbingan' : 'Tambah Catatan Bimbingan',
       subtitle: isEdit
@@ -403,7 +404,7 @@ class _BkCatatanBimbinganScreenState
                             .searchBkSiswa(q);
                         setModal(() {
                           searchResults =
-                              SismikRepository.safeJsonMapList(res['siswa']);
+                              safeJsonMapList(res['siswa']);
                         });
                       },
                       child: const Text('Cari'),
@@ -416,9 +417,9 @@ class _BkCatatanBimbinganScreenState
                     spacing: 6,
                     runSpacing: 6,
                     children: searchResults.take(8).map((s) {
-                      final sid = SismikRepository.safeJsonInt(s['id']);
+                      final sid = safeJsonInt(s['id']);
                       final already = selectedSiswa.any(
-                          (x) => SismikRepository.safeJsonInt(x['id']) == sid);
+                          (x) => safeJsonInt(x['id']) == sid);
                       return FilterChip(
                         selected: already,
                         label: Text(
@@ -431,7 +432,7 @@ class _BkCatatanBimbinganScreenState
                               selectedSiswa.add(s);
                             } else if (!val) {
                               selectedSiswa.removeWhere((x) =>
-                                  SismikRepository.safeJsonInt(x['id']) == sid);
+                                  safeJsonInt(x['id']) == sid);
                             }
                           });
                         },
@@ -452,7 +453,7 @@ class _BkCatatanBimbinganScreenState
                 ],
                 const SizedBox(height: 12),
               ],
-              AuroraPickerField(
+              BkDatePickerField(
                 label: 'Tanggal Bimbingan',
                 valueText: tanggal,
                 icon: Icons.calendar_today_rounded,
@@ -469,7 +470,7 @@ class _BkCatatanBimbinganScreenState
                 },
               ),
               const SizedBox(height: 10),
-              AuroraPickerField(
+              BkDatePickerField(
                 label: 'Jenis Bimbingan',
                 valueText: jenis,
                 onTap: () async {
@@ -483,13 +484,13 @@ class _BkCatatanBimbinganScreenState
                       AuroraPickerOption(value: 'Karir', label: 'Karir'),
                       AuroraPickerOption(value: 'Lainnya', label: 'Lainnya'),
                     ],
-                    selectedValue: jenis,
+                    currentValue: jenis,
                   );
                   if (picked != null) setModal(() => jenis = picked);
                 },
               ),
               const SizedBox(height: 10),
-              AuroraPickerField(
+              BkDatePickerField(
                 label: 'Status Penanganan',
                 valueText: status,
                 onTap: () async {
@@ -503,7 +504,7 @@ class _BkCatatanBimbinganScreenState
                           value: 'Dalam Proses', label: 'Dalam Proses'),
                       AuroraPickerOption(value: 'Selesai', label: 'Selesai'),
                     ],
-                    selectedValue: status,
+                    currentValue: status,
                   );
                   if (picked != null) setModal(() => status = picked);
                 },
@@ -546,7 +547,7 @@ class _BkCatatanBimbinganScreenState
                   final repo = ref.read(sismikRepositoryProvider);
                   if (isEdit) {
                     await repo.updateBkCatatan(
-                      SismikRepository.safeJsonInt(existing['id']),
+                      safeJsonInt(existing['id']),
                       {
                         'tanggal': tanggal,
                         'jenis_bimbingan': jenis,
@@ -564,7 +565,7 @@ class _BkCatatanBimbinganScreenState
                       return;
                     }
                     final ids = selectedSiswa
-                        .map((e) => SismikRepository.safeJsonInt(e['id']))
+                        .map((e) => safeJsonInt(e['id']))
                         .where((id) => id > 0)
                         .toList();
                     if (ids.length > 1) {
@@ -856,7 +857,7 @@ class _BkPanggilanOrtuScreenState extends ConsumerState<BkPanggilanOrtuScreen> {
           await ref.read(sismikRepositoryProvider).fetchBkPanggilanOrtu();
       if (mounted) {
         setState(() {
-          _items = SismikRepository.safeJsonMapList(res['panggilan']);
+          _items = safeJsonMapList(res['panggilan']);
           _loading = false;
         });
       }
@@ -889,7 +890,7 @@ class _BkPanggilanOrtuScreenState extends ConsumerState<BkPanggilanOrtuScreen> {
     List<Map<String, dynamic>> results = [];
     Map<String, dynamic>? pickedSiswa;
 
-    final saved = await showAuroraCenterModal<bool>(
+    final saved = await showBkFormModal<bool>(
       context: context,
       title: isEdit ? 'Edit Panggilan Ortu' : 'Buat Panggilan Ortu',
       child: StatefulBuilder(
@@ -915,7 +916,7 @@ class _BkPanggilanOrtuScreenState extends ConsumerState<BkPanggilanOrtuScreen> {
                           .read(sismikRepositoryProvider)
                           .searchBkSiswa(q);
                       setModal(() => results =
-                          SismikRepository.safeJsonMapList(res['siswa']));
+                          safeJsonMapList(res['siswa']));
                     },
                     child: const Text('Cari'),
                   ),
@@ -949,7 +950,7 @@ class _BkPanggilanOrtuScreenState extends ConsumerState<BkPanggilanOrtuScreen> {
               decoration: const InputDecoration(labelText: 'Alasan Panggilan *'),
             ),
             const SizedBox(height: 10),
-            AuroraPickerField(
+            BkDatePickerField(
               label: 'Tanggal Panggilan',
               valueText: tanggal,
               icon: Icons.calendar_today_rounded,
@@ -985,7 +986,7 @@ class _BkPanggilanOrtuScreenState extends ConsumerState<BkPanggilanOrtuScreen> {
             ),
             if (isEdit) ...[
               const SizedBox(height: 10),
-              AuroraPickerField(
+              BkDatePickerField(
                 label: 'Status',
                 valueText: status,
                 onTap: () async {
@@ -999,7 +1000,7 @@ class _BkPanggilanOrtuScreenState extends ConsumerState<BkPanggilanOrtuScreen> {
                           value: 'Tidak Hadir', label: 'Tidak Hadir'),
                       AuroraPickerOption(value: 'Selesai', label: 'Selesai'),
                     ],
-                    selectedValue: status,
+                    currentValue: status,
                   );
                   if (p != null) setModal(() => status = p);
                 },
@@ -1015,7 +1016,7 @@ class _BkPanggilanOrtuScreenState extends ConsumerState<BkPanggilanOrtuScreen> {
                 final repo = ref.read(sismikRepositoryProvider);
                 if (isEdit) {
                   await repo.updateBkPanggilanOrtu(
-                    SismikRepository.safeJsonInt(existing['id']),
+                    safeJsonInt(existing['id']),
                     {
                       'perihal': perihalCtrl.text.trim(),
                       'alasan': alasanCtrl.text.trim(),
@@ -1170,7 +1171,7 @@ class _BkPanggilanOrtuScreenState extends ConsumerState<BkPanggilanOrtuScreen> {
                                           await ref
                                               .read(sismikRepositoryProvider)
                                               .deleteBkPanggilanOrtu(
-                                                  SismikRepository.safeJsonInt(
+                                                  safeJsonInt(
                                                       p['id']));
                                           _load();
                                         },
@@ -1221,7 +1222,7 @@ class _BkPelanggaranScreenState extends ConsumerState<BkPelanggaranScreen> {
           await ref.read(sismikRepositoryProvider).fetchBkPelanggaran();
       if (mounted) {
         setState(() {
-          _items = SismikRepository.safeJsonMapList(res['pelanggaran']);
+          _items = safeJsonMapList(res['pelanggaran']);
           _loading = false;
         });
       }
@@ -1251,7 +1252,7 @@ class _BkPelanggaranScreenState extends ConsumerState<BkPelanggaranScreen> {
     List<Map<String, dynamic>> searchResults = [];
     final List<Map<String, dynamic>> selectedSiswa = [];
 
-    final saved = await showAuroraCenterModal<bool>(
+    final saved = await showBkFormModal<bool>(
       context: context,
       title: isEdit ? 'Edit Pelanggaran' : 'Catat Pelanggaran Siswa',
       child: StatefulBuilder(
@@ -1277,7 +1278,7 @@ class _BkPelanggaranScreenState extends ConsumerState<BkPelanggaranScreen> {
                           .read(sismikRepositoryProvider)
                           .searchBkSiswa(q);
                       setModal(() => searchResults =
-                          SismikRepository.safeJsonMapList(res['siswa']));
+                          safeJsonMapList(res['siswa']));
                     },
                     child: const Text('Cari'),
                   ),
@@ -1289,9 +1290,9 @@ class _BkPelanggaranScreenState extends ConsumerState<BkPelanggaranScreen> {
                   spacing: 6,
                   runSpacing: 6,
                   children: searchResults.take(8).map((s) {
-                    final sid = SismikRepository.safeJsonInt(s['id']);
+                    final sid = safeJsonInt(s['id']);
                     final already = selectedSiswa.any(
-                        (x) => SismikRepository.safeJsonInt(x['id']) == sid);
+                        (x) => safeJsonInt(x['id']) == sid);
                     return FilterChip(
                       selected: already,
                       label: Text('${s['nama']}'),
@@ -1301,7 +1302,7 @@ class _BkPelanggaranScreenState extends ConsumerState<BkPelanggaranScreen> {
                             selectedSiswa.add(s);
                           } else if (!v) {
                             selectedSiswa.removeWhere((x) =>
-                                SismikRepository.safeJsonInt(x['id']) == sid);
+                                safeJsonInt(x['id']) == sid);
                           }
                         });
                       },
@@ -1311,7 +1312,7 @@ class _BkPelanggaranScreenState extends ConsumerState<BkPelanggaranScreen> {
               ],
               const SizedBox(height: 10),
             ],
-            AuroraPickerField(
+            BkDatePickerField(
               label: 'Tanggal',
               valueText: tanggal,
               icon: Icons.calendar_today_rounded,
@@ -1328,7 +1329,7 @@ class _BkPelanggaranScreenState extends ConsumerState<BkPelanggaranScreen> {
               },
             ),
             const SizedBox(height: 10),
-            AuroraPickerField(
+            BkDatePickerField(
               label: 'Jenis Pelanggaran',
               valueText: jenis,
               onTap: () async {
@@ -1350,7 +1351,7 @@ class _BkPelanggaranScreenState extends ConsumerState<BkPelanggaranScreen> {
                     AuroraPickerOption(value: 'Kriminal', label: 'Kriminal'),
                     AuroraPickerOption(value: 'Lainnya', label: 'Lainnya'),
                   ],
-                  selectedValue: jenis,
+                  currentValue: jenis,
                 );
                 if (p != null) setModal(() => jenis = p);
               },
@@ -1375,7 +1376,7 @@ class _BkPelanggaranScreenState extends ConsumerState<BkPelanggaranScreen> {
                 final repo = ref.read(sismikRepositoryProvider);
                 if (isEdit) {
                   await repo.updateBkPelanggaran(
-                    SismikRepository.safeJsonInt(existing['id']),
+                    safeJsonInt(existing['id']),
                     {
                       'tanggal': tanggal,
                       'jenis_pelanggaran': jenis,
@@ -1385,7 +1386,7 @@ class _BkPelanggaranScreenState extends ConsumerState<BkPelanggaranScreen> {
                   );
                 } else {
                   final ids = selectedSiswa
-                      .map((e) => SismikRepository.safeJsonInt(e['id']))
+                      .map((e) => safeJsonInt(e['id']))
                       .where((id) => id > 0)
                       .toList();
                   if (ids.isEmpty) return;
@@ -1447,7 +1448,7 @@ class _BkPelanggaranScreenState extends ConsumerState<BkPelanggaranScreen> {
                               const SizedBox(height: 10),
                           itemBuilder: (context, index) {
                             final p = _items[index];
-                            final siswaList = SismikRepository.safeJsonMapList(
+                            final siswaList = safeJsonMapList(
                                 p['siswa_list']);
                             return ModernCard(
                               child: Column(
@@ -1538,7 +1539,7 @@ class _BkPelanggaranScreenState extends ConsumerState<BkPelanggaranScreen> {
                                           await ref
                                               .read(sismikRepositoryProvider)
                                               .deleteBkPelanggaran(
-                                                  SismikRepository.safeJsonInt(
+                                                  safeJsonInt(
                                                       p['id']));
                                           _load();
                                         },
@@ -1587,8 +1588,8 @@ class _BkJurnalScreenState extends ConsumerState<BkJurnalScreen> {
       final m = await repo.fetchBkJurnalManual();
       if (mounted) {
         setState(() {
-          _harian = SismikRepository.safeJsonMapList(h['jurnal']);
-          _manual = SismikRepository.safeJsonMapList(m['jurnal']);
+          _harian = safeJsonMapList(h['jurnal']);
+          _manual = safeJsonMapList(m['jurnal']);
           _loading = false;
         });
       }
@@ -1608,14 +1609,14 @@ class _BkJurnalScreenState extends ConsumerState<BkJurnalScreen> {
     final uraianCtrl =
         TextEditingController(text: (existing?['uraian'] ?? '').toString());
 
-    final saved = await showAuroraCenterModal<bool>(
+    final saved = await showBkFormModal<bool>(
       context: context,
       title: isEdit ? 'Edit Jurnal Manual' : 'Tambah Jurnal Manual',
       child: StatefulBuilder(
         builder: (ctx, setModal) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AuroraPickerField(
+            BkDatePickerField(
               label: 'Tanggal',
               valueText: tanggal,
               icon: Icons.calendar_today_rounded,
@@ -1632,7 +1633,7 @@ class _BkJurnalScreenState extends ConsumerState<BkJurnalScreen> {
               },
             ),
             const SizedBox(height: 10),
-            AuroraPickerField(
+            BkDatePickerField(
               label: 'Jenis Subyek',
               valueText: jenisSubyek,
               onTap: () async {
@@ -1645,7 +1646,7 @@ class _BkJurnalScreenState extends ConsumerState<BkJurnalScreen> {
                     AuroraPickerOption(value: 'Guru/Staf', label: 'Guru / Staf'),
                     AuroraPickerOption(value: 'Umum', label: 'Umum'),
                   ],
-                  selectedValue: jenisSubyek,
+                  currentValue: jenisSubyek,
                 );
                 if (p != null) setModal(() => jenisSubyek = p);
               },
@@ -1676,7 +1677,7 @@ class _BkJurnalScreenState extends ConsumerState<BkJurnalScreen> {
                 };
                 if (isEdit) {
                   await repo.updateBkJurnalManual(
-                      SismikRepository.safeJsonInt(existing['id']), payload);
+                      safeJsonInt(existing['id']), payload);
                 } else {
                   await repo.storeBkJurnalManual(payload);
                 }

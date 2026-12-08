@@ -8,6 +8,7 @@ import '../auth/presentation/profile_photo_widgets.dart';
 import '../sismik/data/sismik_repository.dart';
 import '../sismik/presentation/guru_bk_akademik_screens.dart';
 import '../sismik/presentation/guru_bk_bimbingan_screens.dart';
+import '../sismik/presentation/guru_bk_widgets.dart';
 
 class GuruBkHomeScreen extends ConsumerStatefulWidget {
   const GuruBkHomeScreen({super.key, required this.onNavigateTab});
@@ -58,21 +59,21 @@ class _GuruBkHomeScreenState extends ConsumerState<GuruBkHomeScreen> {
     final user = auth.user;
     final periodik = auth.periodik;
 
-    final catatan = SismikRepository.safeJsonMap(_data['catatan_stats']);
-    final presensi = SismikRepository.safeJsonMap(_data['presensi_stats']);
-    final stat = SismikRepository.safeJsonMap(_data['statistik']);
+    final catatan = safeJsonMap(_data['catatan_stats']);
+    final presensi = safeJsonMap(_data['presensi_stats']);
+    final stat = safeJsonMap(_data['statistik']);
 
-    final totalCatatan = SismikRepository.safeJsonInt(catatan['total']);
-    final belum = SismikRepository.safeJsonInt(catatan['belum']);
-    final proses = SismikRepository.safeJsonInt(catatan['proses']);
-    final selesai = SismikRepository.safeJsonInt(catatan['selesai']);
+    final totalCatatan = safeJsonInt(catatan['total']);
+    final belum = safeJsonInt(catatan['belum']);
+    final proses = safeJsonInt(catatan['proses']);
+    final selesai = safeJsonInt(catatan['selesai']);
 
     final totalSiswaBimbingan =
-        SismikRepository.safeJsonInt(stat['total_siswa_bimbingan']);
-    final panggilanAktif = SismikRepository.safeJsonInt(stat['panggilan_aktif']);
-    final pengaduanBaru = SismikRepository.safeJsonInt(stat['pengaduan_baru']);
+        safeJsonInt(stat['total_siswa_bimbingan']);
+    final panggilanAktif = safeJsonInt(stat['panggilan_aktif']);
+    final pengaduanBaru = safeJsonInt(stat['pengaduan_baru']);
 
-    final presensiTotal = SismikRepository.safeJsonInt(presensi['total']);
+    final presensiTotal = safeJsonInt(presensi['total']);
     final hariIni = (presensi['hari_ini'] ?? 'Hari Ini').toString();
     final tglFormatted = (presensi['tanggal_formatted'] ?? '').toString();
 
@@ -329,19 +330,19 @@ class _GuruBkHomeScreenState extends ConsumerState<GuruBkHomeScreen> {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      _PresensiBadge('A', SismikRepository.safeJsonInt(presensi['A']),
+                      _PresensiBadge('A', safeJsonInt(presensi['A']),
                           const Color(0xFFDC2626)),
                       const SizedBox(width: 6),
-                      _PresensiBadge('S', SismikRepository.safeJsonInt(presensi['S']),
+                      _PresensiBadge('S', safeJsonInt(presensi['S']),
                           const Color(0xFF0284C7)),
                       const SizedBox(width: 6),
-                      _PresensiBadge('I', SismikRepository.safeJsonInt(presensi['I']),
+                      _PresensiBadge('I', safeJsonInt(presensi['I']),
                           AppTheme.accentAmber),
                       const SizedBox(width: 6),
-                      _PresensiBadge('D', SismikRepository.safeJsonInt(presensi['D']),
+                      _PresensiBadge('D', safeJsonInt(presensi['D']),
                           const Color(0xFF7C3AED)),
                       const SizedBox(width: 6),
-                      _PresensiBadge('B', SismikRepository.safeJsonInt(presensi['B']),
+                      _PresensiBadge('B', safeJsonInt(presensi['B']),
                           const Color(0xFFBE123C)),
                     ],
                   ),
