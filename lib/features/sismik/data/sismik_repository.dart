@@ -1265,6 +1265,155 @@ class SismikRepository {
     );
     return resp.data ?? const <String, dynamic>{};
   }
+
+  // ==================== CP - TP & RPP ====================
+
+  Future<Map<String, dynamic>> fetchCptpIndex() async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>('/guru/cptp');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> storeCapaian(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/cptp/capaian',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updateCapaian(int id, Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.put<Map<String, dynamic>>(
+      '/guru/cptp/capaian/$id',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> deleteCapaian(int id) async {
+    final resp = await _clients.sismik.delete<Map<String, dynamic>>('/guru/cptp/capaian/$id');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> storeTujuan(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/cptp/tujuan',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updateTujuan(int id, Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.put<Map<String, dynamic>>(
+      '/guru/cptp/tujuan/$id',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> toggleValidasiTujuan(int id) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/cptp/tujuan/$id/validasi',
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> deleteTujuan(int id) async {
+    final resp = await _clients.sismik.delete<Map<String, dynamic>>('/guru/cptp/tujuan/$id');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchRppIndex() async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>('/guru/rpp');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> cariRppReferensi({
+    String q = '',
+    String mapel = '',
+    String fase = '',
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/rpp/cari',
+      queryParameters: {
+        if (q.isNotEmpty) 'q': q,
+        if (mapel.isNotEmpty) 'mapel': mapel,
+        if (fase.isNotEmpty) 'fase': fase,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> salinRppReferensi({
+    required int rppId,
+    required int rombelId,
+  }) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/rpp/$rppId/salin',
+      data: {'rombel_id': rombelId},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchRppMapelOptions() async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>('/guru/rpp/mapel-options');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchRppRombelOptions(int idMapel) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/rpp/rombel-options',
+      queryParameters: {'id_mapel': idMapel},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchRppCapaianList({
+    required int mapelId,
+    required String fase,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/rpp/capaian-list',
+      queryParameters: {'mata_pelajaran_id': mapelId, 'fase': fase},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchRppTujuanList(int cpId) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/rpp/tujuan-list',
+      queryParameters: {'capaian_pembelajaran_id': cpId},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> generateRppAi(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/rpp/generate-ai',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> storeRpp(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/rpp',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updateRpp(int id, Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.put<Map<String, dynamic>>(
+      '/guru/rpp/$id',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> deleteRpp(int id) async {
+    final resp = await _clients.sismik.delete<Map<String, dynamic>>('/guru/rpp/$id');
+    return resp.data ?? const <String, dynamic>{};
+  }
 }
 
 final sismikRepositoryProvider = Provider<SismikRepository>((ref) {
