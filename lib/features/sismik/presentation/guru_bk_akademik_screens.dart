@@ -1727,7 +1727,7 @@ class _BkTugasTambahanScreenState extends ConsumerState<BkTugasTambahanScreen> {
                               leading: const Icon(Icons.supervisor_account_rounded,
                                   color: AppTheme.primaryDark),
                               title: const Text('Guru Wali / Siswa Wali',
-                                  style: const TextStyle(fontWeight: FontWeight.w800)),
+                                  style: TextStyle(fontWeight: FontWeight.w800)),
                               subtitle: Text(
                                   '${guruWali.length} kelompok semester binaan'),
                               trailing: const Icon(Icons.chevron_right_rounded),
