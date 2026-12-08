@@ -209,7 +209,7 @@ class _CatatanPiketScreenState extends ConsumerState<CatatanPiketScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final maxJam = safeJsonInt(_data['max_jam'], fallback: 10);
+    final maxJam = safeJsonInt(_data['max_jam'], 10);
     final jamSetting = safeJsonMap(_data['jam_setting']);
     final jadwalPerJam = safeJsonMap(_data['jadwal_per_jam']);
     final catatanMap = safeJsonMap(_data['catatan']);

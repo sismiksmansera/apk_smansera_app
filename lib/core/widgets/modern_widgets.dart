@@ -541,12 +541,14 @@ class EmptyModernState extends StatelessWidget {
     required this.title,
     required this.subtitle,
     this.color = AppTheme.primary,
+    this.action,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
   final Color color;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -590,6 +592,10 @@ class EmptyModernState extends StatelessWidget {
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 11, color: AppTheme.muted),
           ),
+          if (action != null) ...[
+            const SizedBox(height: 14),
+            action!,
+          ],
         ],
       ),
     );

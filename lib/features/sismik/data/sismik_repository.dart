@@ -36,6 +36,11 @@ List<Map<String, dynamic>> safeJsonMapList(dynamic v) {
   return v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
 }
 
+List<String> safeJsonStringList(dynamic v) {
+  if (v is! List) return const <String>[];
+  return v.map((e) => e?.toString() ?? '').where((s) => s.isNotEmpty).toList();
+}
+
 final offlineRepositoryProvider = Provider<OfflineRepository>((ref) {
   return OfflineRepository(
     db: ref.watch(appDatabaseProvider),
