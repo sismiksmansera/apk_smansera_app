@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/config/api_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/modern_widgets.dart';
 import '../domain/auth_state.dart';
 import 'auth_controller.dart';
+import 'profile_photo_widgets.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -18,6 +20,34 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordController = TextEditingController();
   UserRole _selectedRole = UserRole.siswa;
   bool _obscurePassword = true;
+  String _schoolName = 'SMAN 1 Seputih Raman';
+  String _logoUrl =
+      '${ApiConfig.sismikOrigin}/api/media?path=${Uri.encodeComponent('assets/images/logo-sekolah.png')}';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBranding();
+  }
+
+  Future<void> _loadBranding() async {
+    try {
+      final resp = await ref
+          .read(apiClientsProvider)
+          .sismik
+          .get<Map<String, dynamic>>('/sekolah/branding');
+      final data = resp.data;
+      if (!mounted || data == null) return;
+      setState(() {
+        final logo = data['logo_url']?.toString().trim() ?? '';
+        final nama = data['nama_sekolah']?.toString().trim() ?? '';
+        if (logo.isNotEmpty) _logoUrl = logo;
+        if (nama.isNotEmpty) _schoolName = nama;
+      });
+    } catch (_) {
+      // Gunakan fallback logo default bila offline.
+    }
+  }
 
   @override
   void dispose() {
@@ -99,32 +129,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ),
                           ),
                           const SizedBox(height: 16),
-                          Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.15),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.3),
-                                width: 1.5,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.16),
-                                  blurRadius: 20,
-                                  offset: const Offset(0, 8),
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.school_rounded,
-                              size: 40,
-                              color: Colors.white,
-                            ),
+                          SchoolLogoBadge(
+                            logoUrl: _logoUrl,
+                            size: 76,
+                            padding: 9,
                           ),
                           const SizedBox(height: 12),
                           const Text(
-                            'Smansera App',
+                            'SMANSERA App',
                             style: TextStyle(
                               fontSize: 23,
                               fontWeight: FontWeight.w800,
@@ -134,7 +146,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            'SMAN 1 Seputih Raman',
+                            _schoolName,
                             style: TextStyle(
                               color: Colors.white.withValues(alpha: 0.88),
                               fontSize: 12.5,
@@ -386,7 +398,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
                                                   Text(
-                                                    'Masuk ke Smansera',
+                                                    'Masuk ke SMANSERA',
                                                     style: TextStyle(
                                                       color: Colors.white,
                                                       fontSize: 13,

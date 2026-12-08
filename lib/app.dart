@@ -24,7 +24,7 @@ class SmanseraApp extends ConsumerWidget {
     }
 
     return MaterialApp(
-      title: 'Smansera App',
+      title: 'SMANSERA App',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       home: home,

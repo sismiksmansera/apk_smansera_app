@@ -66,7 +66,7 @@ class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
     ref.watch(syncEngineProvider);
 
     final titles = [
-      'Smansera App',
+      'SMANSERA App',
       isTeacher ? 'SISMIK Guru' : 'SISMIK Siswa',
       'Delta CBT',
       'Pustaka Digital',
