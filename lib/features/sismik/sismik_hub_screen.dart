@@ -12,7 +12,6 @@ import 'presentation/guru_raport_screen.dart';
 import 'presentation/guru_rekap_sholat_screen.dart';
 import 'presentation/guru_tugas_tambahan_screen.dart';
 import 'presentation/petugas_sholat_scan_screen.dart';
-import 'presentation/sismik_json_detail_screen.dart';
 import 'presentation/siswa_aktivitas_screen.dart';
 import 'presentation/siswa_formulir_screen.dart';
 import 'presentation/siswa_jadwal_screen.dart';
