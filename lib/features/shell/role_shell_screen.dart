@@ -5,8 +5,10 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/modern_widgets.dart';
 import '../../core/widgets/service_status_card.dart';
 import '../../core/widgets/sync_status_bar.dart';
+import '../auth/domain/auth_state.dart';
 import '../auth/presentation/auth_controller.dart';
 import '../auth/presentation/profile_photo_widgets.dart';
+import '../dashboard/guru_bk_home_screen.dart';
 import '../dashboard/guru_home_screen.dart';
 import '../dashboard/siswa_home_screen.dart';
 import '../delta_cbt/delta_hub_screen.dart';
@@ -60,6 +62,7 @@ class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
     final user = auth.user!;
+    final isGuruBk = user.role == UserRole.guruBk;
     final isTeacher = user.role.isTeacherGroup;
     final isWide = MediaQuery.sizeOf(context).width >= 780;
 
@@ -67,7 +70,9 @@ class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
 
     final titles = [
       'SMANSERA App',
-      isTeacher ? 'SISMIK Guru' : 'SISMIK Siswa',
+      isGuruBk
+          ? 'SISMIK Guru BK'
+          : (isTeacher ? 'SISMIK Guru' : 'SISMIK Siswa'),
       'Delta CBT',
       'Pustaka Digital',
       'Akun & Sync',
@@ -75,7 +80,9 @@ class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
 
     final subtitles = [
       user.sekolahNama ?? 'SMAN 1 Seputih Raman',
-      isTeacher ? 'Administrasi & KBM Guru' : 'Akademik & Aktivitas Siswa',
+      isGuruBk
+          ? 'Layanan Bimbingan & Konseling'
+          : (isTeacher ? 'Administrasi & KBM Guru' : 'Akademik & Aktivitas Siswa'),
       'Asesmen & Bank Soal',
       'OPAC, E-Book & Literasi',
       user.sekolahNama ?? 'Status SSO & Sinkronisasi',
@@ -90,9 +97,12 @@ class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
     ];
 
     final pages = [
-      isTeacher
-          ? GuruHomeScreen(onNavigateTab: (i) => setState(() => _tabIndex = i))
-          : SiswaHomeScreen(onNavigateTab: (i) => setState(() => _tabIndex = i)),
+      isGuruBk
+          ? GuruBkHomeScreen(onNavigateTab: (i) => setState(() => _tabIndex = i))
+          : (isTeacher
+              ? GuruHomeScreen(onNavigateTab: (i) => setState(() => _tabIndex = i))
+              : SiswaHomeScreen(
+                  onNavigateTab: (i) => setState(() => _tabIndex = i))),
       const SismikHubScreen(),
       const DeltaHubScreen(),
       const PustakaHubScreen(),

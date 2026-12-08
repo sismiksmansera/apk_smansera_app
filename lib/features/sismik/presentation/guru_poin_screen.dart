@@ -3,6 +3,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/modern_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../data/sismik_repository.dart';
 
@@ -38,11 +39,17 @@ class _GuruPoinScreenState extends ConsumerState<GuruPoinScreen> {
     super.dispose();
   }
 
+  String get _prefix =>
+      ref.read(authControllerProvider).user?.role == UserRole.guruBk
+          ? '/guru-bk'
+          : '/guru';
+
   Future<void> _loadButir() async {
     try {
+      final prefix = _prefix;
       final res = await ref.read(sismikRepositoryProvider).fetchGuruSection(
-            '/guru/poin/butir',
-            'sismik:guru:poin_butir',
+            '$prefix/poin/butir',
+            'sismik:${prefix == '/guru-bk' ? 'guru_bk' : 'guru'}:poin_butir',
           );
       final list = (res.data['butir'] as List? ?? const [])
           .whereType<Map<String, dynamic>>()
@@ -64,7 +71,7 @@ class _GuruPoinScreenState extends ConsumerState<GuruPoinScreen> {
     setState(() => _searching = true);
     try {
       final resp = await ref.read(apiClientsProvider).sismik.get<dynamic>(
-            '/guru/poin/cari-siswa',
+            '$_prefix/poin/cari-siswa',
             queryParameters: {'q': q},
           );
       final list = (resp.data is List ? resp.data as List : const [])
@@ -99,6 +106,7 @@ class _GuruPoinScreenState extends ConsumerState<GuruPoinScreen> {
             butirIds: _selectedButirIds.toList(),
             tanggal: DateFormat('yyyy-MM-dd').format(DateTime.now()),
             keterangan: _ketCtrl.text.trim(),
+            endpointPrefix: _prefix,
           );
       if (mounted) {
         setState(() {

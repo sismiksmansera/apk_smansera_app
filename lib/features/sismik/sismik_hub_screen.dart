@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/modern_widgets.dart';
+import '../auth/domain/auth_state.dart';
 import '../auth/presentation/auth_controller.dart';
+import 'presentation/guru_bk_akademik_screens.dart';
+import 'presentation/guru_bk_bimbingan_screens.dart';
 import 'presentation/guru_cptp_rpp_screen.dart';
 import 'presentation/guru_hasil_asesmen_screen.dart';
 import 'presentation/guru_penilaian_screen.dart';
@@ -31,12 +34,48 @@ class SismikHubScreen extends ConsumerWidget {
     final auth = ref.watch(authControllerProvider);
     final user = auth.user;
     final periodik = auth.periodik;
+    final isGuruBk = user?.role == UserRole.guruBk;
     final isTeacher = user?.role.isTeacherGroup ?? false;
 
     final isMuslimSiswa = (user?.isMuslim ?? false) && (user?.sholatFiturAktif ?? true);
     final isPetugasSiswa = user?.isPetugasSholat == true;
 
-    final primaryBento = isTeacher
+    final primaryBento = isGuruBk
+        ? <_SismikModule>[
+            _SismikModule(
+              title: 'Siswa Bimbingan',
+              subtitle: 'Daftar siswa asuh & foto profil',
+              badge: 'BK',
+              icon: Icons.groups_rounded,
+              color: const Color(0xFF0D9488),
+              builder: (_) => const BkSiswaBimbinganScreen(),
+            ),
+            _SismikModule(
+              title: 'Catatan Bimbingan',
+              subtitle: 'Kelola konseling & status',
+              badge: 'Konseling',
+              icon: Icons.note_alt_rounded,
+              color: const Color(0xFF059669),
+              builder: (_) => const BkCatatanBimbinganScreen(),
+            ),
+            _SismikModule(
+              title: 'Panggilan Ortu',
+              subtitle: 'Jadwal & surat pemanggilan',
+              badge: 'Ortu',
+              icon: Icons.mark_email_unread_rounded,
+              color: AppTheme.primary,
+              builder: (_) => const BkPanggilanOrtuScreen(),
+            ),
+            _SismikModule(
+              title: 'Pelanggaran Siswa',
+              subtitle: 'Catat & pantau pelanggaran',
+              badge: 'Disiplin',
+              icon: Icons.report_problem_rounded,
+              color: const Color(0xFFDC2626),
+              builder: (_) => const BkPelanggaranScreen(),
+            ),
+          ]
+        : isTeacher
         ? <_SismikModule>[
             _SismikModule(
               title: 'Presensi Siswa',
@@ -118,7 +157,89 @@ class SismikHubScreen extends ConsumerWidget {
               ),
           ];
 
-    final secondaryList = isTeacher
+    final secondaryList = isGuruBk
+        ? <_SismikModule>[
+            _SismikModule(
+              title: 'Poin Indisipliner',
+              subtitle: 'Input poin pelanggaran atau apresiasi siswa',
+              badge: 'Offline',
+              icon: Icons.gavel_rounded,
+              color: AppTheme.accentAmber,
+              builder: (_) => const GuruPoinScreen(),
+            ),
+            _SismikModule(
+              title: 'Jurnal Harian & Manual',
+              subtitle: 'Rekap aktivitas layanan BK & jurnal manual',
+              icon: Icons.menu_book_rounded,
+              color: AppTheme.primary,
+              builder: (_) => const BkJurnalScreen(),
+            ),
+            _SismikModule(
+              title: 'Potensi Kuliah & Validasi',
+              subtitle: 'Pilihan PTN siswa, status eligible & validasi BK',
+              badge: 'SNBP',
+              icon: Icons.school_rounded,
+              color: AppTheme.indigo,
+              builder: (_) => const BkPotensiKuliahScreen(),
+            ),
+            _SismikModule(
+              title: 'Rekap Pilihan TKA',
+              subtitle: 'Statistik & daftar mapel TKA siswa',
+              icon: Icons.quiz_rounded,
+              color: const Color(0xFF0284C7),
+              builder: (_) => const BkRekapTkaScreen(),
+            ),
+            _SismikModule(
+              title: 'Rekap Nilai Raport',
+              subtitle: 'Leger nilai raport siswa per angkatan & rombel',
+              icon: Icons.bar_chart_rounded,
+              color: AppTheme.emerald,
+              builder: (_) => const BkRekapRaportScreen(),
+            ),
+            _SismikModule(
+              title: 'Riwayat Akademik Siswa',
+              subtitle: 'Profil lengkap, nilai, presensi & catatan BK',
+              icon: Icons.history_edu_rounded,
+              color: AppTheme.primaryDark,
+              builder: (_) => const BkRiwayatAkademikScreen(),
+            ),
+            _SismikModule(
+              title: 'Cek Presensi Siswa',
+              subtitle: 'Monitoring kehadiran per rombel & tanggal',
+              icon: Icons.fact_check_rounded,
+              color: const Color(0xFF0D9488),
+              builder: (_) => const BkCekPresensiScreen(),
+            ),
+            _SismikModule(
+              title: 'Pengaduan Siswa',
+              subtitle: 'Tindak lanjut laporan pengaduan siswa',
+              icon: Icons.campaign_rounded,
+              color: const Color(0xFFDC2626),
+              builder: (_) => const BkPengaduanScreen(),
+            ),
+            _SismikModule(
+              title: 'Tugas Tambahan BK',
+              subtitle: 'Pembina ekskul, wali kelas, guru wali & lainnya',
+              icon: Icons.work_outline_rounded,
+              color: AppTheme.accentAmber,
+              builder: (_) => const BkTugasTambahanScreen(),
+            ),
+            _SismikModule(
+              title: 'Formulir BK',
+              subtitle: 'Daftar formulir aktif untuk Guru BK',
+              icon: Icons.assignment_rounded,
+              color: AppTheme.secondary,
+              builder: (_) => const BkFormulirScreen(),
+            ),
+            _SismikModule(
+              title: 'Kalender Pendidikan',
+              subtitle: 'Agenda sekolah & hari efektif KBM',
+              icon: Icons.calendar_month_rounded,
+              color: AppTheme.emerald,
+              builder: (_) => const KalenderPendidikanScreen(isTeacher: true),
+            ),
+          ]
+        : isTeacher
         ? <_SismikModule>[
             _SismikModule(
               title: 'Hasil Asesmen Sekolah',

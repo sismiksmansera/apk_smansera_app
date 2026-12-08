@@ -946,11 +946,12 @@ class SismikRepository {
     required List<int> butirIds,
     required String tanggal,
     String? keterangan,
+    String endpointPrefix = '/guru',
   }) {
     return _offline.writeWithSync(
       service: BackendService.sismik,
       method: 'POST',
-      endpoint: '/guru/poin/simpan',
+      endpoint: '$endpointPrefix/poin/simpan',
       payload: {
         'siswa_ids': siswaIds,
         'butir_ids': butirIds,
@@ -1437,6 +1438,327 @@ class SismikRepository {
 
   Future<Map<String, dynamic>> deleteRpp(int id) async {
     final resp = await _clients.sismik.delete<Map<String, dynamic>>('/guru/rpp/$id');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  // ==================== GURU BK ====================
+
+  Future<Map<String, dynamic>> fetchGuruBkDashboard() async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>('/guru-bk/dashboard');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkSiswaBimbingan({
+    String search = '',
+    String tingkat = '',
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru-bk/siswa-bimbingan',
+      queryParameters: {
+        if (search.isNotEmpty) 'search': search,
+        if (tingkat.isNotEmpty) 'tingkat': tingkat,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkCatatanBimbingan({String? nisn, int? siswaId}) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru-bk/catatan-bimbingan',
+      queryParameters: {
+        if (nisn != null && nisn.isNotEmpty) 'nisn': nisn,
+        if (siswaId != null) 'siswa_id': siswaId,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkSemuaCatatan({
+    String status = '',
+    String search = '',
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru-bk/semua-catatan',
+      queryParameters: {
+        if (status.isNotEmpty && status != 'Semua') 'status': status,
+        if (search.isNotEmpty) 'search': search,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkRekapStatus(String status) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>('/guru-bk/rekap-status/$status');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> storeBkCatatan(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>('/guru-bk/catatan-bimbingan', data: payload);
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> storeBkCatatanMulti(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>('/guru-bk/catatan-bimbingan/multi', data: payload);
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updateBkCatatan(int id, Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.put<Map<String, dynamic>>('/guru-bk/catatan-bimbingan/$id', data: payload);
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> deleteBkCatatan(int id) async {
+    final resp = await _clients.sismik.delete<Map<String, dynamic>>('/guru-bk/catatan-bimbingan/$id');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkPanggilanOrtu() async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>('/guru-bk/panggilan-ortu');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> storeBkPanggilanOrtu(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>('/guru-bk/panggilan-ortu', data: payload);
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updateBkPanggilanOrtu(int id, Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.put<Map<String, dynamic>>('/guru-bk/panggilan-ortu/$id', data: payload);
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> deleteBkPanggilanOrtu(int id) async {
+    final resp = await _clients.sismik.delete<Map<String, dynamic>>('/guru-bk/panggilan-ortu/$id');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkPelanggaran() async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>('/guru-bk/pelanggaran');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> storeBkPelanggaran(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>('/guru-bk/pelanggaran', data: payload);
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updateBkPelanggaran(int id, Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.put<Map<String, dynamic>>('/guru-bk/pelanggaran/$id', data: payload);
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> deleteBkPelanggaran(int id) async {
+    final resp = await _clients.sismik.delete<Map<String, dynamic>>('/guru-bk/pelanggaran/$id');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> searchBkSiswa(String q) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru-bk/search-siswa',
+      queryParameters: {'q': q},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkJurnalHarian({String? from, String? to}) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru-bk/jurnal-harian',
+      queryParameters: {
+        if (from != null && from.isNotEmpty) 'from': from,
+        if (to != null && to.isNotEmpty) 'to': to,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkJurnalManual() async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>('/guru-bk/jurnal-manual');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> storeBkJurnalManual(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>('/guru-bk/jurnal-manual', data: payload);
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updateBkJurnalManual(int id, Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.put<Map<String, dynamic>>('/guru-bk/jurnal-manual/$id', data: payload);
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> deleteBkJurnalManual(int id) async {
+    final resp = await _clients.sismik.delete<Map<String, dynamic>>('/guru-bk/jurnal-manual/$id');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkRiwayatAkademik({String? nisn, int? siswaId}) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru-bk/riwayat-akademik',
+      queryParameters: {
+        if (nisn != null && nisn.isNotEmpty) 'nisn': nisn,
+        if (siswaId != null) 'siswa_id': siswaId,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkRekapRaport({
+    String? angkatan,
+    String? rombel,
+    int? semesterKe,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru-bk/rekap-nilai-raport',
+      queryParameters: {
+        if (angkatan != null && angkatan.isNotEmpty) 'angkatan': angkatan,
+        if (rombel != null && rombel.isNotEmpty) 'rombel': rombel,
+        if (semesterKe != null && semesterKe > 0) 'semester_ke': semesterKe,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkRekapTka({
+    String? angkatan,
+    String? rombel,
+    String? mapel,
+    String? search,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru-bk/rekap-tka',
+      queryParameters: {
+        if (angkatan != null && angkatan.isNotEmpty) 'angkatan': angkatan,
+        if (rombel != null && rombel.isNotEmpty) 'rombel': rombel,
+        if (mapel != null && mapel.isNotEmpty) 'mapel': mapel,
+        if (search != null && search.isNotEmpty) 'search': search,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkPotensiKuliah({
+    String? angkatan,
+    String? rombel,
+    String? search,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru-bk/potensi-kuliah',
+      queryParameters: {
+        if (angkatan != null && angkatan.isNotEmpty) 'angkatan': angkatan,
+        if (rombel != null && rombel.isNotEmpty) 'rombel': rombel,
+        if (search != null && search.isNotEmpty) 'search': search,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkPotensiKuliahDetail(int siswaId) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>('/guru-bk/potensi-kuliah/$siswaId');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> toggleBkEligible(int siswaId) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>('/guru-bk/potensi-kuliah/$siswaId/eligible');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> saveBkValidasi(int siswaId, Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>('/guru-bk/potensi-kuliah/$siswaId/validasi', data: payload);
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> resetBkValidasi(int siswaId) async {
+    final resp = await _clients.sismik.delete<Map<String, dynamic>>('/guru-bk/potensi-kuliah/$siswaId/validasi');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkCekPresensi({int? idRombel, String? tanggal}) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru-bk/cek-presensi',
+      queryParameters: {
+        if (idRombel != null) 'id_rombel': idRombel,
+        if (tanggal != null && tanggal.isNotEmpty) 'tanggal': tanggal,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updateBkCekPresensi(int presensiId, String status) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru-bk/cek-presensi/update',
+      data: {'presensi_id': presensiId, 'status': status},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkPengaduan() async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>('/guru-bk/pengaduan');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updateBkPengaduan(int id, Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>('/guru-bk/pengaduan/$id', data: payload);
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkFormulir() async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>('/guru-bk/formulir');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkFormulirShow(int id) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru-bk/formulir/show',
+      queryParameters: {'id': id},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> submitBkFormulir(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>('/guru-bk/formulir/submit', data: payload);
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkTugasTambahan() async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>('/guru-bk/tugas-tambahan');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkSiswaWali() async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>('/guru-bk/siswa-wali');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkCatatanGuruWali(int siswaId) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>('/guru-bk/catatan-guru-wali/$siswaId');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> storeBkCatatanGuruWali(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>('/guru-bk/catatan-guru-wali', data: payload);
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> deleteBkCatatanGuruWali(int id) async {
+    final resp = await _clients.sismik.delete<Map<String, dynamic>>('/guru-bk/catatan-guru-wali/$id');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkKoordinatorEkstra() async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>('/guru-bk/koordinator-ekstra');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchBkAnggotaEkstra(int id) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>('/guru-bk/anggota-ekstra/$id');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updateBkEkskulNilai(int id, String nilai) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru-bk/ekskul-update-nilai',
+      data: {'id': id, 'nilai': nilai},
+    );
     return resp.data ?? const <String, dynamic>{};
   }
 }
