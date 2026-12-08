@@ -1394,6 +1394,13 @@ class SismikRepository {
     return resp.data ?? const <String, dynamic>{};
   }
 
+  Future<Map<String, dynamic>> fetchRppCetakLink(int id) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/rpp/$id/cetak-link',
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
   Future<Map<String, dynamic>> storeRpp(Map<String, dynamic> payload) async {
     final resp = await _clients.sismik.post<Map<String, dynamic>>(
       '/guru/rpp',

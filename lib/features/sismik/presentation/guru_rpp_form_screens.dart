@@ -1,10 +1,141 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/web_print_helper.dart';
 import '../../../core/widgets/modern_widgets.dart';
 import '../data/sismik_repository.dart';
 import 'guru_tugas_tambahan_widgets.dart';
+
+/// Buka halaman cetak RPP persis seperti template cetak A4 di SISMIK web.
+Future<void> openRppPrintPreview(
+  BuildContext context,
+  WidgetRef ref,
+  Map<String, dynamic> rpp,
+) async {
+  final rppId = safeJsonInt(rpp['id']);
+  if (rppId <= 0) return;
+
+  showTugasSnack(context, 'Menyiapkan tampilan cetak RPP...');
+  try {
+    final res =
+        await ref.read(sismikRepositoryProvider).fetchRppCetakLink(rppId);
+    if (!context.mounted) return;
+    if (res['success'] != true) {
+      showTugasSnack(
+        context,
+        res['message']?.toString() ?? 'Gagal memuat tampilan cetak',
+        isError: true,
+      );
+      return;
+    }
+
+    final printUrl = res['print_url']?.toString() ?? '';
+    final html = res['html']?.toString() ?? '';
+
+    if (kIsWeb && printUrl.isNotEmpty) {
+      final opened = openExternalPrintUrl(printUrl);
+      if (opened) return;
+    }
+
+    if (html.isNotEmpty) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => RppPrintPreviewScreen(
+            title: '${rpp['nama_mapel'] ?? 'RPP'} • ${rpp['nama_rombel'] ?? ''}',
+            htmlContent: html,
+            printUrl: printUrl,
+          ),
+        ),
+      );
+    }
+  } catch (e) {
+    if (context.mounted) {
+      showTugasSnack(context, 'Gagal membuka cetak: $e', isError: true);
+    }
+  }
+}
+
+/// Layar Pratinjau Cetak A4 RPP (untuk perangkat Android/iOS).
+class RppPrintPreviewScreen extends StatefulWidget {
+  const RppPrintPreviewScreen({
+    super.key,
+    required this.title,
+    required this.htmlContent,
+    required this.printUrl,
+  });
+
+  final String title;
+  final String htmlContent;
+  final String printUrl;
+
+  @override
+  State<RppPrintPreviewScreen> createState() => _RppPrintPreviewScreenState();
+}
+
+class _RppPrintPreviewScreenState extends State<RppPrintPreviewScreen> {
+  WebViewController? _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!kIsWeb) {
+      _controller = WebViewController()
+        ..setJavaScriptMode(JavaScriptMode.unrestricted)
+        ..setBackgroundColor(Colors.white)
+        ..loadHtmlString(widget.htmlContent);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AuroraGlassAppBar(
+        title: 'Cetak Perangkat Ajar',
+        subtitle: widget.title,
+        gradient: AppTheme.sismikGradient,
+        actions: [
+          if (!kIsWeb && _controller != null)
+            AuroraGlassIconButton(
+              icon: Icons.print_rounded,
+              tooltip: 'Cetak / Simpan PDF',
+              onPressed: () {
+                _controller?.runJavaScript('window.print();');
+              },
+            ),
+        ],
+      ),
+      body: kIsWeb || _controller == null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.print_rounded,
+                        size: 48, color: AppTheme.primary),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Silakan buka halaman cetak pada tab browser untuk mencetak atau menyimpan PDF.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 14),
+                    if (widget.printUrl.isNotEmpty)
+                      FilledButton.icon(
+                        onPressed: () => openExternalPrintUrl(widget.printUrl),
+                        icon: const Icon(Icons.open_in_new_rounded),
+                        label: const Text('Buka Halaman Cetak'),
+                      ),
+                  ],
+                ),
+              ),
+            )
+          : WebViewWidget(controller: _controller!),
+    );
+  }
+}
 
 /// Halaman Detail Perangkat Pembelajaran (RPP / Modul Ajar).
 class RppDetailScreen extends ConsumerWidget {
@@ -159,6 +290,11 @@ class RppDetailScreen extends ConsumerWidget {
         actions: [
           if (!readOnlyReference) ...[
             AuroraGlassIconButton(
+              icon: Icons.print_rounded,
+              tooltip: 'Cetak / Simpan PDF',
+              onPressed: () => openRppPrintPreview(context, ref, rpp),
+            ),
+            AuroraGlassIconButton(
               icon: Icons.edit_rounded,
               tooltip: 'Edit RPP',
               onPressed: () async {
@@ -197,11 +333,11 @@ class RppDetailScreen extends ConsumerWidget {
           ],
         ],
       ),
-      bottomNavigationBar: readOnlyReference
-          ? SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: FilledButton.icon(
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: readOnlyReference
+              ? FilledButton.icon(
                   onPressed: () => _openCopyModal(context, ref),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppTheme.emerald,
@@ -212,10 +348,21 @@ class RppDetailScreen extends ConsumerWidget {
                   ),
                   icon: const Icon(Icons.copy_all_rounded),
                   label: const Text('Salin Perangkat ke Rombel Saya'),
+                )
+              : FilledButton.icon(
+                  onPressed: () => openRppPrintPreview(context, ref, rpp),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF2563EB),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: const Icon(Icons.print_rounded),
+                  label: const Text('Cetak / Simpan PDF'),
                 ),
-              ),
-            )
-          : null,
+        ),
+      ),
       body: ResponsiveBodyFrame(
         child: ListView(
           padding: const EdgeInsets.all(16),

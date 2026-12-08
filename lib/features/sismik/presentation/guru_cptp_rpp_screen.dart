@@ -1312,6 +1312,22 @@ class _GuruCptpRppScreenState extends ConsumerState<GuruCptpRppScreen>
                   ),
                 ),
               ],
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerRight,
+                child: OutlinedButton.icon(
+                  onPressed: () => openRppPrintPreview(context, ref, r),
+                  icon: const Icon(Icons.print_rounded, size: 16),
+                  label: const Text(
+                    'Cetak / PDF',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    foregroundColor: const Color(0xFF2563EB),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
