@@ -969,6 +969,297 @@ class SismikRepository {
       priority: 5,
     );
   }
+
+  // ==================== TUGAS TAMBAHAN & TURUNANNYA ====================
+
+  Future<Map<String, dynamic>> fetchTugasTambahanOverview() async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>('/guru/tugas-tambahan');
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  // --- Ekstrakurikuler ---
+  Future<Map<String, dynamic>> fetchAnggotaEkskul(int ekstraId) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/anggota-ekskul',
+      queryParameters: {'id': ekstraId},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updateNilaiEkskul({
+    required int anggotaId,
+    required String? nilai,
+  }) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/ekskul-update-nilai',
+      data: {'anggota_id': anggotaId, 'nilai': nilai},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> cariSiswaEkskul({
+    required int ekstraId,
+    String search = '',
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/ekskul-cari-siswa',
+      queryParameters: {'id': ekstraId, 'search': search},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> tambahAnggotaEkskul({
+    required int ekstraId,
+    required List<int> siswaIds,
+  }) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/ekskul-tambah-anggota',
+      data: {'ekstrakurikuler_id': ekstraId, 'siswa_ids': siswaIds},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> hapusAnggotaEkskul(int anggotaId) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/ekskul-hapus-anggota',
+      data: {'anggota_id': anggotaId},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  // --- Koordinator Ekstrakurikuler ---
+  Future<Map<String, dynamic>> fetchKoordinatorEkstra({
+    String? tahun,
+    String? semester,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/koordinator-ekstra',
+      queryParameters: {
+        if (tahun != null && tahun.isNotEmpty) 'tahun': tahun,
+        if (semester != null && semester.isNotEmpty) 'semester': semester,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> storeKoordinatorEkstra(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/koordinator-ekstra/store',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updateKoordinatorEkstra(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/koordinator-ekstra/update',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> hapusKoordinatorEkstra(int id) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/koordinator-ekstra/hapus',
+      data: {'id': id},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  // --- Wali Kelas (Anggota Rombel, Catatan, Batch, Rekap, Kenaikan) ---
+  Future<Map<String, dynamic>> fetchAnggotaRombel(int rombelId) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/anggota-rombel',
+      queryParameters: {'id': rombelId},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchCatatanWaliKelas({
+    required int siswaId,
+    required int rombelId,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/catatan-wali-kelas',
+      queryParameters: {'siswa_id': siswaId, 'rombel_id': rombelId},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> simpanCatatanWaliKelas(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/catatan-wali-kelas/simpan',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> simpanBatchCatatanWaliKelas(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/catatan-wali-kelas/simpan-batch',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> hapusCatatanWaliKelas(int id) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/catatan-wali-kelas/hapus',
+      data: {'id': id},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> simpanRekapKetidakhadiran(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/catatan-wali-kelas/rekap-ketidakhadiran',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> resetRekapKetidakhadiran({
+    required int siswaId,
+    required int rombelId,
+  }) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/catatan-wali-kelas/reset-rekap-ketidakhadiran',
+      data: {'siswa_id': siswaId, 'rombel_id': rombelId},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> simpanKenaikanKelas(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/catatan-wali-kelas/kenaikan-kelas',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchDetailSiswa(int siswaId) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/detail-siswa/$siswaId',
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  // --- Guru Wali (Siswa Bimbingan & Catatan) ---
+  Future<Map<String, dynamic>> fetchSiswaBimbingan() async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/siswa-bimbingan',
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchCatatanGuruWali(int siswaId) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/catatan-guru-wali/$siswaId',
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> storeCatatanGuruWali(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/catatan-guru-wali',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updateCatatanGuruWali(int id, Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.put<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/catatan-guru-wali/$id',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> deleteCatatanGuruWali(int id) async {
+    final resp = await _clients.sismik.delete<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/catatan-guru-wali/$id',
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  // --- Piket KBM ---
+  Future<Map<String, dynamic>> fetchCatatanPiket() async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/catatan-piket',
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> saveCatatanPiketOnline(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/catatan-piket/store',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  // --- Prestasi Siswa ---
+  Future<Map<String, dynamic>> fetchListPrestasi({
+    required String type,
+    required int sourceId,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/prestasi',
+      queryParameters: {'type': type, 'source_id': sourceId},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchPrestasiSiswaOptions({
+    required String type,
+    required int sourceId,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/prestasi/siswa-options',
+      queryParameters: {'type': type, 'source_id': sourceId},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> inputPrestasiOnline(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/input-prestasi',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> updatePrestasiOnline(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/prestasi/update',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> hapusPrestasiOnline(Map<String, dynamic> payload) async {
+    final resp = await _clients.sismik.post<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/prestasi/hapus',
+      data: payload,
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  // --- Ajang Talenta ---
+  Future<Map<String, dynamic>> fetchKoordinatorAjang(String pathSegment) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/$pathSegment',
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchPesertaAjang(int ajangId) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/tugas-tambahan/peserta-ajang',
+      queryParameters: {'id': ajangId},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
 }
 
 final sismikRepositoryProvider = Provider<SismikRepository>((ref) {
