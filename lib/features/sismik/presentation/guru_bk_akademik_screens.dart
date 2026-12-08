@@ -22,7 +22,6 @@ class _BkPotensiKuliahScreenState extends ConsumerState<BkPotensiKuliahScreen> {
   final _searchCtrl = TextEditingController();
   String _angkatan = '';
   String _rombel = '';
-  String _mapel = '';
   List<String> _angkatanList = [];
   List<String> _rombelList = [];
   Map<String, dynamic> _stats = const {};
@@ -51,7 +50,6 @@ class _BkPotensiKuliahScreenState extends ConsumerState<BkPotensiKuliahScreen> {
       final res = await ref.read(sismikRepositoryProvider).fetchBkPotensiKuliah(
             angkatan: _angkatan,
             rombel: _rombel,
-            mapel: _mapel,
             search: _searchCtrl.text.trim(),
           );
       if (mounted) {
