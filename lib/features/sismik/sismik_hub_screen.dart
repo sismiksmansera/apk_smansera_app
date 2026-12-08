@@ -9,6 +9,7 @@ import 'presentation/guru_penilaian_screen.dart';
 import 'presentation/guru_poin_screen.dart';
 import 'presentation/guru_presensi_screen.dart';
 import 'presentation/guru_raport_screen.dart';
+import 'presentation/guru_rekap_sholat_screen.dart';
 import 'presentation/guru_tugas_tambahan_screen.dart';
 import 'presentation/petugas_sholat_scan_screen.dart';
 import 'presentation/sismik_json_detail_screen.dart';
@@ -163,11 +164,7 @@ class SismikHubScreen extends ConsumerWidget {
               subtitle: 'Khusus wali kelas & guru PAI',
               icon: Icons.mosque_rounded,
               color: AppTheme.secondary,
-              builder: (_) => const SismikSectionScreen(
-                title: 'Rekap Sholat Rombel',
-                endpoint: '/guru/sholat/rekap',
-                cacheKey: 'sismik:guru:sholat_rekap',
-              ),
+              builder: (_) => const GuruRekapSholatScreen(),
             ),
             _SismikModule(
               title: 'Kalender Pendidikan',

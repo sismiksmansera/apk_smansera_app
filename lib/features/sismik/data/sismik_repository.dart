@@ -1401,6 +1401,24 @@ class SismikRepository {
     return resp.data ?? const <String, dynamic>{};
   }
 
+  Future<Map<String, dynamic>> fetchGuruRekapSholat({
+    String? rombel,
+    String sesi = 'semua',
+    String? dari,
+    String? sampai,
+  }) async {
+    final resp = await _clients.sismik.get<Map<String, dynamic>>(
+      '/guru/sholat/rekap',
+      queryParameters: {
+        if (rombel != null && rombel.isNotEmpty) 'rombel': rombel,
+        'sesi': sesi,
+        if (dari != null && dari.isNotEmpty) 'dari': dari,
+        if (sampai != null && sampai.isNotEmpty) 'sampai': sampai,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
   Future<Map<String, dynamic>> storeRpp(Map<String, dynamic> payload) async {
     final resp = await _clients.sismik.post<Map<String, dynamic>>(
       '/guru/rpp',
