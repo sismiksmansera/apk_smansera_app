@@ -813,7 +813,10 @@ class _BkRekapRaportScreenState extends ConsumerState<BkRekapRaportScreen> {
                             selected: active,
                             label: Text(sem == 0 ? 'Sem Aktif' : 'Sem $sem'),
                             onSelected: (_) {
-                              setState(() => _semesterKe = sem);
+                              setState(() {
+                                _semesterKe = sem;
+                                _rombel = '';
+                              });
                               _load();
                             },
                           ),
