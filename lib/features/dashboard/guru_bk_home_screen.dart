@@ -100,6 +100,7 @@ class _GuruBkHomeScreenState extends ConsumerState<GuruBkHomeScreen> {
                   UserProfileAvatar(
                     user: user,
                     size: 56,
+                    onTap: () => showUserPhotoProfileModal(context, ref),
                   ),
                 const SizedBox(width: 14),
                 Expanded(

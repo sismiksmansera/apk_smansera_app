@@ -25,7 +25,7 @@ class RoleShellScreen extends ConsumerStatefulWidget {
 class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
   int _tabIndex = 0;
 
-  static const _navItems = <_NavDest>[
+  static const _allNavItems = <_NavDest>[
     _NavDest(
       label: 'Beranda',
       icon: Icons.home_outlined,
@@ -39,7 +39,7 @@ class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
       accent: AppTheme.emerald,
     ),
     _NavDest(
-      label: 'Delta CBT',
+      label: 'Delta',
       icon: Icons.quiz_outlined,
       activeIcon: Icons.quiz_rounded,
       accent: AppTheme.indigo,
@@ -63,6 +63,13 @@ class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
     final auth = ref.watch(authControllerProvider);
     final user = auth.user!;
     final isGuruBk = user.role == UserRole.guruBk;
+    // Guru BK tidak memiliki menu Delta (indeks 2).
+    final navItems = isGuruBk
+        ? [
+            for (var i = 0; i < _allNavItems.length; i++)
+              if (i != 2) _allNavItems[i],
+          ]
+        : _allNavItems;
     final isTeacher = user.role.isTeacherGroup;
     final isWide = MediaQuery.sizeOf(context).width >= 780;
 
@@ -73,7 +80,7 @@ class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
       isGuruBk
           ? 'SISMIK Guru BK'
           : (isTeacher ? 'SISMIK Guru' : 'SISMIK Siswa'),
-      'Delta CBT',
+      'Delta',
       'Pustaka Digital',
       'Akun & Sync',
     ];
@@ -109,6 +116,13 @@ class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
       const _AccountAndSyncTab(),
     ];
 
+    if (isGuruBk) {
+      for (final list in <List<dynamic>>[titles, subtitles, gradients, pages]) {
+        list.removeAt(2);
+      }
+    }
+    if (_tabIndex >= pages.length) _tabIndex = 0;
+
     final contentStack = ResponsiveBodyFrame(
       child: IndexedStack(
         index: _tabIndex,
@@ -135,7 +149,7 @@ class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
               children: [
                 _WideSideRail(
                   selectedIndex: _tabIndex,
-                  items: _navItems,
+                  items: navItems,
                   onSelect: (i) => setState(() => _tabIndex = i),
                 ),
                 Expanded(child: contentStack),
@@ -168,8 +182,8 @@ class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
                     ],
                   ),
                   child: Row(
-                    children: List.generate(_navItems.length, (i) {
-                      final item = _navItems[i];
+                    children: List.generate(navItems.length, (i) {
+                      final item = navItems[i];
                       final selected = _tabIndex == i;
                       return Expanded(
                         child: GestureDetector(
