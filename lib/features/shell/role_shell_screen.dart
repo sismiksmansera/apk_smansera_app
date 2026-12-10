@@ -39,7 +39,7 @@ class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
       accent: AppTheme.emerald,
     ),
     _NavDest(
-      label: 'Delta',
+      label: 'DELTA',
       icon: Icons.quiz_outlined,
       activeIcon: Icons.quiz_rounded,
       accent: AppTheme.indigo,
@@ -80,7 +80,7 @@ class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
       isGuruBk
           ? 'SISMIK Guru BK'
           : (isTeacher ? 'SISMIK Guru' : 'SISMIK Siswa'),
-      'Delta',
+      'DELTA',
       'Pustaka Digital',
       'Akun & Sync',
     ];

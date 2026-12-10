@@ -88,7 +88,7 @@ class ServiceStatusCard extends ConsumerWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: _ServiceNodeTile(
-                  label: 'Delta',
+                  label: 'DELTA',
                   icon: Icons.quiz_rounded,
                   connected: auth.deltaConnected,
                   accent: const Color(0xFF4338CA),

@@ -192,7 +192,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               ),
                               const SizedBox(height: 3),
                               const Text(
-                                '1× autentikasi untuk mengakses SISMIK, Delta CBT & Pustaka.',
+                                '1× autentikasi untuk mengakses SISMIK, DELTA & Pustaka.',
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: AppTheme.muted,
@@ -436,7 +436,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             icon: Icons.school_rounded,
                           ),
                           _EcoChip(
-                            label: 'Delta CBT',
+                            label: 'DELTA',
                             color: Color(0xFF4338CA),
                             icon: Icons.quiz_rounded,
                           ),

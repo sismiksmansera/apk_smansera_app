@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/modern_widgets.dart';
 import '../auth/presentation/auth_controller.dart';
+import 'presentation/delta_bank_soal_screen.dart';
 import 'presentation/delta_section_screen.dart';
 import 'presentation/student_sessions_screen.dart';
 import 'presentation/teacher_omr_scan_screen.dart';
@@ -19,15 +20,11 @@ class DeltaHubScreen extends ConsumerWidget {
         ? <_DeltaModule>[
             _DeltaModule(
               title: 'Bank Soal & Katalog',
-              subtitle: 'Daftar bank soal, topik & analisis butir',
+              subtitle: 'Kategori, butir soal, pembahasan, import & metadata',
               badge: 'Bank',
               icon: Icons.library_books_rounded,
               color: const Color(0xFF4338CA),
-              builder: (_) => const DeltaSectionScreen(
-                title: 'Bank Soal Guru',
-                endpoint: '/teacher/bank-soal',
-                cacheKey: 'delta:teacher:bank_soal',
-              ),
+              builder: (_) => const DeltaBankSoalScreen(),
             ),
             _DeltaModule(
               title: 'Monitor Sesi Live',
@@ -204,7 +201,7 @@ class DeltaHubScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      isTeacher ? 'Delta CBT Guru' : 'Delta CBT Siswa',
+                      isTeacher ? 'DELTA Guru' : 'DELTA Siswa',
                       style: const TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w800,
@@ -226,8 +223,8 @@ class DeltaHubScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 15),
         ModernSectionHeader(
-          title: isTeacher ? 'Menu Delta CBT Guru' : 'Menu Delta CBT Siswa',
-          subtitle: 'Pilih modul ujian, latihan, atau koreksi OMR',
+          title: isTeacher ? 'Menu DELTA Guru' : 'Menu DELTA Siswa',
+          subtitle: 'Pilih modul ujian, bank soal, latihan, atau koreksi OMR',
           accentColor: AppTheme.indigo,
         ),
         const SizedBox(height: 9),

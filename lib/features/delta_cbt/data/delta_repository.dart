@@ -271,7 +271,7 @@ class DeltaRepository {
     );
   }
 
-  // ==================== GURU DELTA CBT ====================
+  // ==================== GURU DELTA ====================
 
   Future<CachedResult<Map<String, dynamic>>> fetchTeacherSection(
     String endpoint,
@@ -298,6 +298,210 @@ class DeltaRepository {
       data: formData,
     );
     return resp.data ?? const <String, dynamic>{};
+  }
+
+  // ==================== BANK SOAL GURU ====================
+
+  Future<Map<String, dynamic>> fetchBankSoal({
+    int? subjectId,
+    String? creator,
+  }) async {
+    final resp = await clients.delta.get<dynamic>(
+      '/teacher/bank-soal',
+      queryParameters: {
+        if (subjectId != null) 'subject_id': subjectId,
+        if (creator != null && creator.isNotEmpty) 'creator': creator,
+      },
+    );
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> fetchBankSoalUsage() async {
+    final resp = await clients.delta.get<dynamic>('/teacher/bank-soal/usage');
+    return safeJsonMap(resp.data);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchTopicTree(int subjectId) async {
+    final resp = await clients.delta.get<dynamic>(
+      '/teacher/bank-soal/topic-tree',
+      queryParameters: {'subject_id': subjectId},
+    );
+    return safeJsonMapList(resp.data);
+  }
+
+  Future<Map<String, dynamic>> createBankSoal(Map<String, dynamic> data) async {
+    final resp = await clients.delta.post<dynamic>('/teacher/bank-soal', data: data);
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> updateBankSoal(int id, Map<String, dynamic> data) async {
+    final resp = await clients.delta.put<dynamic>('/teacher/bank-soal/$id', data: data);
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> deleteBankSoal(int id) async {
+    final resp = await clients.delta.delete<dynamic>('/teacher/bank-soal/$id');
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> fetchExamQuestions(int examId) async {
+    final resp = await clients.delta.get<dynamic>('/teacher/bank-soal/$examId/questions');
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> fetchAnalisisButirKategori(int examId) async {
+    final resp = await clients.delta.get<dynamic>('/teacher/bank-soal/$examId/analisis-butir');
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> fetchQuestionDetail(int questionId) async {
+    final resp = await clients.delta.get<dynamic>('/teacher/bank-soal/questions/$questionId');
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> fetchQuestionAnalisis(int questionId) async {
+    final resp = await clients.delta.get<dynamic>('/teacher/bank-soal/questions/$questionId/analisis');
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> fetchKatalogPilihan(int examId) async {
+    final resp = await clients.delta.get<dynamic>(
+      '/teacher/bank-soal/katalog/pilihan',
+      queryParameters: {'exam_id': examId},
+    );
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> createQuestion(Map<String, dynamic> data) async {
+    final resp = await clients.delta.post<dynamic>('/teacher/bank-soal/questions', data: data);
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> updateQuestion(int id, Map<String, dynamic> data) async {
+    final resp = await clients.delta.put<dynamic>('/teacher/bank-soal/questions/$id', data: data);
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> deleteQuestion(int id, {int? examId}) async {
+    final resp = await clients.delta.delete<dynamic>(
+      '/teacher/bank-soal/questions/$id',
+      queryParameters: {
+        if (examId != null) 'exam_id': examId,
+      },
+    );
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> bulkDeleteQuestions(int examId, List<int> ids) async {
+    final resp = await clients.delta.post<dynamic>(
+      '/teacher/bank-soal/questions/bulk-delete',
+      data: {'exam_id': examId, 'question_ids': ids},
+    );
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> duplicateQuestion(int id) async {
+    final resp = await clients.delta.post<dynamic>('/teacher/bank-soal/questions/$id/duplicate');
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> generatePembahasan(int id) async {
+    final resp = await clients.delta.post<dynamic>('/teacher/bank-soal/questions/$id/generate-pembahasan');
+    return safeJsonMap(resp.data);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchCopySources(int examId) async {
+    final resp = await clients.delta.get<dynamic>('/teacher/bank-soal/$examId/copy-questions');
+    return safeJsonMapList(resp.data is Map ? resp.data['exams'] ?? resp.data['data'] : resp.data);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchCopySourceQuestions(int examId, int sourceId) async {
+    final resp = await clients.delta.get<dynamic>('/teacher/bank-soal/$examId/copy-questions/$sourceId');
+    return safeJsonMapList(resp.data is Map ? resp.data['questions'] ?? resp.data['data'] : resp.data);
+  }
+
+  Future<Map<String, dynamic>> storeCopyQuestions(int examId, List<int> ids) async {
+    final resp = await clients.delta.post<dynamic>(
+      '/teacher/bank-soal/$examId/copy-questions',
+      data: {'question_ids': ids},
+    );
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> importQuestions({
+    required int examId,
+    required String format,
+    required String tipe,
+    required String mode,
+    required Uint8List bytes,
+    required String filename,
+  }) async {
+    final formData = FormData.fromMap({
+      'file': MultipartFile.fromBytes(bytes, filename: filename),
+      'exam_id': examId.toString(),
+      'format': format,
+      'tipe': tipe,
+      'mode': mode,
+    });
+    final resp = await clients.delta.post<dynamic>('/teacher/bank-soal/import', data: formData);
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> importAnswerKey({
+    required int examId,
+    required Uint8List bytes,
+    required String filename,
+  }) async {
+    final formData = FormData.fromMap({
+      'file': MultipartFile.fromBytes(bytes, filename: filename),
+      'exam_id': examId.toString(),
+    });
+    final resp = await clients.delta.post<dynamic>('/teacher/bank-soal/import-answer-key', data: formData);
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> uploadQuestionImage({
+    required Uint8List bytes,
+    required String filename,
+  }) async {
+    final formData = FormData.fromMap({
+      'image': MultipartFile.fromBytes(bytes, filename: filename),
+    });
+    final resp = await clients.delta.post<dynamic>('/teacher/bank-soal/upload-image', data: formData);
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> fetchMetadataRingkasan(int examId) async {
+    final resp = await clients.delta.get<dynamic>('/teacher/bank-soal/$examId/metadata-ringkasan');
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> renameMetadataBulk(
+    int examId, {
+    required String field,
+    required dynamic dari,
+    required dynamic ke,
+  }) async {
+    final resp = await clients.delta.patch<dynamic>(
+      '/teacher/bank-soal/$examId/metadata-bulk',
+      data: {'field': field, 'dari': dari, 'ke': ke},
+    );
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> fetchAiFormData() async {
+    final resp = await clients.delta.get<dynamic>('/teacher/bank-soal/ai/form-data');
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> generateAiQuestions(Map<String, dynamic> data) async {
+    final resp = await clients.delta.post<dynamic>('/teacher/bank-soal/ai/generate', data: data);
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> storeAiQuestions(Map<String, dynamic> data) async {
+    final resp = await clients.delta.post<dynamic>('/teacher/bank-soal/ai/store', data: data);
+    return safeJsonMap(resp.data);
   }
 }
 

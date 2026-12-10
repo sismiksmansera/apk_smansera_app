@@ -232,7 +232,7 @@ class _SiswaHomeScreenState extends ConsumerState<SiswaHomeScreen> {
                   BentoActionCard(
                     icon: Icons.assignment_turned_in_rounded,
                     title: 'Ujian CBT',
-                    subtitle: 'Masuk sesi ujian Delta',
+                    subtitle: 'Masuk sesi ujian DELTA',
                     badge: 'CBT',
                     color: const Color(0xFF4338CA),
                     onTap: () => Navigator.of(context).push(

@@ -392,7 +392,7 @@ class _GuruHasilAsesmenScreenState
                       icon: Icons.assignment_late_outlined,
                       title: 'Belum Ada Nilai Asesmen',
                       subtitle:
-                          'Belum ada nilai tersinkron dari Delta CBT atau input manual untuk kombinasi filter ini.',
+                          'Belum ada nilai tersinkron dari DELTA atau input manual untuk kombinasi filter ini.',
                       color: AppTheme.accentAmber,
                     )
                   else ...[
@@ -1043,7 +1043,7 @@ class _InputAsesmenManualPageState
                       icon: Icons.event_busy_rounded,
                       title: 'Belum Ada Kegiatan Asesmen',
                       subtitle:
-                          'Belum ada kegiatan asesmen aktif di Delta CBT untuk semester ini.',
+                          'Belum ada kegiatan asesmen aktif di DELTA untuk semester ini.',
                       color: AppTheme.accentAmber,
                     )
                   else if (_siswaList.isEmpty)

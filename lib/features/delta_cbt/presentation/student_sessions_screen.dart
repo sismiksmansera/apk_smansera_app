@@ -94,7 +94,7 @@ class _StudentSessionsScreenState extends ConsumerState<StudentSessionsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const AuroraGlassAppBar(title: 'Sesi Ujian Delta CBT', gradient: AppTheme.deltaGradient),
+      appBar: const AuroraGlassAppBar(title: 'Sesi Ujian DELTA', gradient: AppTheme.deltaGradient),
       body: FutureBuilder<CachedResult<Map<String, dynamic>>>(
         future: _future,
         builder: (context, snapshot) {
