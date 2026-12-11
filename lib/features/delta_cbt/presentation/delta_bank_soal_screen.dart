@@ -152,46 +152,56 @@ class _DeltaBankSoalScreenState extends ConsumerState<DeltaBankSoalScreen> {
   List<Map<String, dynamic>> get _currentSubTopics {
     final parentId =
         _topicStack.isEmpty ? null : safeJsonInt(_topicStack.last['id']);
-    return _topicTree.where((node) {
-      final pid = node['parent_id'] == null ? null : safeJsonInt(node['parent_id']);
+    final list = _topicTree.where((node) {
+      final pid =
+          node['parent_id'] == null ? null : safeJsonInt(node['parent_id']);
       return pid == parentId;
     }).toList();
+    list.sort((a, b) => (a['nama'] ?? '')
+        .toString()
+        .toLowerCase()
+        .compareTo((b['nama'] ?? '').toString().toLowerCase()));
+    return list;
   }
 
   List<Map<String, dynamic>> get _currentExams {
     final q = _searchCtrl.text.trim().toLowerCase();
     final all = _subjectExams;
+    final List<Map<String, dynamic>> list;
     if (q.isNotEmpty) {
-      return all.where((e) {
+      list = all.where((e) {
         final hay =
             '${e['kategori'] ?? ''} ${e['topik'] ?? ''} ${e['created_by_name'] ?? ''}'
                 .toLowerCase();
         return hay.contains(q);
       }).toList();
-    }
-
-    if (_topicStack.isEmpty) {
+    } else if (_topicStack.isEmpty) {
       final treeNames = _topicTree
           .map((t) => (t['nama'] ?? '').toString().toLowerCase())
           .toSet();
-      return all.where((e) {
+      list = all.where((e) {
         final tid = e['topic_id'] == null ? null : safeJsonInt(e['topic_id']);
         if (tid != null && tid > 0) return false;
         final topikStr = (e['topik'] ?? '').toString().trim().toLowerCase();
         if (topikStr.isNotEmpty && treeNames.contains(topikStr)) return false;
         return true;
       }).toList();
+    } else {
+      final currentNode = _topicStack.last;
+      final currentId = safeJsonInt(currentNode['id']);
+      final currentName = (currentNode['nama'] ?? '').toString().toLowerCase();
+      list = all.where((e) {
+        final tid = e['topic_id'] == null ? null : safeJsonInt(e['topic_id']);
+        if (tid != null && tid > 0) return tid == currentId;
+        final topikStr = (e['topik'] ?? '').toString().trim().toLowerCase();
+        return topikStr == currentName;
+      }).toList();
     }
-
-    final currentNode = _topicStack.last;
-    final currentId = safeJsonInt(currentNode['id']);
-    final currentName = (currentNode['nama'] ?? '').toString().toLowerCase();
-    return all.where((e) {
-      final tid = e['topic_id'] == null ? null : safeJsonInt(e['topic_id']);
-      if (tid != null && tid > 0) return tid == currentId;
-      final topikStr = (e['topik'] ?? '').toString().trim().toLowerCase();
-      return topikStr == currentName;
-    }).toList();
+    list.sort((a, b) => (a['kategori'] ?? '')
+        .toString()
+        .toLowerCase()
+        .compareTo((b['kategori'] ?? '').toString().toLowerCase()));
+    return list;
   }
 
   Future<void> _openCategoryModal({Map<String, dynamic>? existing}) async {
