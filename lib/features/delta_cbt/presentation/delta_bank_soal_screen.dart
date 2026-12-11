@@ -10,7 +10,7 @@ import 'delta_bank_soal_tools_modals.dart';
 import 'delta_question_editor_screen.dart';
 import 'widgets/question_html_view.dart';
 
-// ==================== DAFTAR KATEGORI BANK SOAL ====================
+// ==================== EXPLORER BANK SOAL (MAPEL -> TOPIK -> SUB TOPIK -> KATEGORI) ====================
 
 class DeltaBankSoalScreen extends ConsumerStatefulWidget {
   const DeltaBankSoalScreen({super.key});
@@ -22,19 +22,25 @@ class DeltaBankSoalScreen extends ConsumerStatefulWidget {
 
 class _DeltaBankSoalScreenState extends ConsumerState<DeltaBankSoalScreen> {
   final _searchCtrl = TextEditingController();
-  int? _subjectId;
+  int? _selectedSubjectId;
+  bool _showSubjectPicker = false;
+  final List<Map<String, dynamic>> _topicStack = [];
   String _creatorFilter = 'all';
+
   List<Map<String, dynamic>> _exams = [];
   List<Map<String, dynamic>> _subjects = [];
+  List<Map<String, dynamic>> _topicTree = [];
+  List<int> _teacherSubjectIds = [];
   Map<String, dynamic> _usage = const {};
   String _teacherNip = '';
   bool _loading = true;
+  bool _loadingTree = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _loadInitial();
   }
 
   @override
@@ -43,33 +49,49 @@ class _DeltaBankSoalScreenState extends ConsumerState<DeltaBankSoalScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _loadInitial() async {
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final repo = ref.read(deltaRepositoryProvider);
-      final res = await repo.fetchBankSoal(
-        subjectId: _subjectId,
-        creator: _creatorFilter == 'mine' && _teacherNip.isNotEmpty
-            ? _teacherNip
-            : null,
-      );
+      final res = await repo.fetchBankSoal();
       Map<String, dynamic> usageMap = const {};
       try {
         usageMap = await repo.fetchBankSoalUsage();
       } catch (_) {}
 
       final defaults = safeJsonMap(res['defaults']);
+      final subjects = safeJsonMapList(res['subjects']);
+      final exams = safeJsonMapList(res['exams'] ?? res['data']);
+      final teacherSubjIds = (defaults['teacherSubjectIds'] as List? ?? const [])
+          .map((e) => safeJsonInt(e))
+          .where((id) => id > 0)
+          .toList();
+
+      int? initialSubj = _selectedSubjectId;
+      if (initialSubj == null) {
+        if (teacherSubjIds.isNotEmpty) {
+          initialSubj = teacherSubjIds.first;
+        } else if (subjects.isNotEmpty) {
+          initialSubj = safeJsonInt(subjects.first['id']);
+        }
+      }
+
       if (mounted) {
         setState(() {
-          _exams = safeJsonMapList(res['exams'] ?? res['data']);
-          _subjects = safeJsonMapList(res['subjects']);
+          _exams = exams;
+          _subjects = subjects;
+          _teacherSubjectIds = teacherSubjIds;
           _usage = usageMap;
           _teacherNip = (defaults['teacherNip'] ?? '').toString();
+          _selectedSubjectId = initialSubj;
           _loading = false;
         });
+      }
+      if (initialSubj != null) {
+        await _loadTopicTree(initialSubj);
       }
     } catch (e) {
       if (mounted) {
@@ -81,18 +103,94 @@ class _DeltaBankSoalScreenState extends ConsumerState<DeltaBankSoalScreen> {
     }
   }
 
-  List<Map<String, dynamic>> get _filteredExams {
-    final q = _searchCtrl.text.trim().toLowerCase();
-    return _exams.where((e) {
-      if (_creatorFilter == 'mine' && _teacherNip.isNotEmpty) {
-        final nip = (e['created_by_nip'] ?? '').toString();
-        if (nip != _teacherNip) return false;
+  Future<void> _loadTopicTree(int subjectId) async {
+    setState(() => _loadingTree = true);
+    try {
+      final tree =
+          await ref.read(deltaRepositoryProvider).fetchTopicTree(subjectId);
+      if (mounted) {
+        setState(() {
+          _topicTree = tree;
+          _loadingTree = false;
+        });
       }
-      if (q.isEmpty) return true;
-      final hay =
-          '${e['kategori'] ?? ''} ${e['topik'] ?? ''} ${e['subject_name'] ?? ''} ${e['created_by_name'] ?? ''}'
-              .toLowerCase();
-      return hay.contains(q);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _topicTree = [];
+          _loadingTree = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _selectSubject(int subjectId) async {
+    setState(() {
+      _selectedSubjectId = subjectId;
+      _showSubjectPicker = false;
+      _topicStack.clear();
+      _searchCtrl.clear();
+    });
+    await _loadTopicTree(subjectId);
+  }
+
+  List<Map<String, dynamic>> get _subjectExams {
+    return _exams.where((e) {
+      if (_selectedSubjectId != null &&
+          safeJsonInt(e['subject_id']) != _selectedSubjectId) {
+        return false;
+      }
+      if (_creatorFilter == 'mine' && _teacherNip.isNotEmpty) {
+        if ((e['created_by_nip'] ?? '').toString() != _teacherNip) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
+  }
+
+  List<Map<String, dynamic>> get _currentSubTopics {
+    final parentId =
+        _topicStack.isEmpty ? null : safeJsonInt(_topicStack.last['id']);
+    return _topicTree.where((node) {
+      final pid = node['parent_id'] == null ? null : safeJsonInt(node['parent_id']);
+      return pid == parentId;
+    }).toList();
+  }
+
+  List<Map<String, dynamic>> get _currentExams {
+    final q = _searchCtrl.text.trim().toLowerCase();
+    final all = _subjectExams;
+    if (q.isNotEmpty) {
+      return all.where((e) {
+        final hay =
+            '${e['kategori'] ?? ''} ${e['topik'] ?? ''} ${e['created_by_name'] ?? ''}'
+                .toLowerCase();
+        return hay.contains(q);
+      }).toList();
+    }
+
+    if (_topicStack.isEmpty) {
+      final treeNames = _topicTree
+          .map((t) => (t['nama'] ?? '').toString().toLowerCase())
+          .toSet();
+      return all.where((e) {
+        final tid = e['topic_id'] == null ? null : safeJsonInt(e['topic_id']);
+        if (tid != null && tid > 0) return false;
+        final topikStr = (e['topik'] ?? '').toString().trim().toLowerCase();
+        if (topikStr.isNotEmpty && treeNames.contains(topikStr)) return false;
+        return true;
+      }).toList();
+    }
+
+    final currentNode = _topicStack.last;
+    final currentId = safeJsonInt(currentNode['id']);
+    final currentName = (currentNode['nama'] ?? '').toString().toLowerCase();
+    return all.where((e) {
+      final tid = e['topic_id'] == null ? null : safeJsonInt(e['topic_id']);
+      if (tid != null && tid > 0) return tid == currentId;
+      final topikStr = (e['topik'] ?? '').toString().trim().toLowerCase();
+      return topikStr == currentName;
     }).toList();
   }
 
@@ -100,16 +198,20 @@ class _DeltaBankSoalScreenState extends ConsumerState<DeltaBankSoalScreen> {
     final isEdit = existing != null;
     final katCtrl = TextEditingController(
         text: (existing?['kategori'] ?? '').toString());
-    final topikCtrl =
-        TextEditingController(text: (existing?['topik'] ?? '').toString());
+    final topikCtrl = TextEditingController(
+        text: (existing?['topik'] ??
+                (_topicStack.isNotEmpty
+                    ? (_topicStack.last['nama'] ?? '').toString()
+                    : ''))
+            .toString());
     final deskCtrl = TextEditingController(
         text: (existing?['deskripsi'] ?? '').toString());
     int? pickedSubjId = existing != null
         ? safeJsonInt(existing['subject_id'])
-        : (_subjectId ??
-            (_subjects.isNotEmpty
-                ? safeJsonInt(_subjects.first['id'])
-                : null));
+        : _selectedSubjectId;
+    final currentTopicId = _topicStack.isEmpty
+        ? null
+        : safeJsonInt(_topicStack.last['id']);
     bool saving = false;
 
     final saved = await showBkFormModal<bool>(
@@ -178,6 +280,8 @@ class _DeltaBankSoalScreenState extends ConsumerState<DeltaBankSoalScreen> {
                           final payload = {
                             'kategori': katCtrl.text.trim(),
                             'subject_id': pickedSubjId,
+                            if (!isEdit && currentTopicId != null)
+                              'topic_id': currentTopicId,
                             if (topikCtrl.text.trim().isNotEmpty)
                               'topik': topikCtrl.text.trim(),
                             'deskripsi': deskCtrl.text.trim(),
@@ -204,290 +308,567 @@ class _DeltaBankSoalScreenState extends ConsumerState<DeltaBankSoalScreen> {
         },
       ),
     );
-    if (saved == true) _load();
+    if (saved == true) _loadInitial();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final exams = _filteredExams;
-    final subjLabel = _subjectId == null
-        ? 'Semua Mapel'
-        : (_subjects.firstWhere(
-                (s) => safeJsonInt(s['id']) == _subjectId,
-                orElse: () => const {})['nama'] ??
-            'Mapel')
-            .toString();
+  Widget _buildSubjectSelector() {
+    final mySubjects = _subjects
+        .where((s) => _teacherSubjectIds.contains(safeJsonInt(s['id'])))
+        .toList();
+    final otherSubjects = _subjects
+        .where((s) => !_teacherSubjectIds.contains(safeJsonInt(s['id'])))
+        .toList();
 
-    return Scaffold(
-      appBar: const AuroraGlassAppBar(
-        title: 'Bank Soal DELTA',
-        subtitle: 'Kategori, butir soal, pembahasan & metadata',
-        gradient: AppTheme.deltaGradient,
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openCategoryModal(),
-        backgroundColor: AppTheme.indigo,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Kategori Baru'),
-      ),
-      body: ResponsiveBodyFrame(
-        child: Column(
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 84),
+      children: [
+        if (mySubjects.isNotEmpty) ...[
+          const Text(
+            'Mata Pelajaran Anda',
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 14,
+              color: AppTheme.ink,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ...mySubjects.map((s) => _subjectTile(s, isMine: true)),
+          const SizedBox(height: 16),
+        ],
+        const Text(
+          'Mata Pelajaran Guru Lainnya',
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 14,
+            color: AppTheme.ink,
+          ),
+        ),
+        const SizedBox(height: 8),
+        ...otherSubjects.map((s) => _subjectTile(s, isMine: false)),
+      ],
+    );
+  }
+
+  Widget _subjectTile(Map<String, dynamic> s, {required bool isMine}) {
+    final sid = safeJsonInt(s['id']);
+    final count = _exams
+        .where((e) => safeJsonInt(e['subject_id']) == sid)
+        .length;
+    final selected = sid == _selectedSubjectId;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: ModernCard(
+        onTap: () => _selectSubject(sid),
+        child: Row(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            CircleAvatar(
+              backgroundColor:
+                  (isMine ? AppTheme.indigo : AppTheme.primary).withValues(alpha: 0.14),
+              child: Icon(
+                Icons.menu_book_rounded,
+                color: isMine ? AppTheme.indigo : AppTheme.primary,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: BkDatePickerField(
-                          label: 'Mata Pelajaran',
-                          compact: true,
-                          valueText: subjLabel,
-                          onTap: () async {
-                            final p = await showAuroraOptionPickerModal<int>(
-                              context: context,
-                              title: 'Filter Mata Pelajaran',
-                              options: [
-                                const AuroraPickerOption<int>(
-                                    value: -1, label: 'Semua Mata Pelajaran'),
-                                ..._subjects.map((s) => AuroraPickerOption<int>(
-                                      value: safeJsonInt(s['id']),
-                                      label: (s['nama'] ?? '-').toString(),
-                                    )),
-                              ],
-                              currentValue: _subjectId ?? -1,
-                            );
-                            if (p != null) {
-                              setState(() => _subjectId = p == -1 ? null : p);
-                              _load();
-                            }
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      SizedBox(
-                        width: 132,
-                        child: BkDatePickerField(
-                          label: 'Pembuat',
-                          compact: true,
-                          valueText:
-                              _creatorFilter == 'mine' ? 'Milik Saya' : 'Semua',
-                          onTap: () async {
-                            final p = await showAuroraOptionPickerModal<String>(
-                              context: context,
-                              title: 'Filter Pembuat',
-                              options: const [
-                                AuroraPickerOption(
-                                    value: 'all', label: 'Semua Guru'),
-                                AuroraPickerOption(
-                                    value: 'mine', label: 'Milik Saya'),
-                              ],
-                              currentValue: _creatorFilter,
-                            );
-                            if (p != null) {
-                              setState(() => _creatorFilter = p);
-                              _load();
-                            }
-                          },
-                        ),
-                      ),
-                    ],
+                  Text(
+                    (s['nama'] ?? '-').toString(),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 14),
                   ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _searchCtrl,
-                    onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                      hintText: 'Cari kategori, topik, atau pembuat...',
-                      prefixIcon: Icon(Icons.search_rounded),
-                    ),
+                  Text(
+                    '$count kategori bank soal${isMine ? ' • Mapel Anda' : ''}',
+                    style:
+                        const TextStyle(fontSize: 11.5, color: AppTheme.muted),
                   ),
                 ],
               ),
             ),
-            Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _error != null
-                      ? EmptyModernState(
-                          icon: Icons.error_outline_rounded,
-                          title: 'Gagal memuat Bank Soal',
-                          subtitle: _error!,
-                          action: FilledButton(
-                            onPressed: _load,
-                            child: const Text('Coba Lagi'),
-                          ),
-                        )
-                      : exams.isEmpty
-                          ? const EmptyModernState(
-                              icon: Icons.library_books_outlined,
-                              title: 'Belum ada kategori Bank Soal',
-                              subtitle:
-                                  'Ketuk + untuk membuat kategori atau ubah filter.',
-                            )
-                          : RefreshIndicator(
-                              onRefresh: _load,
-                              child: ListView.separated(
-                                padding:
-                                    const EdgeInsets.fromLTRB(16, 6, 16, 84),
-                                itemCount: exams.length,
-                                separatorBuilder: (_, __) =>
-                                    const SizedBox(height: 10),
-                                itemBuilder: (_, i) {
-                                  final e = exams[i];
-                                  final id = safeJsonInt(e['id']);
-                                  final qCount = safeJsonInt(
-                                      e['question_count'] ??
-                                          e['questions_count']);
-                                  final subj = (e['subject_name'] ??
-                                          safeJsonMap(e['subject'])['nama'] ??
-                                          '-')
-                                      .toString();
-                                  final topik = (e['topik'] ?? '').toString();
-                                  final creator =
-                                      (e['created_by_name'] ?? '-').toString();
-                                  final used = _usage['$id'] != null;
-
-                                  return ModernCard(
-                                    onTap: () => Navigator.of(context)
-                                        .push(
-                                          MaterialPageRoute(
-                                            builder: (_) =>
-                                                DeltaBankSoalDetailScreen(
-                                              examId: id,
-                                              examSummary: e,
-                                            ),
-                                          ),
-                                        )
-                                        .then((_) => _load()),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      horizontal: 8,
-                                                      vertical: 3),
-                                              decoration: BoxDecoration(
-                                                color: AppTheme.indigo
-                                                    .withValues(alpha: 0.12),
-                                                borderRadius:
-                                                    BorderRadius.circular(999),
-                                              ),
-                                              child: Text(
-                                                subj,
-                                                style: const TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: AppTheme.indigo,
-                                                ),
-                                              ),
-                                            ),
-                                            if (topik.isNotEmpty) ...[
-                                              const SizedBox(width: 6),
-                                              Flexible(
-                                                child: Text(
-                                                  topik,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                      fontSize: 11.5,
-                                                      color: AppTheme.muted),
-                                                ),
-                                              ),
-                                            ],
-                                            const Spacer(),
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      horizontal: 8,
-                                                      vertical: 3),
-                                              decoration: BoxDecoration(
-                                                color: AppTheme.primary
-                                                    .withValues(alpha: 0.10),
-                                                borderRadius:
-                                                    BorderRadius.circular(999),
-                                              ),
-                                              child: Text(
-                                                '$qCount soal',
-                                                style: const TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w800,
-                                                  color: AppTheme.primaryDark,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 8),
-                                        Text(
-                                          (e['kategori'] ?? '-').toString(),
-                                          style: const TextStyle(
-                                            fontSize: 14.5,
-                                            fontWeight: FontWeight.w800,
-                                            color: AppTheme.ink,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                'Pembuat: $creator${used ? ' • Dipakai di Ujian' : ''}',
-                                                style: const TextStyle(
-                                                  fontSize: 11.5,
-                                                  color: AppTheme.muted,
-                                                ),
-                                              ),
-                                            ),
-                                            IconButton(
-                                              icon: const Icon(
-                                                  Icons.edit_outlined,
-                                                  size: 18),
-                                              onPressed: () =>
-                                                  _openCategoryModal(
-                                                      existing: e),
-                                            ),
-                                            IconButton(
-                                              icon: const Icon(
-                                                  Icons.delete_outline_rounded,
-                                                  size: 18,
-                                                  color: Color(0xFFDC2626)),
-                                              onPressed: () async {
-                                                try {
-                                                  await ref
-                                                      .read(
-                                                          deltaRepositoryProvider)
-                                                      .deleteBankSoal(id);
-                                                  _load();
-                                                } catch (err) {
-                                                  if (context.mounted) {
-                                                    ScaffoldMessenger.of(
-                                                            context)
-                                                        .showSnackBar(SnackBar(
-                                                            content:
-                                                                Text('$err')));
-                                                  }
-                                                }
-                                              },
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-            ),
+            if (selected)
+              const Icon(Icons.check_circle_rounded, color: AppTheme.emerald),
+            const Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
           ],
         ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final subjObj = _subjects.firstWhere(
+      (s) => safeJsonInt(s['id']) == _selectedSubjectId,
+      orElse: () => const {},
+    );
+    final subjName = (subjObj['nama'] ?? 'Pilih Mata Pelajaran').toString();
+    final subTopics = _currentSubTopics;
+    final exams = _currentExams;
+
+    return Scaffold(
+      appBar: AuroraGlassAppBar(
+        title: 'Bank Soal DELTA',
+        subtitle: _showSubjectPicker
+            ? 'Pilih Mata Pelajaran'
+            : subjName,
+        gradient: AppTheme.deltaGradient,
+        actions: [
+          if (!_showSubjectPicker)
+            TextButton.icon(
+              onPressed: () => setState(() => _showSubjectPicker = true),
+              icon: const Icon(Icons.swap_horiz_rounded,
+                  color: Colors.white, size: 18),
+              label: const Text('Ganti Mapel',
+                  style: TextStyle(color: Colors.white, fontSize: 12)),
+            ),
+        ],
+      ),
+      floatingActionButton: _showSubjectPicker
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => _openCategoryModal(),
+              backgroundColor: AppTheme.indigo,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Kategori Baru'),
+            ),
+      body: ResponsiveBodyFrame(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+                ? EmptyModernState(
+                    icon: Icons.error_outline_rounded,
+                    title: 'Gagal memuat Bank Soal',
+                    subtitle: _error!,
+                    action: FilledButton(
+                      onPressed: _loadInitial,
+                      child: const Text('Coba Lagi'),
+                    ),
+                  )
+                : _showSubjectPicker
+                    ? _buildSubjectSelector()
+                    : Column(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: Row(
+                                    children: [
+                                      ActionChip(
+                                        avatar: const Icon(
+                                            Icons.home_work_rounded,
+                                            size: 16),
+                                        label: Text(subjName,
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700)),
+                                        onPressed: () => setState(
+                                            () => _topicStack.clear()),
+                                      ),
+                                      ...List.generate(_topicStack.length, (i) {
+                                        final t = _topicStack[i];
+                                        return Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Padding(
+                                              padding: EdgeInsets.symmetric(
+                                                  horizontal: 4),
+                                              child: Icon(
+                                                  Icons.chevron_right_rounded,
+                                                  size: 16,
+                                                  color: AppTheme.muted),
+                                            ),
+                                            ActionChip(
+                                              label: Text(
+                                                  (t['nama'] ?? '-').toString(),
+                                                  style: const TextStyle(
+                                                      fontSize: 12)),
+                                              onPressed: () => setState(() {
+                                                _topicStack.removeRange(
+                                                    i + 1, _topicStack.length);
+                                              }),
+                                            ),
+                                          ],
+                                        );
+                                      }),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        controller: _searchCtrl,
+                                        onChanged: (_) => setState(() {}),
+                                        decoration: const InputDecoration(
+                                          hintText:
+                                              'Cari kategori soal di mapel ini...',
+                                          prefixIcon:
+                                              Icon(Icons.search_rounded),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    SizedBox(
+                                      width: 118,
+                                      child: BkDatePickerField(
+                                        label: 'Pembuat',
+                                        compact: true,
+                                        valueText: _creatorFilter == 'mine'
+                                            ? 'Saya'
+                                            : 'Semua',
+                                        onTap: () async {
+                                          final p =
+                                              await showAuroraOptionPickerModal<
+                                                  String>(
+                                            context: context,
+                                            title: 'Filter Pembuat',
+                                            options: const [
+                                              AuroraPickerOption(
+                                                  value: 'all',
+                                                  label: 'Semua Guru'),
+                                              AuroraPickerOption(
+                                                  value: 'mine',
+                                                  label: 'Milik Saya'),
+                                            ],
+                                            currentValue: _creatorFilter,
+                                          );
+                                          if (p != null) {
+                                            setState(() => _creatorFilter = p);
+                                          }
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            child: _loadingTree
+                                ? const Center(
+                                    child: CircularProgressIndicator())
+                                : RefreshIndicator(
+                                    onRefresh: _loadInitial,
+                                    child: (subTopics.isEmpty && exams.isEmpty)
+                                        ? const EmptyModernState(
+                                            icon: Icons.folder_open_rounded,
+                                            title: 'Belum ada topik atau kategori',
+                                            subtitle:
+                                                'Pilih mapel lain atau buat kategori baru.',
+                                          )
+                                        : ListView(
+                                            padding: const EdgeInsets.fromLTRB(
+                                                16, 4, 16, 88),
+                                            children: [
+                                              if (_topicStack.isNotEmpty)
+                                                Padding(
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                          bottom: 8),
+                                                  child: TextButton.icon(
+                                                    onPressed: () => setState(
+                                                        () => _topicStack
+                                                            .removeLast()),
+                                                    icon: const Icon(
+                                                        Icons.arrow_back_rounded,
+                                                        size: 18),
+                                                    label: const Text(
+                                                        'Kembali ke Folder Sebelumnya'),
+                                                  ),
+                                                ),
+                                              if (_searchCtrl.text
+                                                  .trim()
+                                                  .isEmpty)
+                                                ...subTopics.map((node) {
+                                                  final nid = safeJsonInt(
+                                                      node['id']);
+                                                  final childFolders =
+                                                      _topicTree
+                                                          .where((c) =>
+                                                              safeJsonInt(c[
+                                                                  'parent_id']) ==
+                                                              nid)
+                                                          .length;
+                                                  final jmlBank = safeJsonInt(
+                                                      node['jumlah_bank_soal']);
+                                                  return Padding(
+                                                    padding:
+                                                        const EdgeInsets.only(
+                                                            bottom: 8),
+                                                    child: ModernCard(
+                                                      onTap: () => setState(() =>
+                                                          _topicStack
+                                                              .add(node)),
+                                                      child: Row(
+                                                        children: [
+                                                          Container(
+                                                            width: 40,
+                                                            height: 40,
+                                                            decoration:
+                                                                BoxDecoration(
+                                                              color: AppTheme
+                                                                  .accentAmber
+                                                                  .withValues(
+                                                                      alpha:
+                                                                          0.14),
+                                                              borderRadius:
+                                                                  BorderRadius
+                                                                      .circular(
+                                                                          12),
+                                                            ),
+                                                            child: const Icon(
+                                                              Icons
+                                                                  .folder_rounded,
+                                                              color: AppTheme
+                                                                  .accentAmber,
+                                                            ),
+                                                          ),
+                                                          const SizedBox(
+                                                              width: 12),
+                                                          Expanded(
+                                                            child: Column(
+                                                              crossAxisAlignment:
+                                                                  CrossAxisAlignment
+                                                                      .start,
+                                                              children: [
+                                                                Text(
+                                                                  (node['nama'] ??
+                                                                          '-')
+                                                                      .toString(),
+                                                                  style: const TextStyle(
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .w800,
+                                                                      fontSize:
+                                                                          14),
+                                                                ),
+                                                                Text(
+                                                                  [
+                                                                    if (childFolders >
+                                                                        0)
+                                                                      '$childFolders sub-topik',
+                                                                    '$jmlBank kategori soal',
+                                                                  ].join(' • '),
+                                                                  style: const TextStyle(
+                                                                      fontSize:
+                                                                          11.5,
+                                                                      color: AppTheme
+                                                                          .muted),
+                                                                ),
+                                                              ],
+                                                            ),
+                                                          ),
+                                                          const Icon(
+                                                              Icons
+                                                                  .chevron_right_rounded,
+                                                              color: AppTheme
+                                                                  .muted),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  );
+                                                }),
+                                              ...exams.map((e) {
+                                                final id = safeJsonInt(e['id']);
+                                                final qCount = safeJsonInt(
+                                                    e['questionsCount'] ??
+                                                        e['question_count'] ??
+                                                        e['questions_count']);
+                                                final creator =
+                                                    (e['created_by_name'] ??
+                                                            '-')
+                                                        .toString();
+                                                final usageList = safeJsonMapList(
+                                                    _usage['$id']);
+                                                final isMine = _teacherNip
+                                                        .isNotEmpty &&
+                                                    (e['created_by_nip'] ?? '')
+                                                            .toString() ==
+                                                        _teacherNip;
+
+                                                return Padding(
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                          bottom: 10),
+                                                  child: ModernCard(
+                                                    onTap: () =>
+                                                        Navigator.of(context)
+                                                            .push(
+                                                              MaterialPageRoute(
+                                                                builder: (_) =>
+                                                                    DeltaBankSoalDetailScreen(
+                                                                  examId: id,
+                                                                  examSummary:
+                                                                      e,
+                                                                  usageItems:
+                                                                      usageList,
+                                                                ),
+                                                              ),
+                                                            )
+                                                            .then((_) =>
+                                                                _loadInitial()),
+                                                    child: Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                      children: [
+                                                        Row(
+                                                          children: [
+                                                            Container(
+                                                              padding:
+                                                                  const EdgeInsets
+                                                                      .symmetric(
+                                                                      horizontal:
+                                                                          8,
+                                                                      vertical:
+                                                                          3),
+                                                              decoration:
+                                                                  BoxDecoration(
+                                                                color: AppTheme
+                                                                    .indigo
+                                                                    .withValues(
+                                                                        alpha:
+                                                                            0.12),
+                                                                borderRadius:
+                                                                    BorderRadius
+                                                                        .circular(
+                                                                            999),
+                                                              ),
+                                                              child: Text(
+                                                                '$qCount soal',
+                                                                style:
+                                                                    const TextStyle(
+                                                                  fontSize: 11,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w800,
+                                                                  color: AppTheme
+                                                                      .indigo,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                            if (usageList
+                                                                .isNotEmpty) ...[
+                                                              const SizedBox(
+                                                                  width: 6),
+                                                              Container(
+                                                                padding:
+                                                                    const EdgeInsets
+                                                                        .symmetric(
+                                                                        horizontal:
+                                                                            8,
+                                                                        vertical:
+                                                                            3),
+                                                                decoration:
+                                                                    BoxDecoration(
+                                                                  color: AppTheme
+                                                                      .accentAmber
+                                                                      .withValues(
+                                                                          alpha:
+                                                                              0.14),
+                                                                  borderRadius:
+                                                                      BorderRadius
+                                                                          .circular(
+                                                                              999),
+                                                                ),
+                                                                child: Text(
+                                                                  'Dipakai ${usageList.length}×',
+                                                                  style: const TextStyle(
+                                                                      fontSize:
+                                                                          10.5,
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .w700,
+                                                                      color: AppTheme
+                                                                          .accentAmber),
+                                                                ),
+                                                              ),
+                                                            ],
+                                                            const Spacer(),
+                                                            if (isMine) ...[
+                                                              IconButton(
+                                                                icon: const Icon(
+                                                                    Icons
+                                                                        .edit_outlined,
+                                                                    size: 18),
+                                                                onPressed: () =>
+                                                                    _openCategoryModal(
+                                                                        existing:
+                                                                            e),
+                                                              ),
+                                                              IconButton(
+                                                                icon: const Icon(
+                                                                    Icons
+                                                                        .delete_outline_rounded,
+                                                                    size: 18,
+                                                                    color: Color(
+                                                                        0xFFDC2626)),
+                                                                onPressed:
+                                                                    () async {
+                                                                  try {
+                                                                    await ref
+                                                                        .read(
+                                                                            deltaRepositoryProvider)
+                                                                        .deleteBankSoal(
+                                                                            id);
+                                                                    _loadInitial();
+                                                                  } catch (err) {
+                                                                    if (context
+                                                                        .mounted) {
+                                                                      ScaffoldMessenger.of(
+                                                                              context)
+                                                                          .showSnackBar(SnackBar(
+                                                                              content: Text('$err')));
+                                                                    }
+                                                                  }
+                                                                },
+                                                              ),
+                                                            ],
+                                                          ],
+                                                        ),
+                                                        const SizedBox(
+                                                            height: 4),
+                                                        Text(
+                                                          (e['kategori'] ?? '-')
+                                                              .toString(),
+                                                          style:
+                                                              const TextStyle(
+                                                            fontSize: 14,
+                                                            fontWeight:
+                                                                FontWeight.w800,
+                                                            color: AppTheme.ink,
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                            height: 4),
+                                                        Text(
+                                                          'Pembuat: $creator',
+                                                          style:
+                                                              const TextStyle(
+                                                            fontSize: 11.5,
+                                                            color:
+                                                                AppTheme.muted,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                );
+                                              }),
+                                            ],
+                                          ),
+                                  ),
+                          ),
+                        ],
+                      ),
       ),
     );
   }
@@ -500,10 +881,12 @@ class DeltaBankSoalDetailScreen extends ConsumerStatefulWidget {
     super.key,
     required this.examId,
     required this.examSummary,
+    this.usageItems = const [],
   });
 
   final int examId;
   final Map<String, dynamic> examSummary;
+  final List<Map<String, dynamic>> usageItems;
 
   @override
   ConsumerState<DeltaBankSoalDetailScreen> createState() =>
@@ -878,6 +1261,7 @@ class _DeltaBankSoalDetailScreenState
                                                   subjectId: subjectId,
                                                   canEdit: _canEdit &&
                                                       q['can_edit'] != false,
+                                                  usageItems: widget.usageItems,
                                                 ),
                                               ),
                                             )
@@ -1006,7 +1390,7 @@ class _MiniTag extends StatelessWidget {
   }
 }
 
-// ==================== DETAIL SOAL LENGKAP + PEMBAHASAN + METADATA ====================
+// ==================== PREVIEW SOAL + EDIT / PERINGATAN UJIAN / KOREKSI ====================
 
 class DeltaQuestionDetailScreen extends ConsumerStatefulWidget {
   const DeltaQuestionDetailScreen({
@@ -1015,12 +1399,14 @@ class DeltaQuestionDetailScreen extends ConsumerStatefulWidget {
     required this.examId,
     required this.subjectId,
     required this.canEdit,
+    this.usageItems = const [],
   });
 
   final Map<String, dynamic> question;
   final int examId;
   final int subjectId;
   final bool canEdit;
+  final List<Map<String, dynamic>> usageItems;
 
   @override
   ConsumerState<DeltaQuestionDetailScreen> createState() =>
@@ -1031,6 +1417,7 @@ class _DeltaQuestionDetailScreenState
     extends ConsumerState<DeltaQuestionDetailScreen> {
   late Map<String, dynamic> _q;
   Map<String, dynamic> _analisis = const {};
+  List<Map<String, dynamic>> _koreksiList = [];
   bool _generating = false;
   bool _dirty = false;
 
@@ -1047,13 +1434,129 @@ class _DeltaQuestionDetailScreenState
     try {
       final fresh = await repo.fetchQuestionDetail(qid);
       final an = await repo.fetchQuestionAnalisis(qid);
+      final kor = await repo.fetchQuestionKoreksi(qid);
       if (mounted) {
         setState(() {
           if (fresh.isNotEmpty) _q = fresh;
           _analisis = an;
+          _koreksiList = kor;
         });
       }
     } catch (_) {}
+  }
+
+  bool get _hasBeenUsedInExam {
+    if (widget.usageItems.isNotEmpty) return true;
+    final n = safeJsonInt(_analisis['total_responden'] ?? _analisis['n']);
+    return n > 0;
+  }
+
+  Future<void> _handleEditPressed() async {
+    if (_hasBeenUsedInExam) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.warning_amber_rounded, color: AppTheme.accentAmber),
+              SizedBox(width: 8),
+              Expanded(child: Text('Peringatan Edit Soal')),
+            ],
+          ),
+          content: const Text(
+            'Soal ini sudah pernah digunakan dalam sesi ujian/asesmen. Mengedit soal dapat memengaruhi data hasil atau rekap ujian. Apakah Anda yakin akan melakukan edit?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Ya, Lanjutkan Edit'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => DeltaQuestionEditorScreen(
+          examId: widget.examId,
+          subjectId: widget.subjectId,
+          existingQuestion: _q,
+        ),
+      ),
+    );
+    if (saved == true) {
+      _dirty = true;
+      await _loadExtras();
+    }
+  }
+
+  Future<void> _openKoreksiModal() async {
+    final catatanCtrl = TextEditingController();
+    bool saving = false;
+    await showBkFormModal<void>(
+      context: context,
+      title: 'Kirim Catatan Koreksi',
+      subtitle:
+          'Catatan akan dikirim kepada pembuat soal (${_q['created_by_name'] ?? '-'})',
+      child: StatefulBuilder(
+        builder: (ctx, setModal) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: catatanCtrl,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                labelText: 'Catatan Koreksi *',
+                hintText:
+                    'Contoh: Kunci jawaban kurang tepat, seharusnya B karena...',
+              ),
+            ),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (catatanCtrl.text.trim().isEmpty) return;
+                      setModal(() => saving = true);
+                      try {
+                        final list = await ref
+                            .read(deltaRepositoryProvider)
+                            .submitQuestionKoreksi(
+                              safeJsonInt(_q['id']),
+                              catatan: catatanCtrl.text.trim(),
+                              examId: widget.examId,
+                            );
+                        if (mounted) setState(() => _koreksiList = list);
+                        if (ctx.mounted) {
+                          Navigator.of(ctx).pop();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content:
+                                  Text('Catatan koreksi berhasil dikirim.'),
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        if (ctx.mounted) {
+                          setModal(() => saving = false);
+                          ScaffoldMessenger.of(ctx)
+                              .showSnackBar(SnackBar(content: Text('$e')));
+                        }
+                      }
+                    },
+              icon: const Icon(Icons.send_rounded),
+              label: Text(saving ? 'Mengirim...' : 'Kirim Koreksi'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _generatePembahasan() async {
@@ -1095,7 +1598,7 @@ class _DeltaQuestionDetailScreenState
       },
       child: Scaffold(
         appBar: AuroraGlassAppBar(
-          title: 'Detail Soal #$qid',
+          title: 'Preview Soal #$qid',
           subtitle: '${_q['tipe'] ?? '-'} • Bobot ${_q['bobot'] ?? 1}',
           gradient: AppTheme.deltaGradient,
           actions: [
@@ -1103,22 +1606,7 @@ class _DeltaQuestionDetailScreenState
               IconButton(
                 tooltip: 'Edit Soal',
                 icon: const Icon(Icons.edit_rounded),
-                onPressed: () => Navigator.of(context)
-                    .push(
-                      MaterialPageRoute(
-                        builder: (_) => DeltaQuestionEditorScreen(
-                          examId: widget.examId,
-                          subjectId: widget.subjectId,
-                          existingQuestion: _q,
-                        ),
-                      ),
-                    )
-                    .then((saved) {
-                      if (saved == true) {
-                        _dirty = true;
-                        _loadExtras();
-                      }
-                    }),
+                onPressed: _handleEditPressed,
               ),
               IconButton(
                 tooltip: 'Duplikat Soal',
@@ -1145,13 +1633,50 @@ class _DeltaQuestionDetailScreenState
                   if (context.mounted) Navigator.of(context).pop(true);
                 },
               ),
-            ],
+            ] else
+              TextButton.icon(
+                onPressed: _openKoreksiModal,
+                icon: const Icon(Icons.rate_review_rounded,
+                    color: Colors.white, size: 18),
+                label: const Text('Koreksi',
+                    style: TextStyle(color: Colors.white, fontSize: 12)),
+              ),
           ],
         ),
         body: ResponsiveBodyFrame(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
+              if (_hasBeenUsedInExam)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppTheme.accentAmber.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                          color: AppTheme.accentAmber.withValues(alpha: 0.45)),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.info_outline_rounded,
+                            color: AppTheme.accentAmber, size: 20),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Soal ini sudah pernah digunakan pada sesi ujian/asesmen.',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.ink,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ModernCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1341,6 +1866,104 @@ class _DeltaQuestionDetailScreenState
                   ],
                 ),
               ),
+              const SizedBox(height: 12),
+              ModernCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Catatan Koreksi (${_koreksiList.length})',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w800, fontSize: 14),
+                        ),
+                        if (!widget.canEdit)
+                          FilledButton.tonalIcon(
+                            onPressed: _openKoreksiModal,
+                            icon: const Icon(Icons.rate_review_rounded,
+                                size: 16),
+                            label: const Text('Beri Koreksi'),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (_koreksiList.isEmpty)
+                      const Text(
+                        'Belum ada catatan koreksi untuk soal ini.',
+                        style: TextStyle(fontSize: 12.5, color: AppTheme.muted),
+                      )
+                    else
+                      ..._koreksiList.map((k) {
+                        final resolved = k['status'] == 'resolved';
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppTheme.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppTheme.cardBorder),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      (k['pengkoreksi_nama'] ?? 'Guru')
+                                          .toString(),
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12.5),
+                                    ),
+                                  ),
+                                  _MiniTag(
+                                    resolved ? 'Selesai' : 'Terbuka',
+                                    resolved
+                                        ? AppTheme.emerald
+                                        : AppTheme.accentAmber,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text((k['catatan'] ?? '-').toString(),
+                                  style: const TextStyle(fontSize: 12.5)),
+                              if (widget.canEdit && !resolved)
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton(
+                                    onPressed: () async {
+                                      await ref
+                                          .read(deltaRepositoryProvider)
+                                          .resolveQuestionKoreksi(
+                                              safeJsonInt(k['id']));
+                                      _loadExtras();
+                                    },
+                                    child: const Text('Tandai Selesai'),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                      }),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (widget.canEdit)
+                FilledButton.icon(
+                  onPressed: _handleEditPressed,
+                  icon: const Icon(Icons.edit_rounded),
+                  label: const Text('Edit Soal Ini'),
+                )
+              else
+                FilledButton.icon(
+                  onPressed: _openKoreksiModal,
+                  icon: const Icon(Icons.rate_review_rounded),
+                  label: const Text('Beri Catatan Koreksi untuk Pembuat'),
+                ),
             ],
           ),
         ),

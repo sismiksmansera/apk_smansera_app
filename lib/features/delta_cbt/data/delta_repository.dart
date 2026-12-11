@@ -364,6 +364,33 @@ class DeltaRepository {
     return safeJsonMap(resp.data);
   }
 
+  Future<List<Map<String, dynamic>>> fetchQuestionKoreksi(int questionId) async {
+    final resp = await clients.delta.get<dynamic>('/teacher/bank-soal/questions/$questionId/koreksi');
+    return safeJsonMapList(resp.data is Map ? resp.data['koreksi'] : resp.data);
+  }
+
+  Future<List<Map<String, dynamic>>> submitQuestionKoreksi(
+    int questionId, {
+    required String catatan,
+    int? examId,
+  }) async {
+    final resp = await clients.delta.post<dynamic>(
+      '/teacher/bank-soal/questions/$questionId/koreksi',
+      data: {
+        'catatan': catatan,
+        if (examId != null) 'exam_id': examId,
+      },
+    );
+    return safeJsonMapList(resp.data is Map ? resp.data['koreksi'] : resp.data);
+  }
+
+  Future<void> resolveQuestionKoreksi(int koreksiId, {String? balasan}) async {
+    await clients.delta.patch<dynamic>(
+      '/teacher/bank-soal/koreksi/$koreksiId/selesai',
+      data: {if (balasan != null && balasan.isNotEmpty) 'balasan': balasan},
+    );
+  }
+
   Future<Map<String, dynamic>> fetchKatalogPilihan(int examId) async {
     final resp = await clients.delta.get<dynamic>(
       '/teacher/bank-soal/katalog/pilihan',
