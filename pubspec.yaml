@@ -25,6 +25,7 @@ dependencies:
   webview_flutter: ^4.10.0
   image_picker: ^1.1.2
   file_picker: ^8.1.4
+  web: ^1.1.0
   pdfrx: ^3.2.0
 
 dev_dependencies:

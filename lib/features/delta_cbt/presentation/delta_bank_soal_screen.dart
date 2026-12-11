@@ -1163,7 +1163,14 @@ class _DeltaQuestionDetailScreenState
                     ),
                     const SizedBox(height: 8),
                     QuestionHtmlView(
-                      htmlContent: (_q['pertanyaan'] ?? '-').toString(),
+                      htmlContent: [
+                        if ((_q['gambar'] ?? '').toString().trim().isNotEmpty &&
+                            !(_q['pertanyaan'] ?? '')
+                                .toString()
+                                .contains(_q['gambar'].toString()))
+                          '<p><img src="${_q['gambar']}" alt="gambar soal" /></p>',
+                        (_q['pertanyaan'] ?? '-').toString(),
+                      ].join('\n'),
                       minHeight: 80,
                     ),
                   ],
