@@ -64,6 +64,7 @@ class _QuestionHtmlViewState extends State<QuestionHtmlView> {
         ..style.height = '100%'
         ..style.backgroundColor = 'transparent'
         ..style.overflow = 'hidden'
+        ..style.pointerEvents = 'none'
         ..srcdoc = doc.toJS;
       _iframe = iframe;
       return iframe;

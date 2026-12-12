@@ -1272,6 +1272,8 @@ class _DeltaBankSoalDetailScreenState
                                                   canEdit: _canEdit &&
                                                       q['can_edit'] != false,
                                                   usageItems: widget.usageItems,
+                                                  questionsList: list,
+                                                  initialIndex: i,
                                                 ),
                                               ),
                                             )
@@ -1410,6 +1412,8 @@ class DeltaQuestionDetailScreen extends ConsumerStatefulWidget {
     required this.subjectId,
     required this.canEdit,
     this.usageItems = const [],
+    this.questionsList = const [],
+    this.initialIndex = 0,
   });
 
   final Map<String, dynamic> question;
@@ -1417,6 +1421,8 @@ class DeltaQuestionDetailScreen extends ConsumerStatefulWidget {
   final int subjectId;
   final bool canEdit;
   final List<Map<String, dynamic>> usageItems;
+  final List<Map<String, dynamic>> questionsList;
+  final int initialIndex;
 
   @override
   ConsumerState<DeltaQuestionDetailScreen> createState() =>
@@ -1425,7 +1431,9 @@ class DeltaQuestionDetailScreen extends ConsumerStatefulWidget {
 
 class _DeltaQuestionDetailScreenState
     extends ConsumerState<DeltaQuestionDetailScreen> {
+  final _scrollCtrl = ScrollController();
   late Map<String, dynamic> _q;
+  late int _currentIndex;
   Map<String, dynamic> _analisis = const {};
   List<Map<String, dynamic>> _koreksiList = [];
   bool _generating = false;
@@ -1434,8 +1442,34 @@ class _DeltaQuestionDetailScreenState
   @override
   void initState() {
     super.initState();
+    _currentIndex = widget.initialIndex;
     _q = widget.question;
     _loadExtras();
+  }
+
+  @override
+  void dispose() {
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
+  void _goToPage(int index) {
+    if (index < 0 || index >= widget.questionsList.length) return;
+    setState(() {
+      _currentIndex = index;
+      _q = widget.questionsList[index];
+      _analisis = const {};
+      _koreksiList = [];
+    });
+    if (_scrollCtrl.hasClients) {
+      _scrollCtrl.jumpTo(0);
+    }
+    _loadExtras();
+  }
+
+  bool get _effectiveCanEdit {
+    if (!widget.canEdit) return false;
+    return _q['can_edit'] != false;
   }
 
   Future<void> _loadExtras() async {
@@ -1590,6 +1624,70 @@ class _DeltaQuestionDetailScreenState
     }
   }
 
+  String _preserveNewlines(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    final hasBlock = RegExp(
+      r'<\s*(p|div|table|ul|ol|li|br|h[1-6]|blockquote|pre)\b',
+      caseSensitive: false,
+    ).hasMatch(trimmed);
+    if (!hasBlock && trimmed.contains('\n')) {
+      return trimmed.replaceAll('\r\n', '\n').replaceAll('\n', '<br>');
+    }
+    return trimmed;
+  }
+
+  String _buildCombinedQuestionHtml(
+    List<Map<String, dynamic>> options,
+    String pembahasan,
+  ) {
+    final buf = StringBuffer();
+    buf.write('<div style="margin-bottom:14px;">');
+    buf.write('<div style="font-weight:800;font-size:14px;color:#0f172a;margin-bottom:8px;">Pertanyaan</div>');
+    final gambar = (_q['gambar'] ?? '').toString().trim();
+    final pertanyaan = (_q['pertanyaan'] ?? '-').toString();
+    if (gambar.isNotEmpty && !pertanyaan.contains(gambar)) {
+      buf.write('<p><img src="$gambar" alt="gambar soal" /></p>');
+    }
+    buf.write('<div>${_preserveNewlines(pertanyaan)}</div>');
+    buf.write('</div>');
+
+    if (options.isNotEmpty) {
+      buf.write('<div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-bottom:14px;">');
+      buf.write('<div style="font-weight:800;font-size:14px;color:#0f172a;margin-bottom:8px;">Opsi &amp; Kunci Jawaban</div>');
+      for (var i = 0; i < options.length; i++) {
+        final o = options[i];
+        final correct = o['is_correct'] == true || o['is_correct'] == 1;
+        final huruf = String.fromCharCode(65 + (i % 26));
+        final teks = _preserveNewlines((o['teks_opsi'] ?? '').toString());
+        final pasangan = (o['teks_pasangan'] ?? '').toString().trim();
+        final bg = correct ? '#ecfdf5' : '#f8fafc';
+        final border = correct ? '#059669' : '#e2e8f0';
+        final badgeBg = correct ? '#059669' : '#64748b';
+        buf.write(
+          '<div style="display:flex;align-items:flex-start;gap:10px;padding:9px 10px;margin-bottom:7px;border-radius:10px;background:$bg;border:1px solid $border;">'
+          '<span style="min-width:24px;height:24px;border-radius:999px;background:$badgeBg;color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;">$huruf</span>'
+          '<div style="flex:1;min-width:0;">$teks'
+          '${pasangan.isNotEmpty ? '<div style="font-size:12px;color:#4338ca;font-weight:600;margin-top:4px;">Pasangan: $pasangan</div>' : ''}'
+          '</div>'
+          '${correct ? '<span style="color:#059669;font-weight:800;font-size:15px;">✓</span>' : ''}'
+          '</div>',
+        );
+      }
+      buf.write('</div>');
+    }
+
+    buf.write('<div style="border-top:1px solid #e2e8f0;padding-top:12px;">');
+    buf.write('<div style="font-weight:800;font-size:14px;color:#0f172a;margin-bottom:8px;">Pembahasan</div>');
+    if (pembahasan.trim().isEmpty) {
+      buf.write('<div style="color:#64748b;">Belum ada pembahasan.</div>');
+    } else {
+      buf.write('<div>${_preserveNewlines(pembahasan)}</div>');
+    }
+    buf.write('</div>');
+    return buf.toString();
+  }
+
   @override
   Widget build(BuildContext context) {
     final qid = safeJsonInt(_q['id']);
@@ -1600,6 +1698,8 @@ class _DeltaQuestionDetailScreenState
     final reprText = repr is List
         ? repr.map((e) => e.toString()).join(', ')
         : (repr ?? '-').toString();
+    final canEditThis = _effectiveCanEdit;
+    final hasPagination = widget.questionsList.length > 1;
 
     return PopScope(
       canPop: false,
@@ -1612,7 +1712,7 @@ class _DeltaQuestionDetailScreenState
           subtitle: '${_q['tipe'] ?? '-'} • Bobot ${_q['bobot'] ?? 1}',
           gradient: AppTheme.deltaGradient,
           actions: [
-            if (widget.canEdit) ...[
+            if (canEditThis) ...[
               IconButton(
                 tooltip: 'Edit Soal',
                 icon: const Icon(Icons.edit_rounded),
@@ -1653,8 +1753,82 @@ class _DeltaQuestionDetailScreenState
               ),
           ],
         ),
+        bottomNavigationBar: !hasPagination
+            ? null
+            : SafeArea(
+                top: false,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    border: Border(top: BorderSide(color: AppTheme.cardBorder)),
+                  ),
+                  child: Row(
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _currentIndex > 0
+                            ? () => _goToPage(_currentIndex - 1)
+                            : null,
+                        icon: const Icon(Icons.chevron_left_rounded, size: 18),
+                        label: const Text('Sebelumnya'),
+                      ),
+                      Expanded(
+                        child: Center(
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: () async {
+                              final picked =
+                                  await showAuroraOptionPickerModal<int>(
+                                context: context,
+                                title: 'Lompat ke Soal',
+                                options: List.generate(
+                                  widget.questionsList.length,
+                                  (idx) => AuroraPickerOption<int>(
+                                    value: idx,
+                                    label:
+                                        'Soal ${idx + 1} (#${safeJsonInt(widget.questionsList[idx]['id'])})',
+                                  ),
+                                ),
+                                currentValue: _currentIndex,
+                              );
+                              if (picked != null) _goToPage(picked);
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: AppTheme.indigo.withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '${_currentIndex + 1} / ${widget.questionsList.length}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12.5,
+                                  color: AppTheme.indigo,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      FilledButton.icon(
+                        onPressed:
+                            _currentIndex < widget.questionsList.length - 1
+                                ? () => _goToPage(_currentIndex + 1)
+                                : null,
+                        icon: const Text('Berikutnya'),
+                        label:
+                            const Icon(Icons.chevron_right_rounded, size: 18),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
         body: ResponsiveBodyFrame(
           child: ListView(
+            controller: _scrollCtrl,
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
               if (_hasBeenUsedInExam)
@@ -1689,139 +1863,29 @@ class _DeltaQuestionDetailScreenState
                 ),
               ModernCard(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      'Pertanyaan',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
-                    ),
-                    const SizedBox(height: 8),
-                    QuestionHtmlView(
-                      htmlContent: [
-                        if ((_q['gambar'] ?? '').toString().trim().isNotEmpty &&
-                            !(_q['pertanyaan'] ?? '')
-                                .toString()
-                                .contains(_q['gambar'].toString()))
-                          '<p><img src="${_q['gambar']}" alt="gambar soal" /></p>',
-                        (_q['pertanyaan'] ?? '-').toString(),
-                      ].join('\n'),
-                      minHeight: 80,
-                    ),
-                  ],
-                ),
-              ),
-              if (options.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                ModernCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Opsi & Kunci Jawaban',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w800, fontSize: 14),
+                    IgnorePointer(
+                      child: QuestionHtmlView(
+                        htmlContent:
+                            _buildCombinedQuestionHtml(options, pembahasan),
+                        minHeight: 160,
                       ),
-                      const SizedBox(height: 8),
-                      ...List.generate(options.length, (i) {
-                        final o = options[i];
-                        final correct =
-                            o['is_correct'] == true || o['is_correct'] == 1;
-                        final huruf = String.fromCharCode(65 + (i % 26));
-                        final teks = (o['teks_opsi'] ?? '').toString();
-                        final pasangan = (o['teks_pasangan'] ?? '').toString();
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: correct
-                                ? AppTheme.emerald.withValues(alpha: 0.10)
-                                : AppTheme.surface,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: correct
-                                  ? AppTheme.emerald
-                                  : AppTheme.cardBorder,
-                            ),
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              CircleAvatar(
-                                radius: 12,
-                                backgroundColor: correct
-                                    ? AppTheme.emerald
-                                    : AppTheme.muted,
-                                child: Text(
-                                  huruf,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    QuestionHtmlView(
-                                        htmlContent: teks, minHeight: 28),
-                                    if (pasangan.isNotEmpty)
-                                      Text(
-                                        'Pasangan: $pasangan',
-                                        style: const TextStyle(
-                                            fontSize: 12,
-                                            color: AppTheme.indigo,
-                                            fontWeight: FontWeight.w600),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              if (correct)
-                                const Icon(Icons.check_circle_rounded,
-                                    color: AppTheme.emerald, size: 18),
-                            ],
-                          ),
-                        );
-                      }),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              ModernCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Pembahasan',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w800, fontSize: 14),
-                        ),
-                        if (widget.canEdit)
-                          TextButton.icon(
-                            onPressed:
-                                _generating ? null : _generatePembahasan,
-                            icon: const Icon(Icons.auto_awesome_rounded,
-                                size: 16),
-                            label: Text(
-                                _generating ? 'Membuat...' : 'Generate AI'),
-                          ),
-                      ],
                     ),
-                    const SizedBox(height: 6),
-                    pembahasan.trim().isEmpty
-                        ? const Text(
-                            'Belum ada pembahasan.',
-                            style: TextStyle(color: AppTheme.muted),
-                          )
-                        : QuestionHtmlView(
-                            htmlContent: pembahasan, minHeight: 60),
+                    if (canEditThis) ...[
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: _generating ? null : _generatePembahasan,
+                          icon: const Icon(Icons.auto_awesome_rounded,
+                              size: 16),
+                          label: Text(_generating
+                              ? 'Membuat Pembahasan...'
+                              : 'Generate Pembahasan AI'),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -1889,7 +1953,7 @@ class _DeltaQuestionDetailScreenState
                           style: const TextStyle(
                               fontWeight: FontWeight.w800, fontSize: 14),
                         ),
-                        if (!widget.canEdit)
+                        if (!canEditThis)
                           FilledButton.tonalIcon(
                             onPressed: _openKoreksiModal,
                             icon: const Icon(Icons.rate_review_rounded,
@@ -1940,7 +2004,7 @@ class _DeltaQuestionDetailScreenState
                               const SizedBox(height: 4),
                               Text((k['catatan'] ?? '-').toString(),
                                   style: const TextStyle(fontSize: 12.5)),
-                              if (widget.canEdit && !resolved)
+                              if (canEditThis && !resolved)
                                 Align(
                                   alignment: Alignment.centerRight,
                                   child: TextButton(
@@ -1962,7 +2026,7 @@ class _DeltaQuestionDetailScreenState
                 ),
               ),
               const SizedBox(height: 16),
-              if (widget.canEdit)
+              if (canEditThis)
                 FilledButton.icon(
                   onPressed: _handleEditPressed,
                   icon: const Icon(Icons.edit_rounded),
