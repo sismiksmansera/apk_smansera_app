@@ -273,6 +273,7 @@ class _DeltaStudentResultScreenState
   String? _error;
   int _activeTab = 0;
   String _qFilter = 'all';
+  int _currentIndex = 0;
   bool _busy = false;
   String _scoreSource = 'attempt_1';
 
@@ -691,7 +692,7 @@ class _DeltaStudentResultScreenState
                               ),
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 6),
+                                    horizontal: 10, vertical: 5),
                                 decoration: BoxDecoration(
                                   color: (lulus
                                           ? AppTheme.emerald
@@ -703,40 +704,23 @@ class _DeltaStudentResultScreenState
                                   lulus ? 'LULUS' : 'TIDAK LULUS',
                                   style: TextStyle(
                                     fontWeight: FontWeight.w800,
-                                    fontSize: 12,
+                                    fontSize: 11.5,
                                     color: lulus
                                         ? AppTheme.emerald
                                         : const Color(0xFFDC2626),
                                   ),
                                 ),
                               ),
+                              const SizedBox(width: 4),
+                              _buildResultActionMenu(scoredAttempts),
                             ],
                           ),
+                        )
+                      else
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: _buildResultActionMenu(scoredAttempts),
                         ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          FilledButton.tonalIcon(
-                            onPressed: _busy ? null : _recalculate,
-                            icon: const Icon(Icons.calculate_rounded, size: 17),
-                            label: const Text('Hitung Ulang'),
-                          ),
-                          FilledButton.tonalIcon(
-                            onPressed: _busy ? null : _createRetake,
-                            icon: const Icon(Icons.replay_rounded, size: 17),
-                            label: const Text('Ujian Ulang'),
-                          ),
-                          FilledButton.icon(
-                            onPressed: _busy
-                                ? null
-                                : () => _sendToSismik(scoredAttempts),
-                            icon: const Icon(Icons.send_rounded, size: 17),
-                            label: const Text('Kirim ke SISMIK'),
-                          ),
-                        ],
-                      ),
                       if (tabs.length > 1) ...[
                         const SizedBox(height: 12),
                         SingleChildScrollView(
@@ -755,15 +739,17 @@ class _DeltaStudentResultScreenState
                                         : t.label,
                                     style: const TextStyle(fontSize: 12),
                                   ),
-                                  onSelected: (_) =>
-                                      setState(() => _activeTab = i),
+                                  onSelected: (_) => setState(() {
+                                    _activeTab = i;
+                                    _currentIndex = 0;
+                                  }),
                                 ),
                               );
                             }),
                           ),
                         ),
                       ],
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: Row(
@@ -786,18 +772,240 @@ class _DeltaStudentResultScreenState
                           subtitle: 'Tidak ada soal pada filter ini.',
                         )
                       else
-                        ...filteredQs.asMap().entries.map((entry) {
-                          final q = entry.value;
+                        Builder(builder: (_) {
+                          final safeQIndex =
+                              _currentIndex.clamp(0, filteredQs.length - 1);
+                          final q = filteredQs[safeQIndex];
                           final qid = safeJsonInt(q['id']);
                           final origIdx = tabQs.indexOf(q);
-                          return _QuestionAnswerCard(
-                            index: origIdx >= 0 ? origIdx : entry.key,
-                            question: q,
-                            answer: tabAs[qid],
+                          return Column(
+                            children: [
+                              _QuestionAnswerCard(
+                                key: ValueKey('qa_${qid}_$safeTabIndex'),
+                                index: origIdx >= 0 ? origIdx : safeQIndex,
+                                question: q,
+                                answer: tabAs[qid],
+                              ),
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border:
+                                      Border.all(color: AppTheme.cardBorder),
+                                ),
+                                child: Row(
+                                  children: [
+                                    OutlinedButton.icon(
+                                      onPressed: safeQIndex > 0
+                                          ? () => setState(() =>
+                                              _currentIndex = safeQIndex - 1)
+                                          : null,
+                                      icon: const Icon(
+                                          Icons.chevron_left_rounded,
+                                          size: 18),
+                                      label: const Text('Sebelumnya',
+                                          style: TextStyle(fontSize: 12)),
+                                    ),
+                                    const Spacer(),
+                                    InkWell(
+                                      borderRadius: BorderRadius.circular(10),
+                                      onTap: () => _openQuestionJumpModal(
+                                        filteredQs: filteredQs,
+                                        tabQs: tabQs,
+                                        tabAs: tabAs,
+                                        currentIdx: safeQIndex,
+                                      ),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10, vertical: 7),
+                                        decoration: BoxDecoration(
+                                          color: AppTheme.indigo
+                                              .withValues(alpha: 0.10),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(Icons.menu_rounded,
+                                                size: 16,
+                                                color: AppTheme.indigo),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              '${safeQIndex + 1} / ${filteredQs.length}',
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: AppTheme.indigo,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    FilledButton.icon(
+                                      onPressed:
+                                          safeQIndex < filteredQs.length - 1
+                                              ? () => setState(() =>
+                                                  _currentIndex =
+                                                      safeQIndex + 1)
+                                              : null,
+                                      icon: const Icon(
+                                          Icons.chevron_right_rounded,
+                                          size: 18),
+                                      label: const Text('Selanjutnya',
+                                          style: TextStyle(fontSize: 12)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           );
                         }),
                     ],
                   ),
+      ),
+    );
+  }
+
+  Widget _buildResultActionMenu(List<Map<String, dynamic>> scoredAttempts) {
+    return PopupMenuButton<String>(
+      tooltip: 'Aksi Hasil Siswa',
+      enabled: !_busy,
+      icon: Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: AppTheme.indigo.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: const Icon(Icons.menu_rounded, size: 18, color: AppTheme.indigo),
+      ),
+      onSelected: (val) {
+        if (val == 'recalc') {
+          _recalculate();
+        } else if (val == 'retake') {
+          _createRetake();
+        } else if (val == 'sismik') {
+          _sendToSismik(scoredAttempts);
+        }
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(
+          value: 'recalc',
+          child: Row(
+            children: [
+              Icon(Icons.calculate_rounded, size: 18, color: AppTheme.indigo),
+              SizedBox(width: 10),
+              Text('Hitung Ulang Nilai'),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'retake',
+          child: Row(
+            children: [
+              Icon(Icons.replay_rounded, size: 18, color: AppTheme.accentAmber),
+              SizedBox(width: 10),
+              Text('Buat Ujian Ulang'),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'sismik',
+          child: Row(
+            children: [
+              Icon(Icons.send_rounded, size: 18, color: AppTheme.emerald),
+              SizedBox(width: 10),
+              Text('Kirim ke SISMIK'),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _openQuestionJumpModal({
+    required List<Map<String, dynamic>> filteredQs,
+    required List<Map<String, dynamic>> tabQs,
+    required Map<int, Map<String, dynamic>> tabAs,
+    required int currentIdx,
+  }) async {
+    await showBkFormModal<void>(
+      context: context,
+      title: 'Pilih Nomor Soal',
+      subtitle: 'Ketuk nomor soal untuk langsung melompat',
+      child: GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: filteredQs.length,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 5,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: 1.15,
+        ),
+        itemBuilder: (ctx, i) {
+          final q = filteredQs[i];
+          final qid = safeJsonInt(q['id']);
+          final a = tabAs[qid];
+          final hasAns = a != null &&
+              a['jawaban'] != null &&
+              a['jawaban'].toString().trim().isNotEmpty;
+          final isCorrect = a?['is_correct'];
+          final sk = double.tryParse((a?['skor'] ?? '0').toString()) ?? 0;
+
+          Color bg = AppTheme.surface;
+          Color fg = AppTheme.muted;
+          if (hasAns) {
+            if (isCorrect == true) {
+              bg = AppTheme.emerald.withValues(alpha: 0.14);
+              fg = AppTheme.emerald;
+            } else if (isCorrect == false && sk > 0) {
+              bg = AppTheme.accentAmber.withValues(alpha: 0.14);
+              fg = AppTheme.accentAmber;
+            } else if (isCorrect == false) {
+              bg = const Color(0xFFDC2626).withValues(alpha: 0.12);
+              fg = const Color(0xFFDC2626);
+            } else {
+              bg = AppTheme.indigo.withValues(alpha: 0.12);
+              fg = AppTheme.indigo;
+            }
+          }
+          final active = i == currentIdx;
+          final origIdx = tabQs.indexOf(q);
+          final dispNum = origIdx >= 0 ? origIdx + 1 : i + 1;
+
+          return InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () {
+              setState(() => _currentIndex = i);
+              Navigator.of(ctx).pop();
+            },
+            child: Container(
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: active ? AppTheme.indigo : bg,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: active ? AppTheme.indigo : fg.withValues(alpha: 0.35),
+                  width: active ? 2 : 1,
+                ),
+              ),
+              child: Text(
+                '$dispNum',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                  color: active ? Colors.white : fg,
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -808,7 +1016,10 @@ class _DeltaStudentResultScreenState
       child: ChoiceChip(
         selected: _qFilter == key,
         label: Text(label, style: const TextStyle(fontSize: 12)),
-        onSelected: (_) => setState(() => _qFilter = key),
+        onSelected: (_) => setState(() {
+          _qFilter = key;
+          _currentIndex = 0;
+        }),
       ),
     );
   }
@@ -816,6 +1027,7 @@ class _DeltaStudentResultScreenState
 
 class _QuestionAnswerCard extends StatelessWidget {
   const _QuestionAnswerCard({
+    super.key,
     required this.index,
     required this.question,
     required this.answer,

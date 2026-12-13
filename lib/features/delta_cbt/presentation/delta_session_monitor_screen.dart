@@ -665,7 +665,7 @@ class _DeltaSessionMonitorScreenState
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 36),
                       children: [
-                        // 1. Info Sesi & Aksi Utama
+                        // 1. Info Sesi & Menu Aksi Hamburger
                         ModernCard(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -684,7 +684,7 @@ class _DeltaSessionMonitorScreenState
                                   ),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 4),
+                                        horizontal: 9, vertical: 3),
                                     decoration: BoxDecoration(
                                       color: (statusStr == 'active'
                                               ? AppTheme.emerald
@@ -702,7 +702,7 @@ class _DeltaSessionMonitorScreenState
                                               : 'SELESAI',
                                       style: TextStyle(
                                         fontWeight: FontWeight.w800,
-                                        fontSize: 11,
+                                        fontSize: 10.5,
                                         color: statusStr == 'active'
                                             ? AppTheme.emerald
                                             : statusStr == 'pending'
@@ -711,46 +711,21 @@ class _DeltaSessionMonitorScreenState
                                       ),
                                     ),
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 6,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  _metaPill(Icons.timer_outlined,
-                                      '${session['durasi'] ?? '-'} mnt'),
-                                  InkWell(
-                                    onTap: () {
-                                      Clipboard.setData(
-                                          ClipboardData(text: tokenStr));
-                                      _snack('Token $tokenStr disalin');
-                                    },
-                                    child: _metaPill(Icons.key_rounded,
-                                        'Token: $tokenStr',
-                                        color: AppTheme.accentAmber),
-                                  ),
-                                  _metaPill(
-                                      Icons.devices_rounded,
-                                      modeStr == 'paper'
-                                          ? 'Kertas LJK'
-                                          : modeStr == 'paper_paket'
-                                              ? 'Paket Soal'
-                                              : 'Digital CBT',
-                                      color: AppTheme.indigo),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  if (modeStr != 'paper' &&
-                                      (statusStr == 'pending' ||
-                                          statusStr == 'active'))
-                                    FilledButton.tonalIcon(
-                                      onPressed: () async {
+                                  const SizedBox(width: 4),
+                                  PopupMenuButton<String>(
+                                    tooltip: 'Aksi Sesi',
+                                    icon: Container(
+                                      padding: const EdgeInsets.all(6),
+                                      decoration: BoxDecoration(
+                                        color: AppTheme.indigo
+                                            .withValues(alpha: 0.10),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: const Icon(Icons.menu_rounded,
+                                          size: 18, color: AppTheme.indigo),
+                                    ),
+                                    onSelected: (val) async {
+                                      if (val == 'toggle') {
                                         if (statusStr == 'active') {
                                           final ok = await showDialog<bool>(
                                             context: context,
@@ -774,89 +749,166 @@ class _DeltaSessionMonitorScreenState
                                           if (ok != true) return;
                                         }
                                         await _doAction('toggle-status');
+                                      } else if (val == 'unlock_all') {
+                                        await _confirmStudentAction(
+                                          title: 'Buka Kunci Semua',
+                                          studentName:
+                                              '${counts['terkunci']} siswa terkunci',
+                                          message:
+                                              'Semua siswa yang terkunci akan dibuka kembali.',
+                                          confirmLabel: 'Buka Semua',
+                                          color: AppTheme.emerald,
+                                          onConfirm: () => _doAction(
+                                              'unlock-all',
+                                              successMsg:
+                                                  'Semua siswa dibuka kuncinya'),
+                                        );
+                                      } else if (val == 'sismik') {
+                                        if (!_sismikSending) {
+                                          await _openSendAllSismikModal(
+                                            allStudents: students,
+                                            filteredStudents: studentsR,
+                                            rombelAktif: rombelAktif,
+                                            resultsMap: resultsMap,
+                                            attemptNumbers: attemptNumbers,
+                                            retakeCounts: retakeCounts,
+                                          );
+                                        }
+                                      } else if (val == 'recalc') {
+                                        if (!_recalcSending) {
+                                          await _recalculateAll();
+                                        }
+                                      } else if (val == 'excel') {
+                                        if (!_excelDownloading) {
+                                          await _downloadExcel();
+                                        }
+                                      }
+                                    },
+                                    itemBuilder: (_) => [
+                                      if (modeStr != 'paper' &&
+                                          (statusStr == 'pending' ||
+                                              statusStr == 'active'))
+                                        PopupMenuItem(
+                                          value: 'toggle',
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                statusStr == 'pending'
+                                                    ? Icons.play_arrow_rounded
+                                                    : Icons
+                                                        .stop_circle_outlined,
+                                                size: 18,
+                                                color: statusStr == 'pending'
+                                                    ? AppTheme.emerald
+                                                    : AppTheme.accentAmber,
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Text(statusStr == 'pending'
+                                                  ? 'Aktifkan Sesi'
+                                                  : 'Akhiri Sesi'),
+                                            ],
+                                          ),
+                                        ),
+                                      if ((counts['terkunci'] ?? 0) > 0)
+                                        const PopupMenuItem(
+                                          value: 'unlock_all',
+                                          child: Row(
+                                            children: [
+                                              Icon(Icons.lock_open_rounded,
+                                                  size: 18,
+                                                  color: Color(0xFFDC2626)),
+                                              SizedBox(width: 10),
+                                              Text('Buka Kunci Semua'),
+                                            ],
+                                          ),
+                                        ),
+                                      PopupMenuItem(
+                                        value: 'sismik',
+                                        child: Row(
+                                          children: [
+                                            const Icon(
+                                                Icons.cloud_upload_rounded,
+                                                size: 18,
+                                                color: AppTheme.indigo),
+                                            const SizedBox(width: 10),
+                                            Text(_sismikSending
+                                                ? 'Mengirim ke SISMIK...'
+                                                : 'Kirim ke SISMIK'),
+                                          ],
+                                        ),
+                                      ),
+                                      PopupMenuItem(
+                                        value: 'recalc',
+                                        child: Row(
+                                          children: [
+                                            const Icon(Icons.calculate_rounded,
+                                                size: 18,
+                                                color: AppTheme.secondary),
+                                            const SizedBox(width: 10),
+                                            Text(_recalcSending
+                                                ? 'Menghitung Ulang...'
+                                                : 'Hitung Ulang (Kunci Terbaru)'),
+                                          ],
+                                        ),
+                                      ),
+                                      PopupMenuItem(
+                                        value: 'excel',
+                                        child: Row(
+                                          children: [
+                                            const Icon(Icons.table_view_rounded,
+                                                size: 18,
+                                                color: AppTheme.emerald),
+                                            const SizedBox(width: 10),
+                                            Text(_excelDownloading
+                                                ? 'Mengunduh Excel...'
+                                                : 'Download Excel'),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  _metaPill(Icons.timer_outlined,
+                                      '${session['durasi'] ?? '-'} mnt'),
+                                  const SizedBox(width: 6),
+                                  _metaPill(
+                                      Icons.devices_rounded,
+                                      modeStr == 'paper'
+                                          ? 'Kertas LJK'
+                                          : modeStr == 'paper_paket'
+                                              ? 'Paket Soal'
+                                              : 'Digital CBT',
+                                      color: AppTheme.indigo),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: InkWell(
+                                      onTap: () {
+                                        Clipboard.setData(
+                                            ClipboardData(text: tokenStr));
+                                        _snack('Token $tokenStr disalin');
                                       },
-                                      icon: Icon(
-                                        statusStr == 'pending'
-                                            ? Icons.play_arrow_rounded
-                                            : Icons.stop_circle_outlined,
-                                        size: 17,
-                                      ),
-                                      label: Text(statusStr == 'pending'
-                                          ? 'Aktifkan'
-                                          : 'Akhiri'),
+                                      child: _metaPill(Icons.key_rounded,
+                                          'Token: $tokenStr',
+                                          color: AppTheme.accentAmber),
                                     ),
-                                  if ((counts['terkunci'] ?? 0) > 0)
-                                    FilledButton.tonalIcon(
-                                      style: FilledButton.styleFrom(
-                                        foregroundColor:
-                                            const Color(0xFFDC2626),
-                                      ),
-                                      onPressed: () => _confirmStudentAction(
-                                        title: 'Buka Kunci Semua',
-                                        studentName:
-                                            '${counts['terkunci']} siswa terkunci',
-                                        message:
-                                            'Semua siswa yang terkunci akan dibuka kembali.',
-                                        confirmLabel: 'Buka Semua',
-                                        color: AppTheme.emerald,
-                                        onConfirm: () => _doAction('unlock-all',
-                                            successMsg:
-                                                'Semua siswa dibuka kuncinya'),
-                                      ),
-                                      icon: const Icon(Icons.lock_open_rounded,
-                                          size: 17),
-                                      label: const Text('Buka Kunci Semua'),
-                                    ),
-                                  FilledButton.icon(
-                                    onPressed: _sismikSending
-                                        ? null
-                                        : () => _openSendAllSismikModal(
-                                              allStudents: students,
-                                              filteredStudents: studentsR,
-                                              rombelAktif: rombelAktif,
-                                              resultsMap: resultsMap,
-                                              attemptNumbers: attemptNumbers,
-                                              retakeCounts: retakeCounts,
-                                            ),
-                                    icon: const Icon(Icons.cloud_upload_rounded,
-                                        size: 17),
-                                    label: Text(_sismikSending
-                                        ? 'Mengirim...'
-                                        : 'Kirim ke SISMIK'),
-                                  ),
-                                  OutlinedButton.icon(
-                                    onPressed:
-                                        _recalcSending ? null : _recalculateAll,
-                                    icon: const Icon(Icons.calculate_rounded,
-                                        size: 17),
-                                    label: Text(_recalcSending
-                                        ? 'Menghitung...'
-                                        : 'Hitung Ulang'),
-                                  ),
-                                  OutlinedButton.icon(
-                                    onPressed: _excelDownloading
-                                        ? null
-                                        : _downloadExcel,
-                                    icon: const Icon(
-                                        Icons.table_view_rounded,
-                                        size: 17),
-                                    label: Text(_excelDownloading
-                                        ? 'Mengunduh...'
-                                        : 'Excel'),
                                   ),
                                 ],
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 10),
 
-                        // 2. Stat Cards (Filter Interaktif)
+                        // 2. Stat Cards (1 Baris: Mengerjakan, Selesai, Terkunci, Belum, Rata-rata)
                         Row(
                           children: [
                             _statTile(
                               'Mengerjakan',
-                              counts['mengerjakan'] ?? 0,
+                              '${counts['mengerjakan'] ?? 0}',
                               AppTheme.accentAmber,
                               _statusFilter == 'mengerjakan',
                               () => setState(() => _statusFilter =
@@ -864,10 +916,10 @@ class _DeltaSessionMonitorScreenState
                                       ? 'semua'
                                       : 'mengerjakan'),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 5),
                             _statTile(
                               'Selesai',
-                              counts['selesai'] ?? 0,
+                              '${counts['selesai'] ?? 0}',
                               AppTheme.emerald,
                               _statusFilter == 'selesai',
                               () => setState(() => _statusFilter =
@@ -875,10 +927,10 @@ class _DeltaSessionMonitorScreenState
                                       ? 'semua'
                                       : 'selesai'),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 5),
                             _statTile(
                               'Terkunci',
-                              counts['terkunci'] ?? 0,
+                              '${counts['terkunci'] ?? 0}',
                               const Color(0xFFDC2626),
                               _statusFilter == 'terkunci',
                               () => setState(() => _statusFilter =
@@ -886,103 +938,75 @@ class _DeltaSessionMonitorScreenState
                                       ? 'semua'
                                       : 'terkunci'),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 5),
                             _statTile(
                               'Belum',
-                              counts['belum'] ?? 0,
+                              '${counts['belum'] ?? 0}',
                               AppTheme.muted,
                               _statusFilter == 'belum',
                               () => setState(() => _statusFilter =
                                   _statusFilter == 'belum' ? 'semua' : 'belum'),
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-
-                        // Filter Rombel & Rata-rata
-                        Row(
-                          children: [
-                            if (rombelList.length > 1)
-                              Expanded(
-                                child: BkDatePickerField(
-                                  label: 'Filter Rombel (${rombelList.length})',
-                                  compact: true,
-                                  valueText: rombelAktif == 'semua'
-                                      ? 'Semua Rombel'
-                                      : rombelAktif,
-                                  onTap: () async {
-                                    final p =
-                                        await showAuroraOptionPickerModal<String>(
-                                      context: context,
-                                      title: 'Pilih Rombel',
-                                      options: [
-                                        AuroraPickerOption<String>(
-                                          value: 'semua',
-                                          label:
-                                              'Semua Rombel (${students.length} siswa)',
-                                        ),
-                                        ...rombelList.map((r) {
-                                          final cnt = students
-                                              .where((s) =>
-                                                  (safeJsonMap(s['student'])[
-                                                              'kelas'] ??
-                                                          '')
-                                                      .toString() ==
-                                                  r)
-                                              .length;
-                                          return AuroraPickerOption<String>(
-                                            value: r,
-                                            label: '$r ($cnt siswa)',
-                                          );
-                                        }),
-                                      ],
-                                      currentValue: rombelAktif,
-                                    );
-                                    if (p != null) {
-                                      setState(() {
-                                        _rombelFilter = p;
-                                        _expandedExamId = null;
-                                        _expandedQuestionId = null;
-                                        _butirCache.clear();
-                                        _siswaButirCache.clear();
-                                      });
-                                      if (_analisisOpen) {
-                                        _loadAnalisisKategori(p);
-                                      }
-                                    }
-                                  },
-                                ),
-                              ),
-                            if (rombelList.length > 1)
-                              const SizedBox(width: 10),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: AppTheme.cardBorder),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  const Text('Rata-rata',
-                                      style: TextStyle(
-                                          fontSize: 10.5,
-                                          color: AppTheme.muted)),
-                                  Text(
-                                    avgScore,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 17,
-                                      color: AppTheme.indigo,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            const SizedBox(width: 5),
+                            _statTile(
+                              'Rata-rata',
+                              avgScore,
+                              AppTheme.indigo,
+                              false,
+                              () {},
                             ),
                           ],
                         ),
+                        if (rombelList.length > 1) ...[
+                          const SizedBox(height: 10),
+                          BkDatePickerField(
+                            label: 'Filter Rombel (${rombelList.length})',
+                            compact: true,
+                            valueText: rombelAktif == 'semua'
+                                ? 'Semua Rombel'
+                                : rombelAktif,
+                            onTap: () async {
+                              final p =
+                                  await showAuroraOptionPickerModal<String>(
+                                context: context,
+                                title: 'Pilih Rombel',
+                                options: [
+                                  AuroraPickerOption<String>(
+                                    value: 'semua',
+                                    label:
+                                        'Semua Rombel (${students.length} siswa)',
+                                  ),
+                                  ...rombelList.map((r) {
+                                    final cnt = students
+                                        .where((s) =>
+                                            (safeJsonMap(s['student'])['kelas'] ??
+                                                    '')
+                                                .toString() ==
+                                            r)
+                                        .length;
+                                    return AuroraPickerOption<String>(
+                                      value: r,
+                                      label: '$r ($cnt siswa)',
+                                    );
+                                  }),
+                                ],
+                                currentValue: rombelAktif,
+                              );
+                              if (p != null) {
+                                setState(() {
+                                  _rombelFilter = p;
+                                  _expandedExamId = null;
+                                  _expandedQuestionId = null;
+                                  _butirCache.clear();
+                                  _siswaButirCache.clear();
+                                });
+                                if (_analisisOpen) {
+                                  _loadAnalisisKategori(p);
+                                }
+                              }
+                            },
+                          ),
+                        ],
                         const SizedBox(height: 12),
 
                         // 3. Analisis Kategori Soal (Collapsible)
@@ -1647,20 +1671,20 @@ class _DeltaSessionMonitorScreenState
 
   Widget _statTile(
     String label,
-    int value,
+    String value,
     Color color,
     bool active,
     VoidCallback onTap,
   ) {
     return Expanded(
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
           decoration: BoxDecoration(
             color: active ? color.withValues(alpha: 0.12) : Colors.white,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: active ? color : AppTheme.cardBorder,
               width: active ? 1.6 : 1,
@@ -1668,23 +1692,28 @@ class _DeltaSessionMonitorScreenState
           ),
           child: Column(
             children: [
-              Text(
-                '$value',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                  color: color,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    color: color,
+                  ),
                 ),
               ),
               const SizedBox(height: 2),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.muted,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.muted,
+                  ),
                 ),
               ),
             ],
@@ -1696,22 +1725,26 @@ class _DeltaSessionMonitorScreenState
 
   Widget _metaPill(IconData icon, String text, {Color color = AppTheme.muted}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(7),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: color),
-          const SizedBox(width: 4),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: color,
+          Icon(icon, size: 11, color: color),
+          const SizedBox(width: 3),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
             ),
           ),
         ],
