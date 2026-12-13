@@ -1758,6 +1758,7 @@ class _DeltaQuestionDetailScreenState
             : SafeArea(
                 top: false,
                 child: Container(
+                  height: 62,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: const BoxDecoration(
@@ -1765,6 +1766,7 @@ class _DeltaQuestionDetailScreenState
                     border: Border(top: BorderSide(color: AppTheme.cardBorder)),
                   ),
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       OutlinedButton.icon(
                         onPressed: _currentIndex > 0
