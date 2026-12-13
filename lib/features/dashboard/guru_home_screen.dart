@@ -73,7 +73,23 @@ class _GuruHomeScreenState extends ConsumerState<GuruHomeScreen> {
                       data['jadwal_hari_ini'] as List? ??
                       const [])
                   .whereType<Map<String, dynamic>>()
-                  .toList();
+                  .toList()
+                ..sort((a, b) {
+                  int firstJp(Map<String, dynamic> m) {
+                    final jl = m['jam_list'];
+                    if (jl is List && jl.isNotEmpty) {
+                      final first = jl.first;
+                      if (first is num) return first.toInt();
+                      final parsed = int.tryParse(first.toString());
+                      if (parsed != null) return parsed;
+                    }
+                    final raw = m['jam_ke']?.toString() ?? '';
+                    final part = raw.split(RegExp(r'[,\-\s]+')).first;
+                    return int.tryParse(part) ?? 999;
+                  }
+
+                  return firstJp(a).compareTo(firstJp(b));
+                });
           final totalJamHariIni =
               (statsMap['total_jam'] as num?)?.toInt() ??
                   jadwalHariIni.fold<int>(0, (sum, item) {
@@ -123,6 +139,93 @@ class _GuruHomeScreenState extends ConsumerState<GuruHomeScreen> {
                 ],
               ),
               const SizedBox(height: 16),
+              if (jadwalHariIni.isNotEmpty) ...[
+                ModernSectionHeader(
+                  title: 'Jadwal Mengajar ($hari)',
+                  subtitle:
+                      'Ketuk kelas untuk langsung buka presensi siswa di JP tersebut',
+                  accentColor: AppTheme.primary,
+                  trailing: TextButton(
+                    onPressed: () => widget.onNavigateTab(1),
+                    child: const Text(
+                      'Semua Menu',
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppTheme.cardBorder),
+                    boxShadow: AppTheme.softShadow(),
+                  ),
+                  child: Column(
+                    children: List.generate(
+                      jadwalHariIni.length,
+                      (index) {
+                        final j = jadwalHariIni[index];
+                        final isLast = index == jadwalHariIni.length - 1;
+                        final jamKe = '${j['jam_ke'] ?? '-'}';
+                        final rombelNama = j['nama_rombel']?.toString() ?? '-';
+                        final mapelNama = j['nama_mapel']?.toString() ?? '-';
+                        final mulai = j['waktu_mulai']?.toString();
+                        final selesai = j['waktu_selesai']?.toString();
+                        final waktuStr = (mulai != null &&
+                                mulai.length >= 5 &&
+                                selesai != null &&
+                                selesai.length >= 5)
+                            ? '${mulai.substring(0, 5)}–${selesai.substring(0, 5)}'
+                            : null;
+                        final sudahPresensi = j['sudah_presensi'] == true;
+                        final sudahIzin = j['sudah_izin'] == true;
+                        return _TimelineScheduleItem(
+                          jamKe: jamKe,
+                          title: '$rombelNama • $mapelNama',
+                          subtitle: waktuStr != null
+                              ? 'JP ke-$jamKe ($waktuStr)'
+                              : 'JP ke-$jamKe',
+                          badge: sudahPresensi
+                              ? 'Sudah Presensi'
+                              : (sudahIzin ? 'Izin' : 'Presensi'),
+                          badgeColor: sudahPresensi
+                              ? AppTheme.emerald
+                              : (sudahIzin
+                                  ? AppTheme.primary
+                                  : const Color(0xFF0D9488)),
+                          isActionable: !sudahPresensi,
+                          accent: sudahPresensi
+                              ? AppTheme.emerald
+                              : AppTheme.primary,
+                          isLast: isLast,
+                          onTap: j['id_rombel'] == null
+                              ? null
+                              : () async {
+                                  final changed =
+                                      await Navigator.of(context).push<bool>(
+                                    GuruPresensiScreen.createInputRoute(
+                                      idRombel: j['id_rombel'],
+                                      namaRombel: rombelNama,
+                                      mapel: mapelNama,
+                                      initialDate: tanggalEfektif,
+                                      periodLabel: periodik != null
+                                          ? '${periodik['tahun_pelajaran'] ?? ''} • ${periodik['semester'] ?? ''}'
+                                          : null,
+                                    ),
+                                  );
+                                  if (changed == true && mounted) {
+                                    setState(_load);
+                                  }
+                                },
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               EcosystemBentoShowcase(
                 onRefreshSso: () => ref
                     .read(authControllerProvider.notifier)
@@ -225,93 +328,6 @@ class _GuruHomeScreenState extends ConsumerState<GuruHomeScreen> {
                   ),
                 ],
               ),
-              if (jadwalHariIni.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                ModernSectionHeader(
-                  title: 'Jadwal Mengajar ($hari)',
-                  subtitle:
-                      'Ketuk kelas untuk langsung buka presensi siswa di JP tersebut',
-                  accentColor: AppTheme.primary,
-                  trailing: TextButton(
-                    onPressed: () => widget.onNavigateTab(1),
-                    child: const Text(
-                      'Semua Menu',
-                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppTheme.cardBorder),
-                    boxShadow: AppTheme.softShadow(),
-                  ),
-                  child: Column(
-                    children: List.generate(
-                      jadwalHariIni.length,
-                      (index) {
-                        final j = jadwalHariIni[index];
-                        final isLast = index == jadwalHariIni.length - 1;
-                        final jamKe = '${j['jam_ke'] ?? '-'}';
-                        final rombelNama = j['nama_rombel']?.toString() ?? '-';
-                        final mapelNama = j['nama_mapel']?.toString() ?? '-';
-                        final mulai = j['waktu_mulai']?.toString();
-                        final selesai = j['waktu_selesai']?.toString();
-                        final waktuStr = (mulai != null &&
-                                mulai.length >= 5 &&
-                                selesai != null &&
-                                selesai.length >= 5)
-                            ? '${mulai.substring(0, 5)}–${selesai.substring(0, 5)}'
-                            : null;
-                        final sudahPresensi = j['sudah_presensi'] == true;
-                        final sudahIzin = j['sudah_izin'] == true;
-                        return _TimelineScheduleItem(
-                          jamKe: jamKe,
-                          title: '$rombelNama • $mapelNama',
-                          subtitle: waktuStr != null
-                              ? 'JP ke-$jamKe ($waktuStr)'
-                              : 'JP ke-$jamKe',
-                          badge: sudahPresensi
-                              ? 'Sudah Presensi'
-                              : (sudahIzin ? 'Izin' : 'Presensi'),
-                          badgeColor: sudahPresensi
-                              ? AppTheme.emerald
-                              : (sudahIzin
-                                  ? AppTheme.primary
-                                  : const Color(0xFF0D9488)),
-                          isActionable: !sudahPresensi,
-                          accent: sudahPresensi
-                              ? AppTheme.emerald
-                              : AppTheme.primary,
-                          isLast: isLast,
-                          onTap: j['id_rombel'] == null
-                              ? null
-                              : () async {
-                                  final changed =
-                                      await Navigator.of(context).push<bool>(
-                                    GuruPresensiScreen.createInputRoute(
-                                      idRombel: j['id_rombel'],
-                                      namaRombel: rombelNama,
-                                      mapel: mapelNama,
-                                      initialDate: tanggalEfektif,
-                                      periodLabel: periodik != null
-                                          ? '${periodik['tahun_pelajaran'] ?? ''} • ${periodik['semester'] ?? ''}'
-                                          : null,
-                                    ),
-                                  );
-                                  if (changed == true && mounted) {
-                                    setState(_load);
-                                  }
-                                },
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              ],
               const SizedBox(height: 16),
               const EcosystemSignatureFooter(),
             ],
