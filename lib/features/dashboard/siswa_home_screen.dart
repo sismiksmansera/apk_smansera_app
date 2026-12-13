@@ -4,7 +4,6 @@ import '../../core/sync/offline_repository.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/modern_widgets.dart';
 import '../../core/widgets/offline_snapshot_banner.dart';
-import '../../core/widgets/service_status_card.dart';
 import '../auth/presentation/auth_controller.dart';
 import '../auth/presentation/profile_photo_widgets.dart';
 import '../delta_cbt/presentation/student_sessions_screen.dart';
@@ -90,54 +89,50 @@ class _SiswaHomeScreenState extends ConsumerState<SiswaHomeScreen> {
                 roleBadge: 'SISWA',
                 identityLine:
                     'NISN ${user.nisn ?? user.identityNumber} • Kelas $rombel',
-                connectedCount: ssoCount,
-                totalServices: 3,
                 periodik: periodik,
                 hari: hari,
                 tanggal: data['tanggal']?.toString(),
                 onAvatarTap: () => showUserPhotoProfileModal(context, ref),
-              ),
-              const SizedBox(height: 12),
-              if (stats.isNotEmpty) ...[
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 9,
-                  crossAxisSpacing: 9,
-                  childAspectRatio: 2.2,
-                  children: [
-                    StatSummaryTile(
+                metrics: [
+                  if (stats.isNotEmpty)
+                    HeroMetricItem(
                       label: 'Total Hadir',
                       value: '${stats['hadir'] ?? stats['total_hadir'] ?? 0}',
-                      icon: Icons.check_circle_rounded,
-                      color: const Color(0xFF0D9488),
+                      onTap: () => widget.onNavigateTab(1),
                     ),
-                    StatSummaryTile(
-                      label: 'Jadwal Hari Ini',
-                      value: '${jadwalHariIni.length} Mapel',
-                      icon: Icons.schedule_rounded,
-                      color: AppTheme.primary,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-              ],
-              EcosystemPillarsShowcase(
-                items: [
-                  EcosystemPillarItem(
-                    code: 'AKADEMIK',
-                    title: 'SISMIK Siswa',
-                    subtitle: 'Jadwal, Nilai, TKA & Form',
-                    icon: Icons.school_rounded,
-                    gradient: AppTheme.sismikGradient,
-                    connected: auth.sismikConnected,
+                  HeroMetricItem(
+                    label: 'Jadwal Hari Ini',
+                    value: '${jadwalHariIni.length} Mapel',
                     onTap: () => widget.onNavigateTab(1),
                   ),
+                  HeroMetricItem(
+                    label: 'Layanan SSO',
+                    value: '$ssoCount / 3',
+                    onTap: () => widget.onNavigateTab(4),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              EcosystemBentoShowcase(
+                onRefreshSso: () => ref
+                    .read(authControllerProvider.notifier)
+                    .refreshSsoBridges(),
+                primary: EcosystemPillarItem(
+                  code: 'AKADEMIK',
+                  title: 'SISMIK Siswa',
+                  subtitle: 'Jadwal KBM, Nilai, Rapor, TKA & Layanan',
+                  ctaLabel: 'Buka',
+                  icon: Icons.school_rounded,
+                  gradient: AppTheme.sismikGradient,
+                  connected: auth.sismikConnected,
+                  onTap: () => widget.onNavigateTab(1),
+                ),
+                secondaries: [
                   EcosystemPillarItem(
                     code: 'ASESMEN',
                     title: 'DELTA CBT',
-                    subtitle: 'Sesi Ujian & Evaluasi',
+                    subtitle: 'Sesi Ujian & Nilai',
+                    ctaLabel: 'Masuk',
                     icon: Icons.quiz_rounded,
                     gradient: AppTheme.deltaGradient,
                     connected: auth.deltaConnected,
@@ -145,8 +140,9 @@ class _SiswaHomeScreenState extends ConsumerState<SiswaHomeScreen> {
                   ),
                   EcosystemPillarItem(
                     code: 'LITERASI',
-                    title: 'Pustaka Digital',
-                    subtitle: 'OPAC, E-Book & PDF',
+                    title: 'Pustaka',
+                    subtitle: 'OPAC & E-Book',
+                    ctaLabel: 'Baca',
                     icon: Icons.menu_book_rounded,
                     gradient: AppTheme.pustakaGradient,
                     connected: auth.pustakaConnected,
@@ -291,10 +287,8 @@ class _SiswaHomeScreenState extends ConsumerState<SiswaHomeScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 14),
-              const ServiceStatusCard(),
-              const SizedBox(height: 12),
-              EcosystemFooterCard(schoolName: user.sekolahNama),
+              const SizedBox(height: 16),
+              const EcosystemSignatureFooter(),
             ],
           );
         },

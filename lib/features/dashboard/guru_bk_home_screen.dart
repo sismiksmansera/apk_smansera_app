@@ -101,29 +101,55 @@ class _GuruBkHomeScreenState extends ConsumerState<GuruBkHomeScreen> {
               greeting: greeting(),
               roleBadge: 'GURU BK',
               identityLine: 'NIP ${user.nip ?? '-'}',
-              connectedCount: bkSsoCount,
-              totalServices: 2,
               periodik: periodik,
               hari: hariIni,
               tanggal: tglFormatted,
               onAvatarTap: () => showUserPhotoProfileModal(context, ref),
+              metrics: [
+                HeroMetricItem(
+                  label: 'Siswa Bimbingan',
+                  value: '$totalSiswaBimbingan',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                        builder: (_) => const BkSiswaBimbinganScreen()),
+                  ),
+                ),
+                HeroMetricItem(
+                  label: 'Panggilan Aktif',
+                  value: '$panggilanAktif',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                        builder: (_) => const BkPanggilanOrtuScreen()),
+                  ),
+                ),
+                HeroMetricItem(
+                  label: 'Layanan SSO',
+                  value: '$bkSsoCount / 2',
+                  onTap: () => widget.onNavigateTab(3),
+                ),
+              ],
             ),
           const SizedBox(height: 16),
-          EcosystemPillarsShowcase(
-            items: [
-              EcosystemPillarItem(
-                code: 'KONSELING',
-                title: 'SISMIK Guru BK',
-                subtitle: 'Bimbingan, Panggilan & Presensi',
-                icon: Icons.support_agent_rounded,
-                gradient: AppTheme.sismikGradient,
-                connected: auth.sismikConnected,
-                onTap: () => widget.onNavigateTab(1),
-              ),
+          EcosystemBentoShowcase(
+            onRefreshSso: () => ref
+                .read(authControllerProvider.notifier)
+                .refreshSsoBridges(),
+            primary: EcosystemPillarItem(
+              code: 'KONSELING',
+              title: 'SISMIK Guru BK',
+              subtitle: 'Bimbingan, Panggilan Ortu & Pengaduan',
+              ctaLabel: 'Buka',
+              icon: Icons.support_agent_rounded,
+              gradient: AppTheme.sismikGradient,
+              connected: auth.sismikConnected,
+              onTap: () => widget.onNavigateTab(1),
+            ),
+            secondaries: [
               EcosystemPillarItem(
                 code: 'LITERASI',
                 title: 'Pustaka Digital',
                 subtitle: 'OPAC, E-Book & PDF',
+                ctaLabel: 'Baca',
                 icon: Icons.menu_book_rounded,
                 gradient: AppTheme.pustakaGradient,
                 connected: auth.pustakaConnected,
@@ -389,7 +415,7 @@ class _GuruBkHomeScreenState extends ConsumerState<GuruBkHomeScreen> {
               ],
             ),
             const SizedBox(height: 16),
-            EcosystemFooterCard(schoolName: user?.sekolahNama),
+            const EcosystemSignatureFooter(),
           ],
         ],
       ),

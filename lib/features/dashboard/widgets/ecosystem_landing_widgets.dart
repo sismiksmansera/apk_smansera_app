@@ -1,18 +1,29 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/modern_widgets.dart';
 import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/profile_photo_widgets.dart';
 
-/// Hero banner bergaya landing page untuk Ekosistem Digital SMAN 1 Seputih Raman.
+/// Item metrik ringkas yang menyatu di dalam Hero Cover.
+class HeroMetricItem {
+  const HeroMetricItem({
+    required this.label,
+    required this.value,
+    this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final VoidCallback? onTap;
+}
+
+/// Hero Cover bergaya editorial landing page (tanpa mengulang logo/nama sekolah dari AppBar).
 class EcosystemHeroBanner extends StatelessWidget {
   const EcosystemHeroBanner({
     super.key,
     required this.user,
     required this.greeting,
     required this.identityLine,
-    required this.connectedCount,
-    required this.totalServices,
+    required this.metrics,
     this.periodik,
     this.hari,
     this.tanggal,
@@ -23,8 +34,7 @@ class EcosystemHeroBanner extends StatelessWidget {
   final UserProfile user;
   final String greeting;
   final String identityLine;
-  final int connectedCount;
-  final int totalServices;
+  final List<HeroMetricItem> metrics;
   final Map<String, dynamic>? periodik;
   final String? hari;
   final String? tanggal;
@@ -33,67 +43,55 @@ class EcosystemHeroBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final schoolName =
-        (user.sekolahNama?.trim().isNotEmpty ?? false)
-            ? user.sekolahNama!.trim()
-            : 'SMAN 1 Seputih Raman';
-    final allReady = connectedCount == totalServices;
+    final tp = periodik?['tahun_pelajaran']?.toString();
+    final smt = periodik?['semester']?.toString();
+    final dateLabel = [
+      if (hari != null && hari!.isNotEmpty) hari,
+      if (tanggal != null && tanggal!.isNotEmpty) tanggal,
+    ].join(' • ');
 
     return Container(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [
-            Color(0xFF06162E),
-            Color(0xFF0B3563),
+            Color(0xFF091124),
+            Color(0xFF0E2A4D),
             Color(0xFF0F4C81),
             Color(0xFF0D9488),
           ],
-          stops: [0.0, 0.35, 0.72, 1.0],
+          stops: [0.0, 0.36, 0.72, 1.0],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(26),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF071E3D).withValues(alpha: 0.28),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
+            color: const Color(0xFF091124).withValues(alpha: 0.28),
+            blurRadius: 26,
+            offset: const Offset(0, 12),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(26),
         child: Stack(
           children: [
-            // Ornamen cahaya geometris ala landing page modern
-            Positioned(
-              right: -36,
-              top: -42,
-              child: Container(
-                width: 168,
-                height: 168,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      const Color(0xFF2DD4BF).withValues(alpha: 0.24),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _HeroMeshPainter(),
               ),
             ),
             Positioned(
-              left: -30,
-              bottom: -55,
+              right: -45,
+              top: -45,
               child: Container(
-                width: 150,
-                height: 150,
+                width: 170,
+                height: 170,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: RadialGradient(
                     colors: [
-                      const Color(0xFF38BDF8).withValues(alpha: 0.16),
+                      const Color(0xFF2DD4BF).withValues(alpha: 0.28),
                       Colors.transparent,
                     ],
                   ),
@@ -101,39 +99,99 @@ class EcosystemHeroBanner extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
+              padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Eyebrow branding sekolah + status ekosistem
+                  // Baris konteks waktu & periode (ringkas, tanpa duplikasi header)
                   Row(
                     children: [
-                      SchoolLogoBadge(
-                        logoUrl: user.resolvedSekolahLogoUrl,
-                        size: 32,
+                      if (tp != null)
+                        _GlassTag(
+                          icon: Icons.auto_awesome_rounded,
+                          text: 'TP $tp • ${smt ?? ''}',
+                          accent: const Color(0xFF5EEAD4),
+                        ),
+                      const Spacer(),
+                      if (dateLabel.isNotEmpty)
+                        _GlassTag(
+                          icon: Icons.calendar_today_rounded,
+                          text: dateLabel,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  // Identitas pengguna
+                  Row(
+                    children: [
+                      UserProfileAvatar(
+                        user: user,
+                        size: 54,
+                        onTap: onAvatarTap,
                       ),
-                      const SizedBox(width: 9),
+                      const SizedBox(width: 13),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              'EKOSISTEM DIGITAL',
-                              style: TextStyle(
-                                color: const Color(0xFF5EEAD4)
-                                    .withValues(alpha: 0.95),
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.1,
-                              ),
+                            Row(
+                              children: [
+                                Text(
+                                  '$greeting,',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.78),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                if (roleBadge != null) ...[
+                                  const SizedBox(width: 7),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF2DD4BF)
+                                          .withValues(alpha: 0.2),
+                                      borderRadius: BorderRadius.circular(99),
+                                      border: Border.all(
+                                        color: const Color(0xFF5EEAD4)
+                                            .withValues(alpha: 0.45),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      roleBadge!,
+                                      style: const TextStyle(
+                                        color: Color(0xFF99F6E4),
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
+                            const SizedBox(height: 2),
                             Text(
-                              schoolName.toUpperCase(),
+                              user.nama,
                               style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
+                                fontSize: 16.5,
                                 fontWeight: FontWeight.w800,
-                                letterSpacing: 0.3,
+                                color: Colors.white,
+                                letterSpacing: -0.3,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              identityLine,
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.84),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -141,166 +199,74 @@ class EcosystemHeroBanner extends StatelessWidget {
                           ],
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 4.5,
+                    ],
+                  ),
+                  if (metrics.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    // Strip metrik terintegrasi langsung di dalam Hero
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.16),
                         ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.22),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 7,
-                              height: 7,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: allReady
-                                    ? const Color(0xFF34D399)
-                                    : const Color(0xFFFBBF24),
+                      ),
+                      child: Row(
+                        children: [
+                          for (var i = 0; i < metrics.length; i++) ...[
+                            if (i > 0)
+                              Container(
+                                width: 1,
+                                height: 26,
+                                color: Colors.white.withValues(alpha: 0.18),
                               ),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              '$connectedCount/$totalServices SSO',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
+                            Expanded(
+                              child: InkWell(
+                                onTap: metrics[i].onTap,
+                                borderRadius: BorderRadius.circular(10),
+                                child: Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 6),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        metrics[i].value,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: -0.2,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      const SizedBox(height: 1.5),
+                                      Text(
+                                        metrics[i].label,
+                                        style: TextStyle(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.76),
+                                          fontSize: 9.8,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  // Kartu identitas pengguna di dalam hero
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.18),
+                        ],
                       ),
                     ),
-                    child: Row(
-                      children: [
-                        UserProfileAvatar(
-                          user: user,
-                          size: 50,
-                          onTap: onAvatarTap,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Text(
-                                    '$greeting,',
-                                    style: TextStyle(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.82),
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  if (roleBadge != null) ...[
-                                    const SizedBox(width: 6),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6.5,
-                                        vertical: 1.5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF2DD4BF)
-                                            .withValues(alpha: 0.22),
-                                        borderRadius: BorderRadius.circular(99),
-                                        border: Border.all(
-                                          color: const Color(0xFF5EEAD4)
-                                              .withValues(alpha: 0.4),
-                                        ),
-                                      ),
-                                      child: Text(
-                                        roleBadge!,
-                                        style: const TextStyle(
-                                          color: Color(0xFF99F6E4),
-                                          fontSize: 9,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: 0.4,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                user.nama,
-                                style: const TextStyle(
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                  letterSpacing: -0.2,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                identityLine,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.86),
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 11),
-                  Text(
-                    'Satu gerbang terpadu untuk Administrasi Akademik, Asesmen Digital, dan Literasi Sekolah.',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.88),
-                      fontSize: 11,
-                      height: 1.38,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 7,
-                    runSpacing: 6,
-                    children: [
-                      if (periodik != null)
-                        _HeroChip(
-                          icon: Icons.calendar_today_rounded,
-                          text:
-                              'TP ${periodik!['tahun_pelajaran']} • ${periodik!['semester']}',
-                        ),
-                      if (hari != null && hari!.isNotEmpty)
-                        _HeroChip(
-                          icon: Icons.today_rounded,
-                          text:
-                              '$hari${(tanggal != null && tanggal!.isNotEmpty) ? ' • $tanggal' : ''}',
-                        ),
-                    ],
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -311,31 +277,54 @@ class EcosystemHeroBanner extends StatelessWidget {
   }
 }
 
-class _HeroChip extends StatelessWidget {
-  const _HeroChip({required this.icon, required this.text});
+class _HeroMeshPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.065)
+      ..style = PaintingStyle.fill;
+    const step = 18.0;
+    for (double x = size.width * 0.42; x < size.width; x += step) {
+      for (double y = 10; y < size.height; y += step) {
+        canvas.drawCircle(Offset(x, y), 1.15, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _GlassTag extends StatelessWidget {
+  const _GlassTag({
+    required this.icon,
+    required this.text,
+    this.accent,
+  });
 
   final IconData icon;
   final String text;
+  final Color? accent;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+        color: Colors.white.withValues(alpha: 0.11),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 11.5, color: const Color(0xFF99F6E4)),
+          Icon(icon, size: 11.5, color: accent ?? Colors.white),
           const SizedBox(width: 5),
           Text(
             text,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 10.5,
+              fontSize: 10,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -345,12 +334,13 @@ class _HeroChip extends StatelessWidget {
   }
 }
 
-/// Data model untuk 1 pilar layanan di Ekosistem Digital SMANSERA.
+/// Model pilar layanan untuk Bento Showcase Ekosistem Digital.
 class EcosystemPillarItem {
   const EcosystemPillarItem({
     required this.code,
     required this.title,
     required this.subtitle,
+    required this.ctaLabel,
     required this.icon,
     required this.gradient,
     required this.connected,
@@ -360,52 +350,242 @@ class EcosystemPillarItem {
   final String code;
   final String title;
   final String subtitle;
+  final String ctaLabel;
   final IconData icon;
   final LinearGradient gradient;
   final bool connected;
   final VoidCallback onTap;
 }
 
-/// Showcase horizontal pilar ekosistem digital (SISMIK, DELTA, Pustaka) bergaya landing page.
-class EcosystemPillarsShowcase extends StatelessWidget {
-  const EcosystemPillarsShowcase({
+/// Bento Showcase Asimetris: 1 kartu utama penuh + 2 kartu sejajar (atau 1 jika 2 pilar).
+/// Sekaligus menggantikan kartu SSO terpisah agar tidak ada pengulangan konten.
+class EcosystemBentoShowcase extends StatelessWidget {
+  const EcosystemBentoShowcase({
     super.key,
-    required this.items,
+    required this.primary,
+    required this.secondaries,
+    this.onRefreshSso,
   });
 
-  final List<EcosystemPillarItem> items;
+  final EcosystemPillarItem primary;
+  final List<EcosystemPillarItem> secondaries;
+  final VoidCallback? onRefreshSso;
 
   @override
   Widget build(BuildContext context) {
+    final allOk = primary.connected && secondaries.every((e) => e.connected);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const ModernSectionHeader(
-          title: 'Pilar Ekosistem Digital',
-          subtitle: 'Layanan sekolah terintegrasi dalam satu aplikasi',
-          accentColor: AppTheme.primary,
+        Row(
+          children: [
+            Container(
+              width: 3.5,
+              height: 18,
+              decoration: BoxDecoration(
+                color: AppTheme.primary,
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Ekosistem Digital Terpadu',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.ink,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                  Text(
+                    'Satu autentikasi untuk seluruh layanan sekolah',
+                    style: TextStyle(fontSize: 11, color: AppTheme.muted),
+                  ),
+                ],
+              ),
+            ),
+            if (!allOk && onRefreshSso != null)
+              TextButton.icon(
+                onPressed: onRefreshSso,
+                style: TextButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  visualDensity: VisualDensity.compact,
+                ),
+                icon: const Icon(Icons.sync_rounded, size: 14),
+                label: const Text('Sinkron', style: TextStyle(fontSize: 11)),
+              )
+            else
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8.5, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppTheme.emerald.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(
+                    color: AppTheme.emerald.withValues(alpha: 0.25),
+                  ),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.verified_rounded,
+                        size: 12, color: AppTheme.emerald),
+                    SizedBox(width: 4),
+                    Text(
+                      'SSO Aktif',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.emerald,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ),
         const SizedBox(height: 10),
-        SizedBox(
-          height: 138,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (context, index) {
-              final item = items[index];
-              return _PillarCard(item: item);
-            },
+        _FeaturedPillarCard(item: primary),
+        if (secondaries.isNotEmpty) ...[
+          const SizedBox(height: 9),
+          Row(
+            children: [
+              for (var i = 0; i < secondaries.length; i++) ...[
+                if (i > 0) const SizedBox(width: 9),
+                Expanded(child: _SecondaryPillarCard(item: secondaries[i])),
+              ],
+            ],
           ),
-        ),
+        ],
       ],
     );
   }
 }
 
-class _PillarCard extends StatelessWidget {
-  const _PillarCard({required this.item});
+class _FeaturedPillarCard extends StatelessWidget {
+  const _FeaturedPillarCard({required this.item});
+
+  final EcosystemPillarItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: item.onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            gradient: item.gradient,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: item.gradient.colors.first.withValues(alpha: 0.22),
+                blurRadius: 16,
+                offset: const Offset(0, 7),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.25),
+                  ),
+                ),
+                child: Icon(item.icon, color: Colors.white, size: 24),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          item.code,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.8),
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.9,
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        _StatusDot(connected: item.connected),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      item.title,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 1.5),
+                    Text(
+                      item.subtitle,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.86),
+                        fontSize: 11,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      item.ctaLabel,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(width: 3),
+                    const Icon(Icons.arrow_forward_rounded,
+                        size: 13, color: Colors.white),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SecondaryPillarCard extends StatelessWidget {
+  const _SecondaryPillarCard({required this.item});
 
   final EcosystemPillarItem item;
 
@@ -418,16 +598,15 @@ class _PillarCard extends StatelessWidget {
         onTap: item.onTap,
         borderRadius: BorderRadius.circular(18),
         child: Container(
-          width: 212,
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
             gradient: item.gradient,
             borderRadius: BorderRadius.circular(18),
             boxShadow: [
               BoxShadow(
-                color: item.gradient.colors.first.withValues(alpha: 0.24),
-                blurRadius: 14,
-                offset: const Offset(0, 6),
+                color: item.gradient.colors.first.withValues(alpha: 0.18),
+                blurRadius: 12,
+                offset: const Offset(0, 5),
               ),
             ],
           ),
@@ -445,48 +624,15 @@ class _PillarCard extends StatelessWidget {
                     child: Icon(item.icon, color: Colors.white, size: 17),
                   ),
                   const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7.5,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: item.connected
-                                ? const Color(0xFF4ADE80)
-                                : const Color(0xFFFBBF24),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          item.connected ? 'Aktif' : 'Offline',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  _StatusDot(connected: item.connected),
                 ],
               ),
-              const Spacer(),
+              const SizedBox(height: 11),
               Text(
                 item.code,
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.8),
-                  fontSize: 9.5,
+                  color: Colors.white.withValues(alpha: 0.78),
+                  fontSize: 9,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.8,
                 ),
@@ -496,9 +642,8 @@ class _PillarCard extends StatelessWidget {
                 item.title,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 14,
+                  fontSize: 13.5,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: -0.2,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -510,18 +655,17 @@ class _PillarCard extends StatelessWidget {
                     child: Text(
                       item.subtitle,
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.85),
+                        color: Colors.white.withValues(alpha: 0.84),
                         fontSize: 10.5,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const SizedBox(width: 4),
                   Icon(
                     Icons.arrow_forward_rounded,
+                    size: 13,
                     color: Colors.white.withValues(alpha: 0.9),
-                    size: 14,
                   ),
                 ],
               ),
@@ -533,68 +677,75 @@ class _PillarCard extends StatelessWidget {
   }
 }
 
-/// Footer branding sekolah di bagian paling bawah beranda.
-class EcosystemFooterCard extends StatelessWidget {
-  const EcosystemFooterCard({super.key, this.schoolName});
+class _StatusDot extends StatelessWidget {
+  const _StatusDot({required this.connected});
 
-  final String? schoolName;
+  final bool connected;
 
   @override
   Widget build(BuildContext context) {
-    final nama = (schoolName?.trim().isNotEmpty ?? false)
-        ? schoolName!.trim()
-        : 'SMAN 1 Seputih Raman';
-
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppTheme.primaryDark.withValues(alpha: 0.05),
-            AppTheme.secondary.withValues(alpha: 0.06),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.cardBorder),
+        color: Colors.white.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(99),
       ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            width: 5.5,
+            height: 5.5,
             decoration: BoxDecoration(
-              color: AppTheme.primary.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: const Icon(
-              Icons.auto_awesome_rounded,
-              size: 18,
-              color: AppTheme.primary,
+              shape: BoxShape.circle,
+              color: connected
+                  ? const Color(0xFF4ADE80)
+                  : const Color(0xFFFBBF24),
             ),
           ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'SMANSERA Digital Ecosystem',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.ink,
-                  ),
-                ),
-                const SizedBox(height: 1.5),
-                Text(
-                  '$nama • Transformasi Digital Pendidikan Terpadu',
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: AppTheme.muted,
-                  ),
-                ),
-              ],
+          const SizedBox(width: 4),
+          Text(
+            connected ? 'Aktif' : 'Offline',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Footer editorial minimalis (tanpa mengulang logo atau kartu SSO).
+class EcosystemSignatureFooter extends StatelessWidget {
+  const EcosystemSignatureFooter({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        children: [
+          Divider(color: AppTheme.cardBorder.withValues(alpha: 0.8), height: 1),
+          const SizedBox(height: 12),
+          Text(
+            'TRANSFORMASI DIGITAL PENDIDIKAN',
+            style: TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.4,
+              color: AppTheme.primary.withValues(alpha: 0.7),
+            ),
+          ),
+          const SizedBox(height: 3),
+          const Text(
+            'Satu Ekosistem • Satu Akun • Layanan Terintegrasi',
+            style: TextStyle(
+              fontSize: 10.5,
+              color: AppTheme.muted,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ],

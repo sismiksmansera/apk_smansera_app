@@ -4,7 +4,6 @@ import '../../core/sync/offline_repository.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/modern_widgets.dart';
 import '../../core/widgets/offline_snapshot_banner.dart';
-import '../../core/widgets/service_status_card.dart';
 import '../auth/presentation/auth_controller.dart';
 import '../auth/presentation/profile_photo_widgets.dart';
 import '../delta_cbt/presentation/teacher_omr_scan_screen.dart';
@@ -84,52 +83,48 @@ class _GuruHomeScreenState extends ConsumerState<GuruHomeScreen> {
                 greeting: _greeting(),
                 roleBadge: user.role.label.toUpperCase(),
                 identityLine: 'NIP ${user.nip ?? user.identityNumber}',
-                connectedCount: ssoCount,
-                totalServices: 3,
                 periodik: periodik,
                 hari: hari,
                 tanggal: data['tanggal']?.toString(),
                 onAvatarTap: () => showUserPhotoProfileModal(context, ref),
-              ),
-              const SizedBox(height: 12),
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 9,
-                crossAxisSpacing: 9,
-                childAspectRatio: 2.2,
-                children: [
-                  StatSummaryTile(
+                metrics: [
+                  HeroMetricItem(
                     label: 'Jadwal Hari Ini',
                     value: '${jadwalHariIni.length} JP',
-                    icon: Icons.schedule_rounded,
-                    color: AppTheme.primary,
+                    onTap: () => widget.onNavigateTab(1),
                   ),
-                  StatSummaryTile(
-                    label: 'Layanan Aktif',
-                    value: '$ssoCount/3 SSO',
-                    icon: Icons.verified_user_rounded,
-                    color: AppTheme.emerald,
+                  HeroMetricItem(
+                    label: 'Layanan SSO',
+                    value: '$ssoCount / 3',
+                    onTap: () => widget.onNavigateTab(4),
+                  ),
+                  HeroMetricItem(
+                    label: 'Mode Tugas',
+                    value: user.role.label,
                   ),
                 ],
               ),
               const SizedBox(height: 16),
-              EcosystemPillarsShowcase(
-                items: [
-                  EcosystemPillarItem(
-                    code: 'AKADEMIK',
-                    title: 'SISMIK Guru',
-                    subtitle: 'Presensi, Nilai & KBM',
-                    icon: Icons.school_rounded,
-                    gradient: AppTheme.sismikGradient,
-                    connected: auth.sismikConnected,
-                    onTap: () => widget.onNavigateTab(1),
-                  ),
+              EcosystemBentoShowcase(
+                onRefreshSso: () => ref
+                    .read(authControllerProvider.notifier)
+                    .refreshSsoBridges(),
+                primary: EcosystemPillarItem(
+                  code: 'AKADEMIK',
+                  title: 'SISMIK Guru',
+                  subtitle: 'Presensi kelas, penilaian proses, jadwal & RPP',
+                  ctaLabel: 'Buka',
+                  icon: Icons.school_rounded,
+                  gradient: AppTheme.sismikGradient,
+                  connected: auth.sismikConnected,
+                  onTap: () => widget.onNavigateTab(1),
+                ),
+                secondaries: [
                   EcosystemPillarItem(
                     code: 'ASESMEN',
                     title: 'DELTA CBT',
-                    subtitle: 'Bank Soal, Sesi & OMR',
+                    subtitle: 'Bank Soal & OMR',
+                    ctaLabel: 'Masuk',
                     icon: Icons.quiz_rounded,
                     gradient: AppTheme.deltaGradient,
                     connected: auth.deltaConnected,
@@ -137,8 +132,9 @@ class _GuruHomeScreenState extends ConsumerState<GuruHomeScreen> {
                   ),
                   EcosystemPillarItem(
                     code: 'LITERASI',
-                    title: 'Pustaka Digital',
-                    subtitle: 'OPAC, E-Book & PDF',
+                    title: 'Pustaka',
+                    subtitle: 'OPAC & E-Book',
+                    ctaLabel: 'Baca',
                     icon: Icons.menu_book_rounded,
                     gradient: AppTheme.pustakaGradient,
                     connected: auth.pustakaConnected,
@@ -254,10 +250,8 @@ class _GuruHomeScreenState extends ConsumerState<GuruHomeScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 14),
-              const ServiceStatusCard(),
-              const SizedBox(height: 12),
-              EcosystemFooterCard(schoolName: user.sekolahNama),
+              const SizedBox(height: 16),
+              const EcosystemSignatureFooter(),
             ],
           );
         },
