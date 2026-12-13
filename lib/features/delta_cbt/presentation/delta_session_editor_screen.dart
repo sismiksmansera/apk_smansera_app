@@ -1230,7 +1230,6 @@ class _DeltaSessionEditorScreenState
               ...byJenjang.entries.map((entry) {
                 final jenjang = entry.key;
                 final rList = entry.value;
-                final allPicked = rList.every(pickedRombels.contains);
                 final pickedCountInJenjang =
                     rList.where(pickedRombels.contains).length;
                 final isJenjangExpanded = expandedJenjang.contains(jenjang);
@@ -1271,34 +1270,6 @@ class _DeltaSessionEditorScreenState
                                   color: pickedCountInJenjang > 0
                                       ? AppTheme.indigo
                                       : AppTheme.ink,
-                                ),
-                              ),
-                            ),
-                            InkWell(
-                              onTap: () {
-                                setModal(() {
-                                  if (allPicked) {
-                                    for (final r in rList) {
-                                      clearRombel(r);
-                                    }
-                                  } else {
-                                    for (final r in rList) {
-                                      selectAllInRombel(r);
-                                    }
-                                    expandedJenjang.add(jenjang);
-                                  }
-                                });
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 2),
-                                child: Text(
-                                  allPicked ? 'Batal semua' : 'Pilih semua',
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppTheme.indigo,
-                                  ),
                                 ),
                               ),
                             ),
