@@ -959,7 +959,6 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
 
             return Container(
               margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(14),
@@ -969,9 +968,16 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
                       : AppTheme.accentAmber.withValues(alpha: 0.6),
                 ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: _varian == 'umum'
+                    ? () => _openEditResultModal(resultIndex: idx)
+                    : null,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                   Row(
                     children: [
                       Container(
@@ -1004,13 +1010,6 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
                               fontSize: 11.5, color: AppTheme.muted),
                         ),
                       ),
-                      if (_varian == 'umum')
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          icon: const Icon(Icons.edit_outlined, size: 18),
-                          onPressed: () =>
-                              _openEditResultModal(resultIndex: idx),
-                        ),
                       IconButton(
                         visualDensity: VisualDensity.compact,
                         icon: const Icon(Icons.delete_outline_rounded,
@@ -1100,7 +1099,7 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(
-                          '+${warnings.length - 3} peringatan lainnya (ketuk ikon pensil untuk koreksi)',
+                          '+${warnings.length - 3} peringatan lainnya (ketuk kartu untuk koreksi)',
                           style: const TextStyle(
                             fontSize: 10.5,
                             fontStyle: FontStyle.italic,
@@ -1109,7 +1108,9 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
                         ),
                       ),
                   ],
-                ],
+                    ],
+                  ),
+                ),
               ),
             );
           }),
@@ -1417,15 +1418,19 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: AppTheme.surface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppTheme.cardBorder),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _openEditResultModal(riwayatLog: log),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
           Row(
             children: [
               if (halaman != null) ...[
@@ -1452,11 +1457,6 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
                 _miniBadge('Skor: $skor', AppTheme.emerald),
               ],
               const Spacer(),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.edit_outlined, size: 17),
-                onPressed: () => _openEditResultModal(riwayatLog: log),
-              ),
               IconButton(
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.delete_outline_rounded,
@@ -1527,6 +1527,8 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
             ),
           ],
         ],
+          ),
+        ),
       ),
     );
   }
