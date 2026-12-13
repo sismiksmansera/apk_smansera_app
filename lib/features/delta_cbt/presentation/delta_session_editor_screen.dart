@@ -934,11 +934,59 @@ class _DeltaSessionEditorScreenState
     return int.tryParse((raw ?? '').toString()) ?? 0;
   }
 
-  List<Map<String, dynamic>> _studentsOfRombel(String rombel) {
-    final direct = _studentsByRombel[rombel];
-    if (direct != null) return direct;
-    return _allStudents
-        .where((st) => (st['kelas'] ?? '').toString() == rombel)
+  String? _detectAgamaFromName(String name) {
+    final lower = name.toLowerCase();
+    if (!lower.contains('agama') && !RegExp(r'\bpai\b').hasMatch(lower)) {
+      return null;
+    }
+    if (lower.contains('islam') || RegExp(r'\bpai\b').hasMatch(lower)) {
+      return 'Islam';
+    }
+    if (lower.contains('kristen') || lower.contains('protestan')) {
+      return 'Kristen';
+    }
+    if (lower.contains('katolik')) return 'Katolik';
+    if (lower.contains('hindu')) return 'Hindu';
+    if (lower.contains('buddha') || lower.contains('budha')) return 'Buddha';
+    if (lower.contains('konghucu') || lower.contains('khonghucu')) {
+      return 'Konghucu';
+    }
+    return null;
+  }
+
+  String? _activeAgamaFilter({List<_QgCatDraft>? cats}) {
+    if (cats != null) {
+      for (final c in cats) {
+        final ex = _findExam(c.examId);
+        final a = (ex?['agama'] ?? '').toString().trim();
+        if (a.isNotEmpty) return a;
+      }
+    }
+    if (_modeMapel == 'khusus' && _subjectId != null) {
+      for (final s in _subjects) {
+        if (safeJsonInt(s['id']) == _subjectId) {
+          final detected = _detectAgamaFromName((s['nama'] ?? '').toString());
+          if (detected != null) return detected;
+        }
+      }
+    }
+    return null;
+  }
+
+  List<Map<String, dynamic>> _studentsOfRombel(String rombel,
+      {String? agamaFilter}) {
+    final raw = _studentsByRombel[rombel] ??
+        _allStudents
+            .where((st) => (st['kelas'] ?? '').toString() == rombel)
+            .toList();
+    if (agamaFilter == null || agamaFilter.isEmpty) return raw;
+    final target = agamaFilter.toLowerCase();
+    final hasAnyAgama =
+        raw.any((st) => (st['agama'] ?? '').toString().trim().isNotEmpty);
+    if (!hasAnyAgama) return raw;
+    return raw
+        .where((st) =>
+            (st['agama'] ?? '').toString().trim().toLowerCase() == target)
         .toList();
   }
 
@@ -950,11 +998,34 @@ class _DeltaSessionEditorScreenState
     final Set<String> pickedRombels = {...?existing?.rombels};
     final Set<int> pickedStudentIds = {};
     final Set<String> expandedRombels = {};
+    final Set<String> expandedJenjang = {};
+    for (final r in pickedRombels) {
+      final upper = r.toUpperCase();
+      if (upper.startsWith('XII')) {
+        expandedJenjang.add('XII');
+      } else if (upper.startsWith('XI')) {
+        expandedJenjang.add('XI');
+      } else if (upper.startsWith('X')) {
+        expandedJenjang.add('X');
+      } else {
+        expandedJenjang.add('Lainnya');
+      }
+    }
 
-    List<int> studentIdsOf(String rombel) => _studentsOfRombel(rombel)
-        .map(_studentIdOf)
-        .where((id) => id != 0)
-        .toList();
+    final List<_QgCatDraft> pickedCats = existing != null
+        ? existing.categories
+            .map((c) => _QgCatDraft(
+                  examId: c.examId,
+                  mode: c.mode,
+                  jumlah: c.jumlah,
+                ))
+            .toList()
+        : [];
+
+    List<int> studentIdsOf(String rombel) => _studentsOfRombel(
+          rombel,
+          agamaFilter: _activeAgamaFilter(cats: pickedCats),
+        ).map(_studentIdOf).where((id) => id != 0).toList();
 
     for (final r in pickedRombels) {
       final rIds = studentIdsOf(r);
@@ -975,16 +1046,6 @@ class _DeltaSessionEditorScreenState
       pickedRombels.remove(r);
       pickedStudentIds.removeAll(studentIdsOf(r));
     }
-
-    final List<_QgCatDraft> pickedCats = existing != null
-        ? existing.categories
-            .map((c) => _QgCatDraft(
-                  examId: c.examId,
-                  mode: c.mode,
-                  jumlah: c.jumlah,
-                ))
-            .toList()
-        : [];
     bool showAllRombels = existing != null &&
         existing.rombels.any((r) => !_rombelNames.contains(r));
 
@@ -1170,53 +1231,93 @@ class _DeltaSessionEditorScreenState
                 final jenjang = entry.key;
                 final rList = entry.value;
                 final allPicked = rList.every(pickedRombels.contains);
+                final pickedCountInJenjang =
+                    rList.where(pickedRombels.contains).length;
+                final isJenjangExpanded = expandedJenjang.contains(jenjang);
                 return Container(
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: AppTheme.surface,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppTheme.cardBorder),
+                    border: Border.all(
+                      color: isJenjangExpanded
+                          ? AppTheme.indigo.withValues(alpha: 0.35)
+                          : AppTheme.cardBorder,
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Kelas $jenjang (${rList.length})',
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w800, fontSize: 12),
-                          ),
-                          InkWell(
-                            onTap: () {
-                              setModal(() {
-                                if (allPicked) {
-                                  for (final r in rList) {
-                                    clearRombel(r);
-                                  }
-                                } else {
-                                  for (final r in rList) {
-                                    selectAllInRombel(r);
-                                  }
-                                }
-                              });
-                            },
-                            child: Text(
-                              allPicked ? 'Batal semua' : 'Pilih semua',
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: AppTheme.indigo,
+                      InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => setModal(() {
+                          if (isJenjangExpanded) {
+                            expandedJenjang.remove(jenjang);
+                          } else {
+                            expandedJenjang.add(jenjang);
+                          }
+                        }),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                pickedCountInJenjang > 0
+                                    ? 'Kelas $jenjang ($pickedCountInJenjang/${rList.length})'
+                                    : 'Kelas $jenjang (${rList.length})',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12.5,
+                                  color: pickedCountInJenjang > 0
+                                      ? AppTheme.indigo
+                                      : AppTheme.ink,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                            InkWell(
+                              onTap: () {
+                                setModal(() {
+                                  if (allPicked) {
+                                    for (final r in rList) {
+                                      clearRombel(r);
+                                    }
+                                  } else {
+                                    for (final r in rList) {
+                                      selectAllInRombel(r);
+                                    }
+                                    expandedJenjang.add(jenjang);
+                                  }
+                                });
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
+                                child: Text(
+                                  allPicked ? 'Batal semua' : 'Pilih semua',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.indigo,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              isJenjangExpanded
+                                  ? Icons.keyboard_arrow_up_rounded
+                                  : Icons.keyboard_arrow_down_rounded,
+                              color: AppTheme.muted,
+                              size: 20,
+                            ),
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 8),
-                      ...rList.map((r) {
-                        final rStudents = _studentsOfRombel(r);
+                      if (isJenjangExpanded) ...[
+                        const SizedBox(height: 8),
+                        ...rList.map((r) {
+                        final agamaFilter = _activeAgamaFilter(cats: pickedCats);
+                        final rStudents =
+                            _studentsOfRombel(r, agamaFilter: agamaFilter);
                         final rIds = rStudents
                             .map(_studentIdOf)
                             .where((id) => id != 0)
@@ -1225,11 +1326,10 @@ class _DeltaSessionEditorScreenState
                             rIds.where(pickedStudentIds.contains).length;
                         final sel = pickedRombels.contains(r);
                         final isExpanded = expandedRombels.contains(r);
-                        final bool? triState = !sel
-                            ? false
-                            : (rIds.isEmpty || pickedInR == rIds.length)
-                                ? true
-                                : (pickedInR > 0 ? null : false);
+                        final isAllInR =
+                            sel && (rIds.isEmpty || pickedInR == rIds.length);
+                        final isPartialInR =
+                            sel && rIds.isNotEmpty && pickedInR > 0 && pickedInR < rIds.length;
 
                         return Container(
                           margin: const EdgeInsets.only(bottom: 6),
@@ -1255,21 +1355,9 @@ class _DeltaSessionEditorScreenState
                                 }),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 6),
+                                      horizontal: 12, vertical: 9),
                                   child: Row(
                                     children: [
-                                      Checkbox(
-                                        tristate: true,
-                                        value: triState,
-                                        visualDensity: VisualDensity.compact,
-                                        onChanged: (_) => setModal(() {
-                                          if (triState == true) {
-                                            clearRombel(r);
-                                          } else {
-                                            selectAllInRombel(r);
-                                          }
-                                        }),
-                                      ),
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment:
@@ -1301,6 +1389,31 @@ class _DeltaSessionEditorScreenState
                                           ],
                                         ),
                                       ),
+                                      if (isAllInR || isPartialInR) ...[
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: (isAllInR
+                                                    ? AppTheme.emerald
+                                                    : AppTheme.accentAmber)
+                                                .withValues(alpha: 0.14),
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                          ),
+                                          child: Text(
+                                            isAllInR ? 'Semua' : 'Sebagian',
+                                            style: TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: isAllInR
+                                                  ? AppTheme.emerald
+                                                  : AppTheme.accentAmber,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                      ],
                                       Icon(
                                         isExpanded
                                             ? Icons.keyboard_arrow_up_rounded
@@ -1856,7 +1969,11 @@ class _DeltaSessionEditorScreenState
                                   spacing: 5,
                                   runSpacing: 5,
                                   children: g.rombels.map((r) {
-                                    final rStudents = _studentsOfRombel(r);
+                                    final rStudents = _studentsOfRombel(
+                                      r,
+                                      agamaFilter:
+                                          _activeAgamaFilter(cats: g.categories),
+                                    );
                                     final pickedCount = rStudents
                                         .where((st) => _selectedStudents
                                             .contains(_studentIdOf(st)))
