@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_clock.dart';
 import '../auth/presentation/auth_controller.dart';
 import '../auth/presentation/profile_photo_widgets.dart';
 import '../sismik/data/sismik_repository.dart';
@@ -37,6 +38,9 @@ class _GuruBkHomeScreenState extends ConsumerState<GuruBkHomeScreen> {
     });
     try {
       final res = await ref.read(sismikRepositoryProvider).fetchGuruBkDashboard();
+      if (res.isNotEmpty) {
+        AppClock.syncFromDashboard(res);
+      }
       if (mounted) {
         setState(() {
           _data = res;
@@ -83,7 +87,7 @@ class _GuruBkHomeScreenState extends ConsumerState<GuruBkHomeScreen> {
     ].where((e) => e).length;
 
     String greeting() {
-      final hour = DateTime.now().hour;
+      final hour = AppClock.now().hour;
       if (hour < 11) return 'Selamat Pagi';
       if (hour < 15) return 'Selamat Siang';
       if (hour < 18) return 'Selamat Sore';

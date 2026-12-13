@@ -8,6 +8,7 @@ import '../../../core/utils/web_print_helper.dart';
 import '../../../core/widgets/modern_widgets.dart';
 import '../data/sismik_repository.dart';
 import 'guru_tugas_tambahan_widgets.dart';
+import '../../../core/utils/app_clock.dart';
 
 /// Buka halaman cetak RPP persis seperti template cetak A4 di SISMIK web.
 Future<void> openRppPrintPreview(
@@ -562,7 +563,7 @@ class _RppFormScreenState extends ConsumerState<RppFormScreen> {
   String _tpText = '';
   String _metode = '';
   int _jumlahPertemuan = 1;
-  String _tanggalCetak = DateFormat('yyyy-MM-dd').format(DateTime.now());
+  String _tanggalCetak = DateFormat('yyyy-MM-dd').format(AppClock.now());
   final Set<String> _selectedDimensi = {};
 
   final _materiCtrl = TextEditingController();
@@ -586,7 +587,7 @@ class _RppFormScreenState extends ConsumerState<RppFormScreen> {
       _metode = ex['model_metode']?.toString() ?? '';
       _jumlahPertemuan = safeJsonInt(ex['jumlah_pertemuan'], 1);
       _tanggalCetak = ex['tanggal_cetak_str']?.toString() ??
-          DateFormat('yyyy-MM-dd').format(DateTime.now());
+          DateFormat('yyyy-MM-dd').format(AppClock.now());
       _selectedDimensi.addAll(safeJsonStringList(ex['dimensi_profil_lulusan']));
       _materiCtrl.text = ex['materi_topik']?.toString() ?? '';
       _langkahCtrl.text = ex['langkah_pembelajaran']?.toString() ?? '';

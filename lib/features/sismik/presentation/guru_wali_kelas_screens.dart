@@ -7,6 +7,7 @@ import '../data/sismik_repository.dart';
 import 'guru_penilaian_modals.dart';
 import 'guru_piket_prestasi_talenta_screens.dart';
 import 'guru_tugas_tambahan_widgets.dart';
+import '../../../core/utils/app_clock.dart';
 
 /// Halaman Daftar Siswa Rombel Perwalian (Wali Kelas).
 class AnggotaRombelScreen extends ConsumerStatefulWidget {
@@ -77,7 +78,7 @@ class _AnggotaRombelScreenState extends ConsumerState<AnggotaRombelScreen> {
     if (siswaAll.isEmpty) return;
 
     final selectedIds = <int>{};
-    var tanggal = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    var tanggal = DateFormat('yyyy-MM-dd').format(AppClock.now());
     final catatanCtrl = TextEditingController();
     var saving = false;
 
@@ -212,7 +213,7 @@ class _AnggotaRombelScreenState extends ConsumerState<AnggotaRombelScreen> {
                           final picked = await showDatePicker(
                             context: ctx,
                             initialDate:
-                                DateTime.tryParse(tanggal) ?? DateTime.now(),
+                                DateTime.tryParse(tanggal) ?? AppClock.now(),
                             firstDate: DateTime(2020),
                             lastDate: DateTime(2035),
                           );
@@ -665,7 +666,7 @@ class _CatatanWaliKelasScreenState
   }
 
   Future<void> _openTambahCatatanModal() async {
-    var tanggal = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    var tanggal = DateFormat('yyyy-MM-dd').format(AppClock.now());
     final catatanCtrl = TextEditingController();
     var saving = false;
 
@@ -692,7 +693,7 @@ class _CatatanWaliKelasScreenState
                 onTap: () async {
                   final picked = await showDatePicker(
                     context: ctx,
-                    initialDate: DateTime.tryParse(tanggal) ?? DateTime.now(),
+                    initialDate: DateTime.tryParse(tanggal) ?? AppClock.now(),
                     firstDate: DateTime(2020),
                     lastDate: DateTime(2035),
                   );

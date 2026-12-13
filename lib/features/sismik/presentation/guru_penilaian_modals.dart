@@ -5,6 +5,7 @@ import '../../../core/config/api_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/modern_widgets.dart';
 import '../data/sismik_repository.dart';
+import '../../../core/utils/app_clock.dart';
 
 /// Format nilai ringkas untuk statistik (mis. 72 atau 63.2).
 String formatStatNilai(dynamic raw) {
@@ -379,7 +380,7 @@ class _TambahEditNilaiSheetState extends State<_TambahEditNilaiSheet> {
       text: ex?['keterangan']?.toString() ?? '',
     );
     _tanggal = DateTime.tryParse(ex?['tanggal']?.toString() ?? '') ??
-        _clampDate(DateTime.now());
+        _clampDate(AppClock.now());
   }
 
   DateTime _clampDate(DateTime dt) {
@@ -684,7 +685,7 @@ class _GuruInputPenilaianPageState extends ConsumerState<GuruInputPenilaianPage>
   @override
   void initState() {
     super.initState();
-    _tanggal = _clampDate(DateTime.now());
+    _tanggal = _clampDate(AppClock.now());
     _loadSiswa();
   }
 
@@ -1608,7 +1609,7 @@ class _EditSesiPageState extends ConsumerState<_EditSesiPage> {
   @override
   void initState() {
     super.initState();
-    _tanggal = DateTime.tryParse(widget.tanggalAsal) ?? DateTime.now();
+    _tanggal = DateTime.tryParse(widget.tanggalAsal) ?? AppClock.now();
     _loadDetail();
   }
 

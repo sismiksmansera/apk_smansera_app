@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_clock.dart';
 import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/profile_photo_widgets.dart';
 
@@ -115,8 +116,15 @@ class EcosystemHeroBanner extends StatelessWidget {
                       const Spacer(),
                       if (dateLabel.isNotEmpty)
                         _GlassTag(
-                          icon: Icons.calendar_today_rounded,
-                          text: dateLabel,
+                          icon: AppClock.isTesting
+                              ? Icons.science_rounded
+                              : Icons.calendar_today_rounded,
+                          text: AppClock.isTesting
+                              ? 'TEST • $dateLabel'
+                              : dateLabel,
+                          accent: AppClock.isTesting
+                              ? const Color(0xFFFBBF24)
+                              : null,
                         ),
                     ],
                   ),

@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/modern_widgets.dart';
 import '../../../core/widgets/offline_snapshot_banner.dart';
 import '../data/sismik_repository.dart';
+import '../../../core/utils/app_clock.dart';
 
 class KalenderPendidikanScreen extends ConsumerStatefulWidget {
   const KalenderPendidikanScreen({super.key, required this.isTeacher});
@@ -475,13 +476,13 @@ class _KalenderPendidikanScreenState
           final data = result.data;
           final periodik = safeJsonMap(data['periodik']);
           final periodikList = safeJsonMapList(data['periodik_list']);
-          final tahunAwal = safeJsonInt(data['tahun_awal'], DateTime.now().year);
+          final tahunAwal = safeJsonInt(data['tahun_awal'], AppClock.now().year);
           final tahunAkhir = safeJsonInt(data['tahun_akhir'], tahunAwal + 1);
           final sabtuAktif = data['sabtu_aktif'] == true;
           final isSiswa = data['is_siswa'] == true;
           final siswaRombel = safeJsonMap(data['siswa_rombel']);
           final todayStr = data['today']?.toString() ?? '';
-          final todayDt = DateTime.tryParse(todayStr) ?? DateTime.now();
+          final todayDt = DateTime.tryParse(todayStr) ?? AppClock.now();
 
           final months = _buildAcademicMonths(tahunAwal, tahunAkhir);
           if (!_initialMonthPicked && months.isNotEmpty) {
@@ -1149,7 +1150,7 @@ class _KalenderPendidikanScreenState
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () {
-          final dt = DateTime.tryParse(blk.startDateStr) ?? DateTime.now();
+          final dt = DateTime.tryParse(blk.startDateStr) ?? AppClock.now();
           _openDayInfoModal(
             dateStr: blk.startDateStr,
             date: dt,

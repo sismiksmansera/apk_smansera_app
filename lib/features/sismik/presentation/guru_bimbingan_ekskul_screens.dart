@@ -8,6 +8,7 @@ import 'guru_penilaian_modals.dart';
 import 'guru_piket_prestasi_talenta_screens.dart';
 import 'guru_tugas_tambahan_widgets.dart';
 import 'guru_wali_kelas_screens.dart';
+import '../../../core/utils/app_clock.dart';
 
 /// Halaman Daftar Siswa Bimbingan (Guru Wali).
 class SiswaBimbinganScreen extends ConsumerStatefulWidget {
@@ -380,7 +381,7 @@ class _CatatanGuruWaliScreenState extends ConsumerState<CatatanGuruWaliScreen> {
     final ibadahOpts = safeJsonStringList(_data['nilai_praktik_ibadah_options']);
 
     var tanggal = existing?['tanggal_pencatatan']?.toString() ??
-        DateFormat('yyyy-MM-dd').format(DateTime.now());
+        DateFormat('yyyy-MM-dd').format(AppClock.now());
     var jenis = existing?['jenis_bimbingan']?.toString() ??
         (jenisOpts.isNotEmpty ? jenisOpts.first : 'Bimbingan Akademik');
     var perkembangan = existing?['perkembangan']?.toString() ?? '';
@@ -415,7 +416,7 @@ class _CatatanGuruWaliScreenState extends ConsumerState<CatatanGuruWaliScreen> {
                 onTap: () async {
                   final picked = await showDatePicker(
                     context: ctx,
-                    initialDate: DateTime.tryParse(tanggal) ?? DateTime.now(),
+                    initialDate: DateTime.tryParse(tanggal) ?? AppClock.now(),
                     firstDate: DateTime(2020),
                     lastDate: DateTime(2035),
                   );

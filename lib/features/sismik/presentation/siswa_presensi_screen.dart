@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/modern_widgets.dart';
 import '../../../core/widgets/offline_snapshot_banner.dart';
 import '../data/sismik_repository.dart';
+import '../../../core/utils/app_clock.dart';
 
 class SiswaPresensiScreen extends ConsumerStatefulWidget {
   const SiswaPresensiScreen({super.key});
@@ -56,7 +57,7 @@ class _SiswaPresensiScreenState extends ConsumerState<SiswaPresensiScreen> {
   }) async {
     final first = DateTime.tryParse(minDate ?? '') ?? DateTime(2024, 1, 1);
     final last = DateTime.tryParse(maxDate ?? '') ?? DateTime(2030, 12, 31);
-    var init = DateTime.tryParse(current) ?? DateTime.now();
+    var init = DateTime.tryParse(current) ?? AppClock.now();
     if (init.isBefore(first)) init = first;
     if (init.isAfter(last)) init = last;
 

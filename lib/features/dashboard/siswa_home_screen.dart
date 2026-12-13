@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/sync/offline_repository.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_clock.dart';
 import '../../core/widgets/modern_widgets.dart';
 import '../../core/widgets/offline_snapshot_banner.dart';
 import '../auth/presentation/auth_controller.dart';
@@ -36,7 +37,7 @@ class _SiswaHomeScreenState extends ConsumerState<SiswaHomeScreen> {
   }
 
   String _greeting() {
-    final hour = DateTime.now().hour;
+    final hour = AppClock.now().hour;
     if (hour < 11) return 'Selamat Pagi';
     if (hour < 15) return 'Selamat Siang';
     if (hour < 18) return 'Selamat Sore';
@@ -56,6 +57,9 @@ class _SiswaHomeScreenState extends ConsumerState<SiswaHomeScreen> {
         builder: (context, snapshot) {
           final result = snapshot.data;
           final data = result?.data ?? const <String, dynamic>{};
+          if (data.isNotEmpty) {
+            AppClock.syncFromDashboard(data);
+          }
           final siswaInfo =
               (data['siswa'] as Map<String, dynamic>?) ?? const {};
           final rombel = siswaInfo['rombel']?.toString() ?? '-';

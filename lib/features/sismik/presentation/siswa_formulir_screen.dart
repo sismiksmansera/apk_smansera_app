@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/modern_widgets.dart';
 import '../../../core/widgets/offline_snapshot_banner.dart';
 import '../data/sismik_repository.dart';
+import '../../../core/utils/app_clock.dart';
 
 Color _parseThemeColor(String? hex, {Color fallback = AppTheme.indigo}) {
   if (hex == null || hex.trim().isEmpty) return fallback;
@@ -1357,7 +1358,7 @@ class _SiswaFormulirFillScreenState
       final val = _answers[key]?.toString() ?? '';
       return InkWell(
         onTap: () async {
-          final init = DateTime.tryParse(val) ?? DateTime.now();
+          final init = DateTime.tryParse(val) ?? AppClock.now();
           final picked = await showDatePicker(
             context: context,
             initialDate: init,

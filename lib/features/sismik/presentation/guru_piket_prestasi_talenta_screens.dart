@@ -6,6 +6,7 @@ import '../../../core/widgets/modern_widgets.dart';
 import '../data/sismik_repository.dart';
 import 'guru_penilaian_modals.dart';
 import 'guru_tugas_tambahan_widgets.dart';
+import '../../../core/utils/app_clock.dart';
 
 /// Halaman Catatan Piket KBM Harian.
 class CatatanPiketScreen extends ConsumerStatefulWidget {
@@ -563,7 +564,7 @@ class _PrestasiSourceScreenState extends ConsumerState<PrestasiSourceScreen> {
     var jenjang = existing?['jenjang']?.toString() ?? jenjangOpts.first;
     var tipe = existing?['tipe_peserta']?.toString() ?? 'Single';
     var tanggal = existing?['tanggal_pelaksanaan']?.toString() ??
-        DateFormat('yyyy-MM-dd').format(DateTime.now());
+        DateFormat('yyyy-MM-dd').format(AppClock.now());
     final selectedSiswa = <int>{};
     var saving = false;
 
@@ -655,7 +656,7 @@ class _PrestasiSourceScreenState extends ConsumerState<PrestasiSourceScreen> {
                 onTap: () async {
                   final picked = await showDatePicker(
                     context: ctx,
-                    initialDate: DateTime.tryParse(tanggal) ?? DateTime.now(),
+                    initialDate: DateTime.tryParse(tanggal) ?? AppClock.now(),
                     firstDate: DateTime(2020),
                     lastDate: DateTime(2035),
                   );

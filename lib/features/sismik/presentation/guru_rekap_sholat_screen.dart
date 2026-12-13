@@ -6,6 +6,7 @@ import '../../../core/widgets/modern_widgets.dart';
 import '../data/sismik_repository.dart';
 import 'guru_penilaian_modals.dart';
 import 'guru_tugas_tambahan_widgets.dart';
+import '../../../core/utils/app_clock.dart';
 
 class GuruRekapSholatScreen extends ConsumerStatefulWidget {
   const GuruRekapSholatScreen({super.key});
@@ -78,7 +79,7 @@ class _GuruRekapSholatScreenState extends ConsumerState<GuruRekapSholatScreen> {
   }
 
   void _applyQuickRange(String mode) {
-    final now = DateTime.now();
+    final now = AppClock.now();
     late DateTime start;
     var end = now;
     switch (mode) {
@@ -810,7 +811,7 @@ class _GuruRekapSholatScreenState extends ConsumerState<GuruRekapSholatScreen> {
       onTap: () async {
         final d = await showDatePicker(
           context: context,
-          initialDate: DateTime.tryParse(val) ?? DateTime.now(),
+          initialDate: DateTime.tryParse(val) ?? AppClock.now(),
           firstDate: DateTime(2024),
           lastDate: DateTime(2035),
         );

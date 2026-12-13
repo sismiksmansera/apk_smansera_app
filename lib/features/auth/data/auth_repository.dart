@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/token_storage.dart';
+import '../../../core/utils/app_clock.dart';
 import '../domain/auth_state.dart';
 
 class AuthRepository {
@@ -69,6 +70,7 @@ class AuthRepository {
       );
     }
     final periodik = data['periodik'] as Map<String, dynamic>?;
+    AppClock.syncFromPayload(data['effective_time']);
 
     await tokenStorage.saveToken(BackendService.sismik, sismikToken);
     await tokenStorage.saveUserProfile(user.toJson());
@@ -185,6 +187,7 @@ class AuthRepository {
           'sekolah_logo_url': sekolah['logo_url'],
       });
       final periodik = data['periodik'] as Map<String, dynamic>?;
+    AppClock.syncFromPayload(data['effective_time']);
       await tokenStorage.saveUserProfile(parsed.toJson());
       if (periodik != null) {
         await tokenStorage.savePeriodik(periodik);
@@ -238,5 +241,6 @@ class AuthRepository {
       await clients.pustaka.post('/auth/logout');
     } catch (_) {}
     await tokenStorage.clearAll();
+    AppClock.reset();
   }
 }

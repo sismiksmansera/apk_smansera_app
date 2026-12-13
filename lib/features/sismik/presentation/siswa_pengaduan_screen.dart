@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../core/sync/offline_repository.dart';
 import '../../../core/widgets/offline_snapshot_banner.dart';
 import '../data/sismik_repository.dart';
+import '../../../core/utils/app_clock.dart';
 
 class SiswaPengaduanScreen extends ConsumerStatefulWidget {
   const SiswaPengaduanScreen({super.key});
@@ -55,7 +56,7 @@ class _SiswaPengaduanScreenState extends ConsumerState<SiswaPengaduanScreen> {
       final res = await ref.read(sismikRepositoryProvider).submitPengaduan(
             kategori: _kategori,
             subyekTerlapor: _subyekCtrl.text.trim(),
-            tanggalKejadian: DateFormat('yyyy-MM-dd').format(DateTime.now()),
+            tanggalKejadian: DateFormat('yyyy-MM-dd').format(AppClock.now()),
             lokasiKejadian: _lokasiCtrl.text.trim(),
             deskripsi: _deskripsiCtrl.text.trim(),
           );

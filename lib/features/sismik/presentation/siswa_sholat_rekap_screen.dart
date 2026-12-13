@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/modern_widgets.dart';
 import '../../../core/widgets/offline_snapshot_banner.dart';
 import '../data/sismik_repository.dart';
+import '../../../core/utils/app_clock.dart';
 
 class SiswaSholatRekapScreen extends ConsumerStatefulWidget {
   const SiswaSholatRekapScreen({super.key});
@@ -39,7 +40,7 @@ class _SiswaSholatRekapScreenState
   }
 
   Future<void> _pickDate(bool isStart, String current) async {
-    final parsed = DateTime.tryParse(current) ?? DateTime.now();
+    final parsed = DateTime.tryParse(current) ?? AppClock.now();
     final picked = await showDatePicker(
       context: context,
       initialDate: parsed,

@@ -8,6 +8,7 @@ import '../data/sismik_repository.dart';
 import 'guru_bk_akademik_screens.dart';
 import 'guru_bk_widgets.dart';
 import 'guru_penilaian_modals.dart';
+import '../../../core/utils/app_clock.dart';
 
 // ==================== SISWA BIMBINGAN ====================
 
@@ -359,7 +360,7 @@ class _BkCatatanBimbinganScreenState
     final tindakCtrl = TextEditingController(
         text: (existing?['tindak_lanjut'] ?? '').toString());
     String tanggal = (existing?['tanggal'] ??
-            DateFormat('yyyy-MM-dd').format(DateTime.now()))
+            DateFormat('yyyy-MM-dd').format(AppClock.now()))
         .toString();
     String jenis = (existing?['jenis_bimbingan'] ?? 'Pribadi').toString();
     String status = (existing?['status'] ?? 'Dalam Proses').toString();
@@ -462,7 +463,7 @@ class _BkCatatanBimbinganScreenState
                 onTap: () async {
                   final dt = await showDatePicker(
                     context: ctx,
-                    initialDate: DateTime.tryParse(tanggal) ?? DateTime.now(),
+                    initialDate: DateTime.tryParse(tanggal) ?? AppClock.now(),
                     firstDate: DateTime(2020),
                     lastDate: DateTime(2035),
                   );
@@ -882,7 +883,7 @@ class _BkPanggilanOrtuScreenState extends ConsumerState<BkPanggilanOrtuScreen> {
     final tempatCtrl = TextEditingController(
         text: (existing?['tempat'] ?? 'Ruang BK').toString());
     String tanggal = (existing?['tanggal_panggilan'] ??
-            DateFormat('yyyy-MM-dd').format(DateTime.now()))
+            DateFormat('yyyy-MM-dd').format(AppClock.now()))
         .toString();
     String status = (existing?['status'] ?? 'Menunggu').toString();
 
@@ -957,7 +958,7 @@ class _BkPanggilanOrtuScreenState extends ConsumerState<BkPanggilanOrtuScreen> {
               onTap: () async {
                 final dt = await showDatePicker(
                   context: ctx,
-                  initialDate: DateTime.tryParse(tanggal) ?? DateTime.now(),
+                  initialDate: DateTime.tryParse(tanggal) ?? AppClock.now(),
                   firstDate: DateTime(2020),
                   lastDate: DateTime(2035),
                 );
@@ -1240,7 +1241,7 @@ class _BkPelanggaranScreenState extends ConsumerState<BkPelanggaranScreen> {
   Future<void> _openForm({Map<String, dynamic>? existing}) async {
     final isEdit = existing != null;
     String tanggal = (existing?['tanggal'] ??
-            DateFormat('yyyy-MM-dd').format(DateTime.now()))
+            DateFormat('yyyy-MM-dd').format(AppClock.now()))
         .toString();
     String jenis =
         (existing?['jenis_pelanggaran'] ?? 'Keterlambatan').toString();
@@ -1320,7 +1321,7 @@ class _BkPelanggaranScreenState extends ConsumerState<BkPelanggaranScreen> {
               onTap: () async {
                 final dt = await showDatePicker(
                   context: ctx,
-                  initialDate: DateTime.tryParse(tanggal) ?? DateTime.now(),
+                  initialDate: DateTime.tryParse(tanggal) ?? AppClock.now(),
                   firstDate: DateTime(2020),
                   lastDate: DateTime(2035),
                 );
@@ -1635,7 +1636,7 @@ class _BkJurnalScreenState extends ConsumerState<BkJurnalScreen> {
   Future<void> _openManualForm({Map<String, dynamic>? existing}) async {
     final isEdit = existing != null;
     String tanggal = (existing?['tanggal'] ??
-            DateFormat('yyyy-MM-dd').format(DateTime.now()))
+            DateFormat('yyyy-MM-dd').format(AppClock.now()))
         .toString();
     String jenisAktivitas = (existing?['jenis_aktivitas'] ?? 'Rapat/Koordinasi').toString();
     String tipeSubyek = (existing?['tipe_subyek'] ?? 'Lainnya').toString();
@@ -1660,7 +1661,7 @@ class _BkJurnalScreenState extends ConsumerState<BkJurnalScreen> {
               onTap: () async {
                 final dt = await showDatePicker(
                   context: ctx,
-                  initialDate: DateTime.tryParse(tanggal) ?? DateTime.now(),
+                  initialDate: DateTime.tryParse(tanggal) ?? AppClock.now(),
                   firstDate: DateTime(2020),
                   lastDate: DateTime(2035),
                 );

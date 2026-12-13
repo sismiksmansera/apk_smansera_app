@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/sync/offline_repository.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_clock.dart';
 import '../../core/widgets/modern_widgets.dart';
 import '../../core/widgets/offline_snapshot_banner.dart';
 import '../auth/presentation/auth_controller.dart';
@@ -39,7 +40,7 @@ class _GuruHomeScreenState extends ConsumerState<GuruHomeScreen> {
   }
 
   String _greeting() {
-    final hour = DateTime.now().hour;
+    final hour = AppClock.now().hour;
     if (hour < 11) return 'Selamat Pagi';
     if (hour < 15) return 'Selamat Siang';
     if (hour < 18) return 'Selamat Sore';
@@ -59,6 +60,9 @@ class _GuruHomeScreenState extends ConsumerState<GuruHomeScreen> {
         builder: (context, snapshot) {
           final result = snapshot.data;
           final data = result?.data ?? const <String, dynamic>{};
+          if (data.isNotEmpty) {
+            AppClock.syncFromDashboard(data);
+          }
           final hari = data['hari']?.toString() ?? '';
           final jadwalHariIni = (data['jadwal_hari_ini'] as List? ?? const [])
               .whereType<Map<String, dynamic>>()

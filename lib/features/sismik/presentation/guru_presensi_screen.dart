@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/modern_widgets.dart';
 import '../data/sismik_repository.dart';
 import 'guru_penilaian_modals.dart';
+import '../../../core/utils/app_clock.dart';
 
 class _StatusMeta {
   final String code;
@@ -154,7 +155,7 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
   List<Map<String, dynamic>> _periodes = [];
   Map<String, dynamic>? _periodik;
 
-  String _jadwalTanggalStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+  String _jadwalTanggalStr = DateFormat('yyyy-MM-dd').format(AppClock.now());
   Map<String, dynamic>? _jadwalHariData;
   bool _loadingJadwalHari = false;
 
@@ -180,7 +181,7 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
         maxServer.isNotEmpty) {
       return (minServer, maxServer);
     }
-    final now = DateTime.now();
+    final now = AppClock.now();
     if (now.month >= 7) {
       return ('${now.year}-07-01', '${now.year}-12-31');
     }
@@ -248,7 +249,7 @@ class _GuruPresensiScreenState extends ConsumerState<GuruPresensiScreen> {
     final range = _semesterDateRange();
     final minDt = DateTime.tryParse(range.$1) ?? DateTime(2024);
     final maxDt = DateTime.tryParse(range.$2) ?? DateTime(2030);
-    var initial = DateTime.tryParse(_jadwalTanggalStr) ?? DateTime.now();
+    var initial = DateTime.tryParse(_jadwalTanggalStr) ?? AppClock.now();
     if (initial.isBefore(minDt)) initial = minDt;
     if (initial.isAfter(maxDt)) initial = maxDt;
 
@@ -1706,7 +1707,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
   late String _activeMapel;
   late String _activeTipeRombel;
 
-  String _selectedDateStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+  String _selectedDateStr = DateFormat('yyyy-MM-dd').format(AppClock.now());
   List<String> _tanggalAktif = [];
   Set<String> _tanggalAktifSet = {};
   Map<String, Map<String, dynamic>> _tanggalAktifDetail = {};
@@ -1738,7 +1739,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
   }
 
   String _pickDefaultDate(List<String> activeDates) {
-    final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final todayStr = DateFormat('yyyy-MM-dd').format(AppClock.now());
     if (activeDates.isEmpty) return todayStr;
     if (activeDates.contains(todayStr)) return todayStr;
     String? latestPast;
@@ -1964,7 +1965,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
       await _pickCalendarDate();
       return;
     }
-    final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final todayStr = DateFormat('yyyy-MM-dd').format(AppClock.now());
     final ordered = _tanggalAktif.reversed.toList();
     final chosen = await showAuroraOptionPickerModal<String>(
       context: context,
@@ -2008,7 +2009,7 @@ class _BuatPresensiScreenState extends ConsumerState<_BuatPresensiScreen> {
   Future<void> _pickCalendarDate() async {
     final minDt = DateTime.tryParse(widget.minDate) ?? DateTime(2024);
     final maxDt = DateTime.tryParse(widget.maxDate) ?? DateTime(2030);
-    var initial = DateTime.tryParse(_selectedDateStr) ?? DateTime.now();
+    var initial = DateTime.tryParse(_selectedDateStr) ?? AppClock.now();
     if (initial.isBefore(minDt)) initial = minDt;
     if (initial.isAfter(maxDt)) initial = maxDt;
 

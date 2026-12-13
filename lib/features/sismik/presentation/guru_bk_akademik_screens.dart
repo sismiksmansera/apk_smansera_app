@@ -7,6 +7,7 @@ import '../../../core/widgets/modern_widgets.dart';
 import '../data/sismik_repository.dart';
 import 'guru_bk_widgets.dart';
 import 'guru_penilaian_modals.dart';
+import '../../../core/utils/app_clock.dart';
 
 // ==================== POTENSI KULIAH & VALIDASI GURU BK ====================
 
@@ -1284,7 +1285,7 @@ class _BkCekPresensiScreenState extends ConsumerState<BkCekPresensiScreen> {
                             final dt = await showDatePicker(
                               context: context,
                               initialDate:
-                                  DateTime.tryParse(_tanggal) ?? DateTime.now(),
+                                  DateTime.tryParse(_tanggal) ?? AppClock.now(),
                               firstDate: DateTime(2020),
                               lastDate: DateTime(2035),
                             );

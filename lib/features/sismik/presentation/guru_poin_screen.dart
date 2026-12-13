@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../data/sismik_repository.dart';
+import '../../../core/utils/app_clock.dart';
 
 class GuruPoinScreen extends ConsumerStatefulWidget {
   const GuruPoinScreen({super.key});
@@ -104,7 +105,7 @@ class _GuruPoinScreenState extends ConsumerState<GuruPoinScreen> {
       final res = await ref.read(sismikRepositoryProvider).submitPoinIndisipliner(
             siswaIds: [(_selectedSiswa!['id'] as num).toInt()],
             butirIds: _selectedButirIds.toList(),
-            tanggal: DateFormat('yyyy-MM-dd').format(DateTime.now()),
+            tanggal: DateFormat('yyyy-MM-dd').format(AppClock.now()),
             keterangan: _ketCtrl.text.trim(),
             endpointPrefix: _prefix,
           );
