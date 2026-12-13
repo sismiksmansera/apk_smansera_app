@@ -226,44 +226,6 @@ class _GuruHomeScreenState extends ConsumerState<GuruHomeScreen> {
                 ),
                 const SizedBox(height: 16),
               ],
-              EcosystemBentoShowcase(
-                onRefreshSso: () => ref
-                    .read(authControllerProvider.notifier)
-                    .refreshSsoBridges(),
-                primary: EcosystemPillarItem(
-                  code: 'AKADEMIK',
-                  title: 'SISMIK Guru',
-                  subtitle: 'Presensi kelas, penilaian proses, jadwal & RPP',
-                  ctaLabel: 'Buka',
-                  icon: Icons.school_rounded,
-                  gradient: AppTheme.sismikGradient,
-                  connected: auth.sismikConnected,
-                  onTap: () => widget.onNavigateTab(1),
-                ),
-                secondaries: [
-                  EcosystemPillarItem(
-                    code: 'ASESMEN',
-                    title: 'DELTA CBT',
-                    subtitle: 'Bank Soal & OMR',
-                    ctaLabel: 'Masuk',
-                    icon: Icons.quiz_rounded,
-                    gradient: AppTheme.deltaGradient,
-                    connected: auth.deltaConnected,
-                    onTap: () => widget.onNavigateTab(2),
-                  ),
-                  EcosystemPillarItem(
-                    code: 'LITERASI',
-                    title: 'Pustaka',
-                    subtitle: 'OPAC & E-Book',
-                    ctaLabel: 'Baca',
-                    icon: Icons.menu_book_rounded,
-                    gradient: AppTheme.pustakaGradient,
-                    connected: auth.pustakaConnected,
-                    onTap: () => widget.onNavigateTab(3),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
               const ModernSectionHeader(
                 title: 'Aksi Cepat Guru',
                 subtitle: 'Presensi, penilaian proses, poin & koreksi OMR',

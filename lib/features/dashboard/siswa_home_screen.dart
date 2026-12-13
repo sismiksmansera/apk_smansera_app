@@ -117,44 +117,6 @@ class _SiswaHomeScreenState extends ConsumerState<SiswaHomeScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              EcosystemBentoShowcase(
-                onRefreshSso: () => ref
-                    .read(authControllerProvider.notifier)
-                    .refreshSsoBridges(),
-                primary: EcosystemPillarItem(
-                  code: 'AKADEMIK',
-                  title: 'SISMIK Siswa',
-                  subtitle: 'Jadwal KBM, Nilai, Rapor, TKA & Layanan',
-                  ctaLabel: 'Buka',
-                  icon: Icons.school_rounded,
-                  gradient: AppTheme.sismikGradient,
-                  connected: auth.sismikConnected,
-                  onTap: () => widget.onNavigateTab(1),
-                ),
-                secondaries: [
-                  EcosystemPillarItem(
-                    code: 'ASESMEN',
-                    title: 'DELTA CBT',
-                    subtitle: 'Sesi Ujian & Nilai',
-                    ctaLabel: 'Masuk',
-                    icon: Icons.quiz_rounded,
-                    gradient: AppTheme.deltaGradient,
-                    connected: auth.deltaConnected,
-                    onTap: () => widget.onNavigateTab(2),
-                  ),
-                  EcosystemPillarItem(
-                    code: 'LITERASI',
-                    title: 'Pustaka',
-                    subtitle: 'OPAC & E-Book',
-                    ctaLabel: 'Baca',
-                    icon: Icons.menu_book_rounded,
-                    gradient: AppTheme.pustakaGradient,
-                    connected: auth.pustakaConnected,
-                    onTap: () => widget.onNavigateTab(3),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
               const ModernSectionHeader(
                 title: 'Aksi Cepat Siswa',
                 subtitle: 'Akses instan layanan akademik & ujian harian',

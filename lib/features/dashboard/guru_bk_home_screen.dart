@@ -134,34 +134,6 @@ class _GuruBkHomeScreenState extends ConsumerState<GuruBkHomeScreen> {
               ],
             ),
           const SizedBox(height: 16),
-          EcosystemBentoShowcase(
-            onRefreshSso: () => ref
-                .read(authControllerProvider.notifier)
-                .refreshSsoBridges(),
-            primary: EcosystemPillarItem(
-              code: 'KONSELING',
-              title: 'SISMIK Guru BK',
-              subtitle: 'Bimbingan, Panggilan Ortu & Pengaduan',
-              ctaLabel: 'Buka',
-              icon: Icons.support_agent_rounded,
-              gradient: AppTheme.sismikGradient,
-              connected: auth.sismikConnected,
-              onTap: () => widget.onNavigateTab(1),
-            ),
-            secondaries: [
-              EcosystemPillarItem(
-                code: 'LITERASI',
-                title: 'Pustaka Digital',
-                subtitle: 'OPAC, E-Book & PDF',
-                ctaLabel: 'Baca',
-                icon: Icons.menu_book_rounded,
-                gradient: AppTheme.pustakaGradient,
-                connected: auth.pustakaConnected,
-                onTap: () => widget.onNavigateTab(2),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
           if (_loading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 28),
