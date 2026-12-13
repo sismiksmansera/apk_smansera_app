@@ -42,6 +42,7 @@ class _DeltaSessionEditorScreenState
   Set<int> _teacherBanksoalSubjectIds = {};
   List<Map<String, dynamic>> _exams = [];
   List<Map<String, dynamic>> _allStudents = [];
+  Map<String, List<Map<String, dynamic>>> _studentsByRombel = {};
   List<String> _rombelNames = [];
   List<String> _allRombelNames = [];
 
@@ -92,7 +93,18 @@ class _DeltaSessionEditorScreenState
               .toSet()
           : <int>{};
       final exams = safeJsonMapList(cd['exams']);
-      final students = safeJsonMapList(cd['students']);
+      final Map<String, List<Map<String, dynamic>>> sByRombel = {};
+      final rawSbr = cd['studentsByRombel'];
+      if (rawSbr is Map) {
+        rawSbr.forEach((k, v) {
+          final key = k.toString();
+          sByRombel[key] = safeJsonMapList(v);
+        });
+      }
+      var students = safeJsonMapList(cd['students']);
+      if (students.isEmpty && sByRombel.isNotEmpty) {
+        students = sByRombel.values.expand((e) => e).toList();
+      }
       final rombels = safeJsonStringList(cd['rombelNames']);
       final allRombels = safeJsonStringList(cd['allRombelNames']);
 
@@ -180,8 +192,15 @@ class _DeltaSessionEditorScreenState
         }
         final selStudents = safeJsonMapList(s['students']);
         for (final st in selStudents) {
-          final sid = safeJsonInt(st['student_id'] ?? st['id']);
-          if (sid > 0) _selectedStudents.add(sid);
+          final gid = st['guest_participant_id'] != null
+              ? safeJsonInt(st['guest_participant_id'])
+              : 0;
+          final sid = gid > 0
+              ? -gid
+              : (st['student_id'] ?? st['id']) is int
+                  ? ((st['student_id'] ?? st['id']) as int)
+                  : (int.tryParse((st['student_id'] ?? st['id'] ?? '').toString()) ?? 0);
+          if (sid != 0) _selectedStudents.add(sid);
         }
       }
 
@@ -204,6 +223,7 @@ class _DeltaSessionEditorScreenState
           }
           _exams = exams;
           _allStudents = students;
+          _studentsByRombel = sByRombel;
           _rombelNames = rombels;
           _allRombelNames = allRombels.isNotEmpty ? allRombels : rombels;
           _loading = false;
@@ -908,12 +928,54 @@ class _DeltaSessionEditorScreenState
     );
   }
 
+  int _studentIdOf(Map<String, dynamic> st) {
+    final raw = st['id'];
+    if (raw is int) return raw;
+    return int.tryParse((raw ?? '').toString()) ?? 0;
+  }
+
+  List<Map<String, dynamic>> _studentsOfRombel(String rombel) {
+    final direct = _studentsByRombel[rombel];
+    if (direct != null) return direct;
+    return _allStudents
+        .where((st) => (st['kelas'] ?? '').toString() == rombel)
+        .toList();
+  }
+
   Future<void> _openGroupModal({int? editIndex}) async {
     final existing = editIndex != null ? _questionGroups[editIndex] : null;
     final nameCtrl = TextEditingController(
       text: existing?.name ?? 'Kelompok ${_questionGroups.length + 1}',
     );
     final Set<String> pickedRombels = {...?existing?.rombels};
+    final Set<int> pickedStudentIds = {};
+    final Set<String> expandedRombels = {};
+
+    List<int> studentIdsOf(String rombel) => _studentsOfRombel(rombel)
+        .map(_studentIdOf)
+        .where((id) => id != 0)
+        .toList();
+
+    for (final r in pickedRombels) {
+      final rIds = studentIdsOf(r);
+      final existingInR = rIds.where(_selectedStudents.contains).toList();
+      if (existingInR.isNotEmpty) {
+        pickedStudentIds.addAll(existingInR);
+      } else {
+        pickedStudentIds.addAll(rIds);
+      }
+    }
+
+    void selectAllInRombel(String r) {
+      pickedRombels.add(r);
+      pickedStudentIds.addAll(studentIdsOf(r));
+    }
+
+    void clearRombel(String r) {
+      pickedRombels.remove(r);
+      pickedStudentIds.removeAll(studentIdsOf(r));
+    }
+
     final List<_QgCatDraft> pickedCats = existing != null
         ? existing.categories
             .map((c) => _QgCatDraft(
@@ -935,7 +997,7 @@ class _DeltaSessionEditorScreenState
     await showBkFormModal<void>(
       context: context,
       title: existing != null ? 'Edit Kelompok Soal' : 'Tambah Kelompok Soal',
-      subtitle: 'Pilih kategori soal (Semua / Sebagian) & rombel peserta',
+      subtitle: 'Pilih kategori soal, rombel & siswa peserta',
       child: StatefulBuilder(
         builder: (ctx, setModal) {
           final baseRombels = showAllRombels ? _allRombelNames : _rombelNames;
@@ -1131,9 +1193,13 @@ class _DeltaSessionEditorScreenState
                             onTap: () {
                               setModal(() {
                                 if (allPicked) {
-                                  pickedRombels.removeAll(rList);
+                                  for (final r in rList) {
+                                    clearRombel(r);
+                                  }
                                 } else {
-                                  pickedRombels.addAll(rList);
+                                  for (final r in rList) {
+                                    selectAllInRombel(r);
+                                  }
                                 }
                               });
                             },
@@ -1148,27 +1214,189 @@ class _DeltaSessionEditorScreenState
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: rList.map((r) {
-                          final sel = pickedRombels.contains(r);
-                          return FilterChip(
-                            selected: sel,
-                            label: Text(r, style: const TextStyle(fontSize: 11.5)),
-                            onSelected: (v) {
-                              setModal(() {
-                                if (v) {
-                                  pickedRombels.add(r);
-                                } else {
-                                  pickedRombels.remove(r);
-                                }
-                              });
-                            },
-                          );
-                        }).toList(),
-                      ),
+                      const SizedBox(height: 8),
+                      ...rList.map((r) {
+                        final rStudents = _studentsOfRombel(r);
+                        final rIds = rStudents
+                            .map(_studentIdOf)
+                            .where((id) => id != 0)
+                            .toList();
+                        final pickedInR =
+                            rIds.where(pickedStudentIds.contains).length;
+                        final sel = pickedRombels.contains(r);
+                        final isExpanded = expandedRombels.contains(r);
+                        final bool? triState = !sel
+                            ? false
+                            : (rIds.isEmpty || pickedInR == rIds.length)
+                                ? true
+                                : (pickedInR > 0 ? null : false);
+
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(
+                              color: sel
+                                  ? AppTheme.indigo.withValues(alpha: 0.4)
+                                  : AppTheme.cardBorder,
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              InkWell(
+                                borderRadius: BorderRadius.circular(11),
+                                onTap: () => setModal(() {
+                                  if (isExpanded) {
+                                    expandedRombels.remove(r);
+                                  } else {
+                                    expandedRombels.add(r);
+                                  }
+                                }),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 6),
+                                  child: Row(
+                                    children: [
+                                      Checkbox(
+                                        tristate: true,
+                                        value: triState,
+                                        visualDensity: VisualDensity.compact,
+                                        onChanged: (_) => setModal(() {
+                                          if (triState == true) {
+                                            clearRombel(r);
+                                          } else {
+                                            selectAllInRombel(r);
+                                          }
+                                        }),
+                                      ),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              r,
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 12.5,
+                                                color: sel
+                                                    ? AppTheme.indigo
+                                                    : AppTheme.ink,
+                                              ),
+                                            ),
+                                            Text(
+                                              rIds.isEmpty
+                                                  ? (sel
+                                                      ? 'Rombel terpilih'
+                                                      : 'Tidak ada data siswa')
+                                                  : '$pickedInR/${rIds.length} siswa dipilih',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                color: sel
+                                                    ? AppTheme.indigo
+                                                    : AppTheme.muted,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Icon(
+                                        isExpanded
+                                            ? Icons.keyboard_arrow_up_rounded
+                                            : Icons.keyboard_arrow_down_rounded,
+                                        color: AppTheme.muted,
+                                        size: 20,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              if (isExpanded && rStudents.isNotEmpty) ...[
+                                const Divider(height: 1),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
+                                  child: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        'Daftar Siswa $r',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppTheme.muted,
+                                        ),
+                                      ),
+                                      InkWell(
+                                        onTap: () => setModal(() {
+                                          if (pickedInR == rIds.length) {
+                                            clearRombel(r);
+                                          } else {
+                                            selectAllInRombel(r);
+                                          }
+                                        }),
+                                        child: Text(
+                                          pickedInR == rIds.length
+                                              ? 'Batal semua'
+                                              : 'Pilih semua',
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppTheme.indigo,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                ...rStudents.map((st) {
+                                  final sid = _studentIdOf(st);
+                                  final stChecked =
+                                      pickedStudentIds.contains(sid);
+                                  return CheckboxListTile(
+                                    dense: true,
+                                    visualDensity: VisualDensity.compact,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 10),
+                                    value: stChecked,
+                                    title: Text(
+                                      (st['nama'] ?? '-').toString(),
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                    subtitle: (st['nisn'] ?? '')
+                                            .toString()
+                                            .isNotEmpty
+                                        ? Text(
+                                            (st['nisn'] ?? '').toString(),
+                                            style: const TextStyle(
+                                                fontSize: 10.5,
+                                                color: AppTheme.muted),
+                                          )
+                                        : null,
+                                    onChanged: (v) {
+                                      setModal(() {
+                                        if (v == true) {
+                                          pickedStudentIds.add(sid);
+                                          pickedRombels.add(r);
+                                        } else {
+                                          pickedStudentIds.remove(sid);
+                                          final anyLeft = rIds.any(
+                                              pickedStudentIds.contains);
+                                          if (!anyLeft) {
+                                            pickedRombels.remove(r);
+                                          }
+                                        }
+                                      });
+                                    },
+                                  );
+                                }),
+                              ],
+                            ],
+                          ),
+                        );
+                      }),
                     ],
                   ),
                 );
@@ -1189,6 +1417,17 @@ class _DeltaSessionEditorScreenState
                     return;
                   }
                   setState(() {
+                    if (existing != null) {
+                      for (final oldR in existing.rombels) {
+                        _selectedStudents.removeAll(studentIdsOf(oldR));
+                      }
+                    }
+                    for (final r in pickedRombels) {
+                      final rIds = studentIdsOf(r).toSet();
+                      _selectedStudents.removeAll(rIds);
+                      _selectedStudents
+                          .addAll(pickedStudentIds.where(rIds.contains));
+                    }
                     final draft = _QgDraft(
                       name: nameCtrl.text.trim(),
                       rombels: pickedRombels.toList()..sort(),
@@ -1554,8 +1793,15 @@ class _DeltaSessionEditorScreenState
                                           Icons.delete_outline_rounded,
                                           size: 18,
                                           color: Color(0xFFDC2626)),
-                                      onPressed: () => setState(
-                                          () => _questionGroups.removeAt(i)),
+                                      onPressed: () => setState(() {
+                                        for (final r in g.rombels) {
+                                          for (final st in _studentsOfRombel(r)) {
+                                            _selectedStudents
+                                                .remove(_studentIdOf(st));
+                                          }
+                                        }
+                                        _questionGroups.removeAt(i);
+                                      }),
                                     ),
                                   ],
                                 ),
@@ -1609,26 +1855,36 @@ class _DeltaSessionEditorScreenState
                                 Wrap(
                                   spacing: 5,
                                   runSpacing: 5,
-                                  children: g.rombels
-                                      .map((r) => Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 8, vertical: 3),
-                                            decoration: BoxDecoration(
-                                              color: AppTheme.secondary
-                                                  .withValues(alpha: 0.10),
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
-                                            ),
-                                            child: Text(
-                                              r,
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w700,
-                                                color: AppTheme.secondary,
-                                              ),
-                                            ),
-                                          ))
-                                      .toList(),
+                                  children: g.rombels.map((r) {
+                                    final rStudents = _studentsOfRombel(r);
+                                    final pickedCount = rStudents
+                                        .where((st) => _selectedStudents
+                                            .contains(_studentIdOf(st)))
+                                        .length;
+                                    final label = rStudents.isEmpty
+                                        ? r
+                                        : (_selectedStudents.isEmpty ||
+                                                pickedCount == rStudents.length)
+                                            ? '$r (${rStudents.length})'
+                                            : '$r ($pickedCount/${rStudents.length})';
+                                    return Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: AppTheme.secondary
+                                            .withValues(alpha: 0.10),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        label,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppTheme.secondary,
+                                        ),
+                                      ),
+                                    );
+                                  }).toList(),
                                 ),
                               ],
                             ),
