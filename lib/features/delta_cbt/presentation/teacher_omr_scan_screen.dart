@@ -67,6 +67,7 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
   bool _loadingRiwayat = false;
   List<Map<String, dynamic>> _riwayat = [];
   final _riwayatSearchCtrl = TextEditingController();
+  final Set<String> _expandedDocs = {};
 
   @override
   void initState() {
@@ -353,13 +354,129 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
     }
   }
 
-  Future<void> _openEditResultModal(int idx) async {
-    final row = Map<String, dynamic>.from(_results[idx]);
+  Future<void> _submitSpecificRows(
+    List<Map<String, dynamic>> rows, {
+    required bool kirimSismik,
+    String modeKonflik = 'timpa',
+  }) async {
+    final validRows = rows.where(_isRowValid).toList();
+    if (validRows.isEmpty) {
+      _snack('Belum ada lembar valid yang siap dikirim.', ok: false);
+      return;
+    }
+    setState(() => _submitting = true);
+    try {
+      final payload = validRows.map((r) {
+        final ans = r['jawaban'] is List ? r['jawaban'] as List : const [];
+        if (_varian == 'qr') {
+          return <String, dynamic>{
+            'kodeLembar': (r['kodeLembar'] ?? '').toString(),
+            'jawaban': ans,
+          };
+        }
+        final lid = safeJsonInt(r['logId'] ?? r['id']);
+        return <String, dynamic>{
+          if (lid > 0) 'logId': lid,
+          'nisn': (r['nisn'] ?? '').toString(),
+          'kodeSoal': (r['kodeSoal'] ?? r['kode_soal'] ?? '').toString(),
+          'jawaban': ans,
+        };
+      }).toList();
+
+      final res = await ref.read(deltaRepositoryProvider).submitOmrResults(
+            varian: _varian,
+            hasil: payload,
+            kirimSismik: kirimSismik,
+            modeKonflik: modeKonflik,
+          );
+      if (!mounted) return;
+      final saved = safeJsonMapList(res['data']);
+      final skipped = safeJsonInt(res['dilewati']);
+      setState(() => _submitting = false);
+      _snack(
+        'Berhasil mengirim ${saved.length} lembar ke ${kirimSismik ? 'DELTA & SISMIK' : 'DELTA'}${skipped > 0 ? ' ($skipped dilewati)' : ''}',
+      );
+      if (_varian == 'umum') _loadRiwayat();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _submitting = false);
+        _snack('Gagal mengirim: $e', ok: false);
+      }
+    }
+  }
+
+  Future<void> _promptAndSendRows(List<Map<String, dynamic>> rows) async {
+    bool sendSismik = _kirimSismik;
+    String conflict = _modeKonflik;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: Text('Kirim ${rows.where(_isRowValid).length} Lembar'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: conflict,
+                isDense: true,
+                decoration:
+                    const InputDecoration(labelText: 'Jika Nilai Sudah Ada'),
+                items: const [
+                  DropdownMenuItem(
+                      value: 'timpa', child: Text('Timpa Nilai Lama')),
+                  DropdownMenuItem(
+                      value: 'lewati', child: Text('Lewati yang Sudah Ada')),
+                  DropdownMenuItem(
+                      value: 'percobaan',
+                      child: Text('Simpan Percobaan Baru')),
+                ],
+                onChanged: (v) {
+                  if (v != null) setDlg(() => conflict = v);
+                },
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Sekaligus Kirim ke SISMIK',
+                    style: TextStyle(fontSize: 12.5)),
+                value: sendSismik,
+                onChanged: (v) => setDlg(() => sendSismik = v),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: const Text('Batal')),
+            FilledButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: Text(sendSismik
+                    ? 'Kirim ke DELTA & SISMIK'
+                    : 'Simpan ke DELTA')),
+          ],
+        ),
+      ),
+    );
+    if (ok == true) {
+      await _submitSpecificRows(rows,
+          kirimSismik: sendSismik, modeKonflik: conflict);
+    }
+  }
+
+  Future<void> _openEditResultModal({
+    int? resultIndex,
+    Map<String, dynamic>? riwayatLog,
+  }) async {
+    final row = Map<String, dynamic>.from(
+      resultIndex != null ? _results[resultIndex] : riwayatLog!,
+    );
     final nisnCtrl =
         TextEditingController(text: (row['nisn'] ?? '').toString());
-    final kodeCtrl =
-        TextEditingController(text: (row['kodeSoal'] ?? '').toString());
-    final ans = List<String?>.from(
+    final kodeCtrl = TextEditingController(
+        text: (row['kodeSoal'] ?? row['kode_soal'] ?? '').toString());
+    var ans = List<String?>.from(
       (row['jawaban'] is List ? row['jawaban'] as List : const [])
           .map((e) => e?.toString()),
     );
@@ -384,8 +501,14 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
                     nisn: nisnCtrl.text.trim(),
                     kodeSoal: kodeCtrl.text.trim(),
                   );
+              final jml = res['jumlahSoal'] != null
+                  ? safeJsonInt(res['jumlahSoal'])
+                  : 0;
               setModal(() {
                 cekRes = res;
+                if (jml > 0 && jml < ans.length) {
+                  ans = ans.sublist(0, jml);
+                }
                 checking = false;
               });
             } catch (_) {
@@ -505,12 +628,13 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
                 onPressed: () async {
                   final nisn = nisnCtrl.text.trim();
                   final kode = kodeCtrl.text.trim();
-                  if (row['logId'] != null && _varian == 'umum') {
+                  final lid = safeJsonInt(row['logId'] ?? row['id']);
+                  if (lid > 0 && _varian == 'umum') {
                     try {
                       await ref
                           .read(deltaRepositoryProvider)
                           .updateOmrUmumDraft(
-                            safeJsonInt(row['logId']),
+                            lid,
                             {
                               'nisn': nisn,
                               'kodeSoal': kode,
@@ -520,14 +644,25 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
                           );
                     } catch (_) {}
                   }
-                  setState(() {
-                    row['nisn'] = nisn;
-                    row['kodeSoal'] = kode;
-                    row['jawaban'] = ans;
-                    if (cekRes?['siswa'] != null) row['siswa'] = cekRes!['siswa'];
-                    if (cekRes?['sesi'] != null) row['sesi'] = cekRes!['sesi'];
-                    _results[idx] = row;
-                  });
+                  if (resultIndex != null) {
+                    setState(() {
+                      row['nisn'] = nisn;
+                      row['kodeSoal'] = kode;
+                      row['jawaban'] = ans;
+                      if (cekRes?['siswa'] != null) {
+                        row['siswa'] = cekRes!['siswa'];
+                      }
+                      if (cekRes?['sesi'] != null) {
+                        row['sesi'] = cekRes!['sesi'];
+                      }
+                      if (cekRes?['jumlahSoal'] != null) {
+                        row['jumlahSoal'] = cekRes!['jumlahSoal'];
+                      }
+                      _results[resultIndex] = row;
+                    });
+                  } else {
+                    _loadRiwayat();
+                  }
                   if (ctx.mounted) Navigator.of(ctx).pop();
                 },
               ),
@@ -873,7 +1008,8 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
                         IconButton(
                           visualDensity: VisualDensity.compact,
                           icon: const Icon(Icons.edit_outlined, size: 18),
-                          onPressed: () => _openEditResultModal(idx),
+                          onPressed: () =>
+                              _openEditResultModal(resultIndex: idx),
                         ),
                       IconButton(
                         visualDensity: VisualDensity.compact,
@@ -955,11 +1091,23 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
                   ],
                   if (warnings.isNotEmpty) ...[
                     const SizedBox(height: 6),
-                    ...warnings.map((w) => Text(
+                    ...warnings.take(3).map((w) => Text(
                           '• $w',
                           style: const TextStyle(
                               fontSize: 11, color: AppTheme.accentAmber),
                         )),
+                    if (warnings.length > 3)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          '+${warnings.length - 3} peringatan lainnya (ketuk ikon pensil untuk koreksi)',
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontStyle: FontStyle.italic,
+                            color: AppTheme.muted,
+                          ),
+                        ),
+                      ),
                   ],
                 ],
               ),
@@ -971,6 +1119,25 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
   }
 
   Widget _buildRiwayatTab() {
+    // Kelompokkan berdasarkan nama dokumen (sumberFile)
+    final Map<String, List<Map<String, dynamic>>> grouped = {};
+    for (final log in _riwayat) {
+      final rawName =
+          (log['sumberFile'] ?? log['sumber_file'] ?? '').toString().trim();
+      final docKey = rawName.isEmpty ? 'Scan Kamera / Tanpa Dokumen' : rawName;
+      grouped.putIfAbsent(docKey, () => []).add(log);
+    }
+    // Urutkan setiap dokumen berdasarkan nomor halaman secara ascending
+    for (final list in grouped.values) {
+      list.sort((a, b) {
+        final ha = safeJsonInt(a['halaman']);
+        final hb = safeJsonInt(b['halaman']);
+        if (ha != hb) return ha.compareTo(hb);
+        return safeJsonInt(a['id']).compareTo(safeJsonInt(b['id']));
+      });
+    }
+    final docEntries = grouped.entries.toList();
+
     return Column(
       children: [
         Padding(
@@ -1029,153 +1196,165 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
         Expanded(
           child: _loadingRiwayat
               ? const Center(child: CircularProgressIndicator())
-              : _riwayat.isEmpty
+              : docEntries.isEmpty
                   ? const Center(
                       child: EmptyModernState(
                         icon: Icons.history_rounded,
                         title: 'Belum ada riwayat scan',
-                        subtitle: 'Hasil pembacaan LJK Anda akan tercatat di sini.',
+                        subtitle:
+                            'Hasil pembacaan LJK Anda akan tercatat di sini.',
                       ),
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-                      itemCount: _riwayat.length,
-                      itemBuilder: (_, i) {
-                        final log = _riwayat[i];
-                        final siswa = safeJsonMap(log['siswa']);
-                        final sesi = safeJsonMap(log['sesi']);
-                        final namaSiswa =
-                            (siswa['nama'] ?? log['nama_siswa'] ?? '')
-                                .toString()
-                                .trim();
-                        final kelasSiswa =
-                            (siswa['kelas'] ?? log['kelas_siswa'] ?? '-')
-                                .toString();
-                        final nisn = (log['nisn'] ?? '-').toString();
-                        final kodeSoal =
-                            (log['kodeSoal'] ?? log['kode_soal'] ?? '-')
-                                .toString();
-                        final namaSesi =
-                            (sesi['nama_sesi'] ?? log['mapel'] ?? '-')
-                                .toString();
-                        final sumberFile =
-                            (log['sumberFile'] ?? log['sumber_file'] ?? '')
-                                .toString();
-                        final halaman = log['halaman'];
-                        final totalHal = log['totalHalaman'];
-                        final statusKirim =
-                            (log['statusKirim'] ?? 'belum').toString();
-                        final skor = log['skor'];
-                        final ans = log['jawaban'] is List
-                            ? log['jawaban'] as List
-                            : const [];
-                        final filled = ans
-                            .where((e) =>
-                                e != null && e.toString().trim().isNotEmpty)
+                      itemCount: docEntries.length,
+                      itemBuilder: (_, di) {
+                        final entry = docEntries[di];
+                        final docName = entry.key;
+                        final items = entry.value;
+                        final isPdf = docName.toLowerCase().endsWith('.pdf');
+                        final isOpen = _expandedDocs.contains(docName);
+
+                        final belumRows = items
+                            .where((x) =>
+                                (x['statusKirim'] ?? 'belum').toString() ==
+                                'belum')
+                            .toList();
+                        final validBelumRows =
+                            belumRows.where(_isRowValid).toList();
+                        final deltaCount = items
+                            .where((x) => x['statusKirim'] == 'delta')
+                            .length;
+                        final sismikCount = items
+                            .where((x) => x['statusKirim'] == 'sismik')
                             .length;
 
-                        Color stColor = AppTheme.accentAmber;
-                        String stLabel = 'Belum Disimpan';
-                        if (statusKirim == 'sismik') {
-                          stColor = AppTheme.emerald;
-                          stLabel = 'Terkirim SISMIK';
-                        } else if (statusKirim == 'delta') {
-                          stColor = AppTheme.indigo;
-                          stLabel = 'Tersimpan DELTA';
-                        } else if (statusKirim == 'gagal_sismik') {
-                          stColor = const Color(0xFFDC2626);
-                          stLabel = 'Gagal SISMIK';
-                        }
-
                         return Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.all(12),
+                          margin: const EdgeInsets.only(bottom: 10),
                           decoration: BoxDecoration(
                             color: Colors.white,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: AppTheme.cardBorder),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: isOpen
+                                  ? AppTheme.indigo.withValues(alpha: 0.4)
+                                  : AppTheme.cardBorder,
+                            ),
+                            boxShadow: AppTheme.softShadow(),
                           ),
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: stColor.withValues(alpha: 0.14),
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      stLabel,
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w800,
-                                        color: stColor,
+                              InkWell(
+                                borderRadius: BorderRadius.circular(16),
+                                onTap: () => setState(() {
+                                  if (isOpen) {
+                                    _expandedDocs.remove(docName);
+                                  } else {
+                                    _expandedDocs.add(docName);
+                                  }
+                                }),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            isPdf
+                                                ? Icons.picture_as_pdf_rounded
+                                                : Icons.image_rounded,
+                                            color: isPdf
+                                                ? const Color(0xFFDC2626)
+                                                : AppTheme.indigo,
+                                            size: 20,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              docName,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 13,
+                                                color: AppTheme.ink,
+                                              ),
+                                            ),
+                                          ),
+                                          Icon(
+                                            isOpen
+                                                ? Icons.keyboard_arrow_up_rounded
+                                                : Icons
+                                                    .keyboard_arrow_down_rounded,
+                                            color: AppTheme.muted,
+                                          ),
+                                        ],
                                       ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  if (skor != null)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 7, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: AppTheme.emerald
-                                            .withValues(alpha: 0.10),
-                                        borderRadius: BorderRadius.circular(6),
+                                      const SizedBox(height: 6),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        children: [
+                                          _miniBadge('${items.length} Lembar',
+                                              AppTheme.muted),
+                                          if (belumRows.isNotEmpty)
+                                            _miniBadge(
+                                                '${belumRows.length} Belum',
+                                                AppTheme.accentAmber),
+                                          if (deltaCount > 0)
+                                            _miniBadge('$deltaCount DELTA',
+                                                AppTheme.indigo),
+                                          if (sismikCount > 0)
+                                            _miniBadge('$sismikCount SISMIK',
+                                                AppTheme.emerald),
+                                          if (validBelumRows.isNotEmpty)
+                                            InkWell(
+                                              onTap: _submitting
+                                                  ? null
+                                                  : () => _promptAndSendRows(
+                                                      validBelumRows),
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 3),
+                                                decoration: BoxDecoration(
+                                                  color: AppTheme.indigo,
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                          999),
+                                                ),
+                                                child: Text(
+                                                  'Kirim (${validBelumRows.length})',
+                                                  style: const TextStyle(
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: Colors.white,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
                                       ),
-                                      child: Text(
-                                        'Skor: $skor',
-                                        style: const TextStyle(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: AppTheme.emerald,
-                                        ),
-                                      ),
-                                    ),
-                                  const Spacer(),
-                                  IconButton(
-                                    visualDensity: VisualDensity.compact,
-                                    icon: const Icon(
-                                        Icons.delete_outline_rounded,
-                                        size: 18,
-                                        color: Color(0xFFDC2626)),
-                                    onPressed: () async {
-                                      final lid = safeJsonInt(log['id']);
-                                      if (lid > 0) {
-                                        await ref
-                                            .read(deltaRepositoryProvider)
-                                            .deleteOmrUmumLog(lid);
-                                        _loadRiwayat();
-                                      }
-                                    },
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                namaSiswa.isNotEmpty
-                                    ? '$namaSiswa ($kelasSiswa)'
-                                    : 'NISN: $nisn',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w800, fontSize: 13),
-                              ),
-                              Text(
-                                'NISN: $nisn • Kode: $kodeSoal • $namaSesi • $filled/${ans.length} terjawab',
-                                style: const TextStyle(
-                                    fontSize: 11.5, color: AppTheme.muted),
-                              ),
-                              if (sumberFile.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 2),
-                                  child: Text(
-                                    '$sumberFile${halaman != null ? ' (Hal. $halaman${totalHal != null ? '/$totalHal' : ''})' : ''}',
-                                    style: const TextStyle(
-                                        fontSize: 10.5, color: AppTheme.indigo),
+                                    ],
                                   ),
                                 ),
+                              ),
+                              if (isOpen) ...[
+                                const Divider(height: 1),
+                                Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                                  child: Column(
+                                    children: items.map((log) {
+                                      return _buildRiwayatItemCard(log);
+                                    }).toList(),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         );
@@ -1183,6 +1362,172 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
                     ),
         ),
       ],
+    );
+  }
+
+  Widget _miniBadge(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRiwayatItemCard(Map<String, dynamic> log) {
+    final siswa = safeJsonMap(log['siswa']);
+    final sesi = safeJsonMap(log['sesi']);
+    final namaSiswa =
+        (siswa['nama'] ?? log['nama_siswa'] ?? '').toString().trim();
+    final kelasSiswa =
+        (siswa['kelas'] ?? log['kelas_siswa'] ?? '-').toString();
+    final nisn = (log['nisn'] ?? '-').toString();
+    final kodeSoal = (log['kodeSoal'] ?? log['kode_soal'] ?? '-').toString();
+    final namaSesi = (sesi['nama_sesi'] ?? log['mapel'] ?? '-').toString();
+    final halaman = log['halaman'];
+    final totalHal = log['totalHalaman'];
+    final statusKirim = (log['statusKirim'] ?? 'belum').toString();
+    final skor = log['skor'];
+    final ans = log['jawaban'] is List ? log['jawaban'] as List : const [];
+    final filled =
+        ans.where((e) => e != null && e.toString().trim().isNotEmpty).length;
+    final canSend = _isRowValid(log);
+
+    Color stColor = AppTheme.accentAmber;
+    String stLabel = 'Belum Disimpan';
+    if (statusKirim == 'sismik') {
+      stColor = AppTheme.emerald;
+      stLabel = 'Terkirim SISMIK';
+    } else if (statusKirim == 'delta') {
+      stColor = AppTheme.indigo;
+      stLabel = 'Tersimpan DELTA';
+    } else if (statusKirim == 'gagal_sismik') {
+      stColor = const Color(0xFFDC2626);
+      stLabel = 'Gagal SISMIK';
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (halaman != null) ...[
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppTheme.ink.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    'Hal. $halaman${totalHal != null ? '/$totalHal' : ''}',
+                    style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.ink),
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              _miniBadge(stLabel, stColor),
+              if (skor != null) ...[
+                const SizedBox(width: 6),
+                _miniBadge('Skor: $skor', AppTheme.emerald),
+              ],
+              const Spacer(),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.edit_outlined, size: 17),
+                onPressed: () => _openEditResultModal(riwayatLog: log),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.delete_outline_rounded,
+                    size: 17, color: Color(0xFFDC2626)),
+                onPressed: () async {
+                  final lid = safeJsonInt(log['id']);
+                  if (lid > 0) {
+                    await ref
+                        .read(deltaRepositoryProvider)
+                        .deleteOmrUmumLog(lid);
+                    _loadRiwayat();
+                  }
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            namaSiswa.isNotEmpty ? '$namaSiswa ($kelasSiswa)' : 'NISN: $nisn',
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+          ),
+          Text(
+            'NISN: $nisn • Kode: $kodeSoal • $namaSesi • $filled/${ans.length} terjawab',
+            style: const TextStyle(fontSize: 11, color: AppTheme.muted),
+          ),
+          if (canSend && (statusKirim == 'belum' || statusKirim == 'delta' || statusKirim == 'gagal_sismik')) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                if (statusKirim == 'belum') ...[
+                  OutlinedButton.icon(
+                    onPressed: _submitting
+                        ? null
+                        : () => _submitSpecificRows([log], kirimSismik: false),
+                    icon: const Icon(Icons.save_rounded, size: 14),
+                    label: const Text('Kirim ke DELTA',
+                        style: TextStyle(fontSize: 11)),
+                  ),
+                  FilledButton.icon(
+                    onPressed: _submitting
+                        ? null
+                        : () => _submitSpecificRows([log], kirimSismik: true),
+                    icon: const Icon(Icons.send_rounded, size: 14),
+                    label: const Text('DELTA & SISMIK',
+                        style: TextStyle(fontSize: 11)),
+                  ),
+                ] else
+                  FilledButton.tonalIcon(
+                    onPressed: _submitting
+                        ? null
+                        : () async {
+                            final lid = safeJsonInt(log['id']);
+                            if (lid > 0) {
+                              await ref
+                                  .read(deltaRepositoryProvider)
+                                  .kirimSismikUlangOmr([lid]);
+                              _snack('Dikirim ulang ke SISMIK');
+                              _loadRiwayat();
+                            }
+                          },
+                    icon: const Icon(Icons.sync_rounded, size: 14),
+                    label: const Text('Kirim Ulang SISMIK',
+                        style: TextStyle(fontSize: 11)),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
