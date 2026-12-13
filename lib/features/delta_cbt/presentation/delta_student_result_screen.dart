@@ -10,6 +10,7 @@ import '../../../core/widgets/modern_widgets.dart';
 import '../../sismik/data/sismik_repository.dart';
 import '../../sismik/presentation/guru_bk_widgets.dart';
 import '../data/delta_repository.dart';
+import 'delta_print_student_result_screen.dart';
 import 'widgets/question_html_view.dart';
 
 String _fmtWibTime(dynamic raw) {
@@ -713,14 +714,26 @@ class _DeltaStudentResultScreenState
                                 ),
                               ),
                               const SizedBox(width: 4),
-                              _buildResultActionMenu(scoredAttempts),
+                              _buildResultActionMenu(
+                                scoredAttempts,
+                                tabQs: tabQs,
+                                tabAs: tabAs,
+                                attemptLabel: currentTab.label,
+                                attemptScore: currentTab.score,
+                              ),
                             ],
                           ),
                         )
                       else
                         Align(
                           alignment: Alignment.centerRight,
-                          child: _buildResultActionMenu(scoredAttempts),
+                          child: _buildResultActionMenu(
+                            scoredAttempts,
+                            tabQs: tabQs,
+                            tabAs: tabAs,
+                            attemptLabel: currentTab.label,
+                            attemptScore: currentTab.score,
+                          ),
                         ),
                       if (tabs.length > 1) ...[
                         const SizedBox(height: 12),
@@ -894,7 +907,13 @@ class _DeltaStudentResultScreenState
     );
   }
 
-  Widget _buildResultActionMenu(List<Map<String, dynamic>> scoredAttempts) {
+  Widget _buildResultActionMenu(
+    List<Map<String, dynamic>> scoredAttempts, {
+    required List<Map<String, dynamic>> tabQs,
+    required Map<int, Map<String, dynamic>> tabAs,
+    required String attemptLabel,
+    dynamic attemptScore,
+  }) {
     return PopupMenuButton<String>(
       tooltip: 'Aksi Hasil Siswa',
       enabled: !_busy,
@@ -907,7 +926,19 @@ class _DeltaStudentResultScreenState
         child: const Icon(Icons.menu_rounded, size: 18, color: AppTheme.indigo),
       ),
       onSelected: (val) {
-        if (val == 'recalc') {
+        if (val == 'print' && _data != null) {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => DeltaPrintStudentResultScreen(
+                data: _data!,
+                questions: tabQs,
+                answersMap: tabAs,
+                attemptLabel: attemptLabel,
+                attemptScore: attemptScore,
+              ),
+            ),
+          );
+        } else if (val == 'recalc') {
           _recalculate();
         } else if (val == 'retake') {
           _createRetake();
@@ -916,6 +947,16 @@ class _DeltaStudentResultScreenState
         }
       },
       itemBuilder: (_) => const [
+        PopupMenuItem(
+          value: 'print',
+          child: Row(
+            children: [
+              Icon(Icons.print_rounded, size: 18, color: Color(0xFFDC2626)),
+              SizedBox(width: 10),
+              Text('Cetak Hasil / PDF'),
+            ],
+          ),
+        ),
         PopupMenuItem(
           value: 'recalc',
           child: Row(
