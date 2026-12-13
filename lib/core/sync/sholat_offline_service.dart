@@ -104,7 +104,7 @@ List<int> _sha256Raw(List<int> data) {
 }
 
 String hmacSha256Hex(String key, String message) {
-  var keyBytes = utf8.encode(key);
+  List<int> keyBytes = utf8.encode(key);
   if (keyBytes.length > 64) {
     keyBytes = _sha256Raw(keyBytes);
   }
