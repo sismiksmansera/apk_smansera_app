@@ -890,6 +890,61 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
                     style:
                         const TextStyle(fontSize: 11.5, color: AppTheme.muted),
                   ),
+                  if (ans.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: [
+                        ...List.generate(
+                          ans.length > 20 ? 20 : ans.length,
+                          (qi) {
+                            final v = ans[qi]?.toString().trim();
+                            final has = v != null && v.isNotEmpty;
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: has
+                                    ? AppTheme.indigo.withValues(alpha: 0.08)
+                                    : AppTheme.surface,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: has
+                                      ? AppTheme.indigo.withValues(alpha: 0.28)
+                                      : AppTheme.cardBorder,
+                                ),
+                              ),
+                              child: Text(
+                                '${qi + 1}:${has ? v : '-'}',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color:
+                                      has ? AppTheme.indigo : AppTheme.muted,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                        if (ans.length > 20)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppTheme.surface,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: AppTheme.cardBorder),
+                            ),
+                            child: Text(
+                              '+${ans.length - 20} lagi',
+                              style: const TextStyle(
+                                  fontSize: 10, color: AppTheme.muted),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                   if (warnings.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     ...warnings.map((w) => Text(
@@ -924,11 +979,42 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               IconButton(
+                tooltip: 'Muat Ulang',
                 icon: const Icon(Icons.refresh_rounded),
                 onPressed: _loadRiwayat,
               ),
+              if (_riwayat.isNotEmpty)
+                IconButton(
+                  tooltip: 'Bersihkan Riwayat Terkirim',
+                  icon: const Icon(Icons.cleaning_services_rounded,
+                      color: Color(0xFFDC2626)),
+                  onPressed: () async {
+                    final ok = await showDialog<bool>(
+                      context: context,
+                      builder: (c) => AlertDialog(
+                        title: const Text('Bersihkan Riwayat?'),
+                        content: const Text(
+                            'Riwayat scan yang sudah tersimpan/terkirim akan dibersihkan.'),
+                        actions: [
+                          TextButton(
+                              onPressed: () => Navigator.pop(c, false),
+                              child: const Text('Batal')),
+                          FilledButton(
+                              onPressed: () => Navigator.pop(c, true),
+                              child: const Text('Ya, Bersihkan')),
+                        ],
+                      ),
+                    );
+                    if (ok == true) {
+                      await ref
+                          .read(deltaRepositoryProvider)
+                          .clearOmrUmumRiwayat(sessionId: widget.sessionId);
+                      _loadRiwayat();
+                    }
+                  },
+                ),
             ],
           ),
         ),
@@ -940,7 +1026,7 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
                       child: EmptyModernState(
                         icon: Icons.history_rounded,
                         title: 'Belum ada riwayat scan',
-                        subtitle: 'Hasil pembacaan LJK akan tercatat di sini.',
+                        subtitle: 'Hasil pembacaan LJK Anda akan tercatat di sini.',
                       ),
                     )
                   : ListView.builder(
@@ -948,6 +1034,51 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
                       itemCount: _riwayat.length,
                       itemBuilder: (_, i) {
                         final log = _riwayat[i];
+                        final siswa = safeJsonMap(log['siswa']);
+                        final sesi = safeJsonMap(log['sesi']);
+                        final namaSiswa =
+                            (siswa['nama'] ?? log['nama_siswa'] ?? '')
+                                .toString()
+                                .trim();
+                        final kelasSiswa =
+                            (siswa['kelas'] ?? log['kelas_siswa'] ?? '-')
+                                .toString();
+                        final nisn = (log['nisn'] ?? '-').toString();
+                        final kodeSoal =
+                            (log['kodeSoal'] ?? log['kode_soal'] ?? '-')
+                                .toString();
+                        final namaSesi =
+                            (sesi['nama_sesi'] ?? log['mapel'] ?? '-')
+                                .toString();
+                        final sumberFile =
+                            (log['sumberFile'] ?? log['sumber_file'] ?? '')
+                                .toString();
+                        final halaman = log['halaman'];
+                        final totalHal = log['totalHalaman'];
+                        final statusKirim =
+                            (log['statusKirim'] ?? 'belum').toString();
+                        final skor = log['skor'];
+                        final ans = log['jawaban'] is List
+                            ? log['jawaban'] as List
+                            : const [];
+                        final filled = ans
+                            .where((e) =>
+                                e != null && e.toString().trim().isNotEmpty)
+                            .length;
+
+                        Color stColor = AppTheme.accentAmber;
+                        String stLabel = 'Belum Disimpan';
+                        if (statusKirim == 'sismik') {
+                          stColor = AppTheme.emerald;
+                          stLabel = 'Terkirim SISMIK';
+                        } else if (statusKirim == 'delta') {
+                          stColor = AppTheme.indigo;
+                          stLabel = 'Tersimpan DELTA';
+                        } else if (statusKirim == 'gagal_sismik') {
+                          stColor = const Color(0xFFDC2626);
+                          stLabel = 'Gagal SISMIK';
+                        }
+
                         return Container(
                           margin: const EdgeInsets.only(bottom: 8),
                           padding: const EdgeInsets.all(12),
@@ -956,50 +1087,87 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(color: AppTheme.cardBorder),
                           ),
-                          child: Row(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      (log['nama_siswa'] ??
-                                              log['nisn'] ??
-                                              'Tanpa Nama')
-                                          .toString(),
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 13),
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: stColor.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(999),
                                     ),
-                                    Text(
-                                      'NISN: ${log['nisn'] ?? '-'} • Kode: ${log['kode_soal'] ?? '-'} • ${log['kelas_siswa'] ?? '-'}',
-                                      style: const TextStyle(
-                                          fontSize: 11.5,
-                                          color: AppTheme.muted),
-                                    ),
-                                    if (log['sumber_file'] != null)
-                                      Text(
-                                        '${log['sumber_file']}${log['halaman'] != null ? ' (Hal. ${log['halaman']})' : ''}',
-                                        style: const TextStyle(
-                                            fontSize: 10.5,
-                                            color: AppTheme.indigo),
+                                    child: Text(
+                                      stLabel,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: stColor,
                                       ),
-                                  ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  if (skor != null)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: AppTheme.emerald
+                                            .withValues(alpha: 0.10),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        'Skor: $skor',
+                                        style: const TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: AppTheme.emerald,
+                                        ),
+                                      ),
+                                    ),
+                                  const Spacer(),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    icon: const Icon(
+                                        Icons.delete_outline_rounded,
+                                        size: 18,
+                                        color: Color(0xFFDC2626)),
+                                    onPressed: () async {
+                                      final lid = safeJsonInt(log['id']);
+                                      if (lid > 0) {
+                                        await ref
+                                            .read(deltaRepositoryProvider)
+                                            .deleteOmrUmumLog(lid);
+                                        _loadRiwayat();
+                                      }
+                                    },
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                namaSiswa.isNotEmpty
+                                    ? '$namaSiswa ($kelasSiswa)'
+                                    : 'NISN: $nisn',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w800, fontSize: 13),
+                              ),
+                              Text(
+                                'NISN: $nisn • Kode: $kodeSoal • $namaSesi • $filled/${ans.length} terjawab',
+                                style: const TextStyle(
+                                    fontSize: 11.5, color: AppTheme.muted),
+                              ),
+                              if (sumberFile.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    '$sumberFile${halaman != null ? ' (Hal. $halaman${totalHal != null ? '/$totalHal' : ''})' : ''}',
+                                    style: const TextStyle(
+                                        fontSize: 10.5, color: AppTheme.indigo),
+                                  ),
                                 ),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.delete_outline_rounded,
-                                    size: 18, color: Color(0xFFDC2626)),
-                                onPressed: () async {
-                                  final lid = safeJsonInt(log['id']);
-                                  if (lid > 0) {
-                                    await ref
-                                        .read(deltaRepositoryProvider)
-                                        .deleteOmrUmumLog(lid);
-                                    _loadRiwayat();
-                                  }
-                                },
-                              ),
                             ],
                           ),
                         );
