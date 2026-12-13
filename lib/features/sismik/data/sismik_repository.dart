@@ -4,6 +4,8 @@ import '../../../core/config/api_config.dart';
 import '../../../core/network/connectivity_service.dart';
 import '../../../core/sync/offline_repository.dart';
 import '../../../core/sync/sync_engine.dart';
+import '../../../core/sync/teacher_bootstrap_service.dart';
+import '../../../core/utils/app_clock.dart';
 import '../../auth/presentation/auth_controller.dart';
 
 int safeJsonInt(dynamic v, [int fallback = 0]) {
@@ -51,10 +53,11 @@ final offlineRepositoryProvider = Provider<OfflineRepository>((ref) {
 });
 
 class SismikRepository {
-  SismikRepository(this._offline, this._clients);
+  SismikRepository(this._offline, this._clients, [this._bootstrap]);
 
   final OfflineRepository _offline;
   final dynamic _clients;
+  final TeacherBootstrapService? _bootstrap;
 
   // ==================== SISWA ====================
 
@@ -290,13 +293,65 @@ class SismikRepository {
     String path,
     String cacheKey, {
     Map<String, dynamic>? query,
-  }) {
-    return _offline.fetchJsonWithCache(
-      service: BackendService.sismik,
-      endpoint: path,
-      cacheKey: cacheKey,
-      queryParameters: query,
-    );
+  }) async {
+    try {
+      final res = await _offline.fetchJsonWithCache(
+        service: BackendService.sismik,
+        endpoint: path,
+        cacheKey: cacheKey,
+        queryParameters: query,
+      );
+      if (path == '/guru/dashboard' && _bootstrap != null) {
+        final todayStr = AppClock.todayStr();
+        if (res.fromCache && res.data['tanggal']?.toString() != todayStr) {
+          final computed = await _bootstrap.buildOfflineDashboard(todayStr);
+          if (computed != null) {
+            return CachedResult(
+              data: computed,
+              fromCache: true,
+              cachedAt: res.cachedAt,
+            );
+          }
+        }
+        final overlaid =
+            await _bootstrap.overlayPendingPresensiOnDashboard(res.data);
+        if (!identical(overlaid, res.data)) {
+          return CachedResult(
+            data: overlaid,
+            fromCache: res.fromCache,
+            cachedAt: res.cachedAt,
+          );
+        }
+      }
+      return res;
+    } catch (e) {
+      if (_bootstrap != null) {
+        if (path == '/guru/dashboard') {
+          final computed =
+              await _bootstrap.buildOfflineDashboard(AppClock.todayStr());
+          if (computed != null) {
+            return CachedResult(
+              data: computed,
+              fromCache: true,
+              cachedAt: DateTime.now(),
+            );
+          }
+        } else if (path == '/guru/presensi/siswa' && query != null) {
+          final list = await _bootstrap.getSiswaOffline(
+            idRombel: query['id_rombel'],
+            mapel: query['mapel']?.toString() ?? '',
+          );
+          if (list != null) {
+            return CachedResult(
+              data: {'success': true, 'siswa': list},
+              fromCache: true,
+              cachedAt: DateTime.now(),
+            );
+          }
+        }
+      }
+      rethrow;
+    }
   }
 
   Future<Map<String, dynamic>> fetchPresensiRekapData({
@@ -347,18 +402,20 @@ class SismikRepository {
     required String min,
     required String max,
   }) async {
-    final resp = await _clients.sismik.get<dynamic>(
-      '/guru/presensi/tanggal-aktif',
-      queryParameters: {
-        'id_rombel': idRombel,
-        'mapel': mapel,
-        'tipe': tipe,
-        'min': min,
-        'max': max,
-      },
-    );
-    if (resp.data is Map) {
-      final map = resp.data as Map;
+    try {
+      final res = await _offline.fetchJsonWithCache(
+        service: BackendService.sismik,
+        endpoint: '/guru/presensi/tanggal-aktif',
+        cacheKey: 'sismik:guru:tgl_aktif:$idRombel:$tipe:$mapel:$min:$max',
+        queryParameters: {
+          'id_rombel': idRombel,
+          'mapel': mapel,
+          'tipe': tipe,
+          'min': min,
+          'max': max,
+        },
+      );
+      final map = res.data;
       final raw = map['tanggal'];
       final dates = raw is List
           ? raw.map((e) => e.toString()).toList()
@@ -373,8 +430,18 @@ class SismikRepository {
         });
       }
       return (tanggal: dates, detail: detail);
+    } catch (_) {
+      if (_bootstrap != null) {
+        final offline = await _bootstrap.getTanggalAktifOffline(
+          idRombel: idRombel,
+          mapel: mapel,
+          min: min,
+          max: max,
+        );
+        if (offline != null) return offline;
+      }
+      return (tanggal: const <String>[], detail: const <String, Map<String, dynamic>>{});
     }
-    return (tanggal: const <String>[], detail: const <String, Map<String, dynamic>>{});
   }
 
   Future<List<String>> fetchTanggalAktifPresensi({
@@ -400,16 +467,32 @@ class SismikRepository {
     String? mapel,
     String tipe = 'reguler',
   }) async {
-    final resp = await _clients.sismik.get<Map<String, dynamic>>(
-      '/guru/presensi/jadwal-tanggal',
-      queryParameters: {
-        'tanggal': tanggal,
-        if (idRombel != null) 'id_rombel': idRombel,
-        if (mapel != null && mapel.isNotEmpty) 'mapel': mapel,
-        'tipe': tipe,
-      },
-    );
-    return resp.data ?? const <String, dynamic>{};
+    try {
+      final res = await _offline.fetchJsonWithCache(
+        service: BackendService.sismik,
+        endpoint: '/guru/presensi/jadwal-tanggal',
+        cacheKey: 'sismik:guru:jadwal_tgl:$tanggal:${idRombel ?? ''}:${mapel ?? ''}:$tipe',
+        queryParameters: {
+          'tanggal': tanggal,
+          if (idRombel != null) 'id_rombel': idRombel,
+          if (mapel != null && mapel.isNotEmpty) 'mapel': mapel,
+          'tipe': tipe,
+        },
+      );
+      return res.data;
+    } catch (_) {
+      if (_bootstrap != null) {
+        final dash = await _bootstrap.buildOfflineDashboard(tanggal);
+        if (dash != null) {
+          return {
+            'success': true,
+            'tanggal': tanggal,
+            'semua_jadwal_hari': dash['jadwal_per_mapel_rombel'] ?? const [],
+          };
+        }
+      }
+      return const <String, dynamic>{};
+    }
   }
 
   Future<List<Map<String, dynamic>>> fetchJpUntukTanggal({
@@ -418,22 +501,34 @@ class SismikRepository {
     String tipe = 'reguler',
     required String tanggal,
   }) async {
-    final resp = await _clients.sismik.get<dynamic>(
-      '/guru/presensi/jp-untuk-tanggal',
-      queryParameters: {
-        'id_rombel': idRombel,
-        'mapel': mapel,
-        'tipe': tipe,
-        'tanggal': tanggal,
-      },
-    );
-    final dynamic payload = resp.data;
-    final raw = payload is List
-        ? payload
-        : (payload is Map && payload['data'] is List
-            ? payload['data'] as List
-            : const []);
-    return raw.whereType<Map<String, dynamic>>().toList();
+    try {
+      final res = await _offline.fetchJsonWithCache(
+        service: BackendService.sismik,
+        endpoint: '/guru/presensi/jp-untuk-tanggal',
+        cacheKey: 'sismik:guru:jp:$idRombel:$tipe:$mapel:$tanggal',
+        queryParameters: {
+          'id_rombel': idRombel,
+          'mapel': mapel,
+          'tipe': tipe,
+          'tanggal': tanggal,
+        },
+      );
+      final dynamic raw = res.data['items'] ?? res.data['data'] ?? const [];
+      if (raw is List) {
+        return raw.whereType<Map<String, dynamic>>().toList();
+      }
+      return const [];
+    } catch (_) {
+      if (_bootstrap != null) {
+        final offline = await _bootstrap.getJpUntukTanggalOffline(
+          idRombel: idRombel,
+          mapel: mapel,
+          tanggal: tanggal,
+        );
+        if (offline != null) return offline;
+      }
+      return const [];
+    }
   }
 
   Future<Map<String, dynamic>> fetchDataPresensiTanggal({
@@ -443,17 +538,42 @@ class SismikRepository {
     required String tanggal,
     required String jam,
   }) async {
-    final resp = await _clients.sismik.get<Map<String, dynamic>>(
-      '/guru/presensi/data-untuk-tanggal',
-      queryParameters: {
-        'id_rombel': idRombel,
-        'mapel': mapel,
-        'tipe': tipe,
-        'tanggal': tanggal,
-        'jam': jam,
-      },
-    );
-    return resp.data ?? const <String, dynamic>{};
+    try {
+      final res = await _offline.fetchJsonWithCache(
+        service: BackendService.sismik,
+        endpoint: '/guru/presensi/data-untuk-tanggal',
+        cacheKey: 'sismik:guru:presensi_data:$idRombel:$tipe:$mapel:$tanggal:$jam',
+        queryParameters: {
+          'id_rombel': idRombel,
+          'mapel': mapel,
+          'tipe': tipe,
+          'tanggal': tanggal,
+          'jam': jam,
+        },
+      );
+      return res.data;
+    } catch (_) {
+      if (_bootstrap != null) {
+        final siswa = await _bootstrap.getSiswaOffline(
+          idRombel: idRombel,
+          mapel: mapel,
+        );
+        final pendingMap = await _bootstrap.getPendingPresensiMap(
+          idRombel: idRombel,
+          tanggal: tanggal,
+          jamKe: jam,
+        );
+        if (siswa != null) {
+          return {
+            'success': true,
+            'offline': true,
+            'siswa': siswa,
+            'presensi_map': pendingMap,
+          };
+        }
+      }
+      return const <String, dynamic>{};
+    }
   }
 
   Future<({bool syncedImmediately, String? clientUuid})> submitPresensi({
@@ -520,15 +640,34 @@ class SismikRepository {
     required String namaMapel,
     String tipeRombel = 'reguler',
   }) async {
-    final resp = await _clients.sismik.get<Map<String, dynamic>>(
-      '/guru/input-penilaian/siswa-list',
-      queryParameters: {
-        'id_rombel': idRombel,
-        'nama_mapel': namaMapel,
-        'tipe_rombel': tipeRombel,
-      },
-    );
-    return resp.data ?? const <String, dynamic>{};
+    try {
+      final res = await _offline.fetchJsonWithCache(
+        service: BackendService.sismik,
+        endpoint: '/guru/input-penilaian/siswa-list',
+        cacheKey: 'sismik:guru:input_nilai:$idRombel:$tipeRombel:$namaMapel',
+        queryParameters: {
+          'id_rombel': idRombel,
+          'nama_mapel': namaMapel,
+          'tipe_rombel': tipeRombel,
+        },
+      );
+      return res.data;
+    } catch (_) {
+      if (_bootstrap != null) {
+        final siswa = await _bootstrap.getSiswaOffline(
+          idRombel: idRombel,
+          mapel: namaMapel,
+        );
+        if (siswa != null) {
+          return {
+            'success': true,
+            'offline': true,
+            'siswa': siswa,
+          };
+        }
+      }
+      return const <String, dynamic>{};
+    }
   }
 
   Future<({bool syncedImmediately, String? clientUuid})> submitPenilaian({
@@ -1767,5 +1906,6 @@ final sismikRepositoryProvider = Provider<SismikRepository>((ref) {
   return SismikRepository(
     ref.watch(offlineRepositoryProvider),
     ref.watch(apiClientsProvider),
+    ref.watch(teacherBootstrapProvider.notifier),
   );
 });

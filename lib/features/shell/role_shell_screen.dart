@@ -159,18 +159,25 @@ class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
         ),
         actions: const [SyncStatusChip(frostedOnDark: true)],
       ),
-      body: isWide
-          ? Row(
-              children: [
-                _WideSideRail(
-                  selectedIndex: _tabIndex,
-                  items: navItems,
-                  onSelect: (i) => setState(() => _tabIndex = i),
-                ),
-                Expanded(child: contentStack),
-              ],
-            )
-          : contentStack,
+      body: Column(
+        children: [
+          const SyncProgressBanner(),
+          Expanded(
+            child: isWide
+                ? Row(
+                    children: [
+                      _WideSideRail(
+                        selectedIndex: _tabIndex,
+                        items: navItems,
+                        onSelect: (i) => setState(() => _tabIndex = i),
+                      ),
+                      Expanded(child: contentStack),
+                    ],
+                  )
+                : contentStack,
+          ),
+        ],
+      ),
       bottomNavigationBar: isWide
           ? null
           : SafeArea(

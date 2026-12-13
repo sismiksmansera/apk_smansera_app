@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../network/connectivity_service.dart';
 import '../sync/sync_engine.dart';
+import '../sync/teacher_bootstrap_service.dart';
+import '../theme/app_theme.dart';
 
 class SyncStatusChip extends ConsumerWidget {
   const SyncStatusChip({super.key, this.frostedOnDark = false});
@@ -115,6 +117,161 @@ class SyncStatusChip extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Banner animasi proses sinkronisasi (tarik data awal guru & kirim antrean offline).
+class SyncProgressBanner extends ConsumerWidget {
+  const SyncProgressBanner({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final syncState = ref.watch(syncEngineProvider);
+    final bootstrap = ref.watch(teacherBootstrapProvider);
+
+    Widget? child;
+    if (syncState.isSyncing) {
+      final total = syncState.totalToSync > 0 ? syncState.totalToSync : 1;
+      final done = syncState.syncedInCurrentRun;
+      final progress = (done / total).clamp(0.0, 1.0);
+      child = Container(
+        key: const ValueKey('syncing_outbox'),
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(14, 9, 14, 10),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF0F4C81), Color(0xFF0D9488)],
+          ),
+          boxShadow: AppTheme.softShadow(AppTheme.primary),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    '${syncState.currentLabel ?? 'Mengirim data offline'} ($done/$total)',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                value: progress > 0 ? progress : null,
+                minHeight: 3.5,
+                backgroundColor: Colors.white.withValues(alpha: 0.25),
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  Color(0xFF99F6E4),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else if (syncState.justCompletedCount > 0) {
+      child = Container(
+        key: const ValueKey('sync_done'),
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        color: AppTheme.emerald,
+        child: Row(
+          children: [
+            const Icon(
+              Icons.cloud_done_rounded,
+              size: 16,
+              color: Colors.white,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '${syncState.justCompletedCount} data offline berhasil dikirim ke server.',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else if (bootstrap.isDownloading) {
+      child = Container(
+        key: const ValueKey('sync_bootstrap'),
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 9),
+        color: const Color(0xFF0E2A4D),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                SizedBox(
+                  width: 13,
+                  height: 13,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Color(0xFF5EEAD4),
+                  ),
+                ),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Menyiapkan jadwal & data siswa untuk mode offline...',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 11.2,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 5),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                minHeight: 2.5,
+                backgroundColor: Colors.white.withValues(alpha: 0.2),
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  Color(0xFF5EEAD4),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 260),
+        child: child ?? const SizedBox.shrink(),
       ),
     );
   }

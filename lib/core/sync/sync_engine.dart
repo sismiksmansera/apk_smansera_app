@@ -14,25 +14,42 @@ class SyncRunState {
     this.lastSyncedAt,
     this.lastError,
     this.syncedInLastRun = 0,
+    this.totalToSync = 0,
+    this.syncedInCurrentRun = 0,
+    this.currentLabel,
+    this.justCompletedCount = 0,
   });
 
   final bool isSyncing;
   final DateTime? lastSyncedAt;
   final String? lastError;
   final int syncedInLastRun;
+  final int totalToSync;
+  final int syncedInCurrentRun;
+  final String? currentLabel;
+  final int justCompletedCount;
 
   SyncRunState copyWith({
     bool? isSyncing,
     DateTime? lastSyncedAt,
     String? lastError,
     int? syncedInLastRun,
+    int? totalToSync,
+    int? syncedInCurrentRun,
+    String? currentLabel,
+    int? justCompletedCount,
     bool clearError = false,
+    bool clearLabel = false,
   }) {
     return SyncRunState(
       isSyncing: isSyncing ?? this.isSyncing,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
       lastError: clearError ? null : (lastError ?? this.lastError),
       syncedInLastRun: syncedInLastRun ?? this.syncedInLastRun,
+      totalToSync: totalToSync ?? this.totalToSync,
+      syncedInCurrentRun: syncedInCurrentRun ?? this.syncedInCurrentRun,
+      currentLabel: clearLabel ? null : (currentLabel ?? this.currentLabel),
+      justCompletedCount: justCompletedCount ?? this.justCompletedCount,
     );
   }
 }
@@ -75,16 +92,35 @@ class SyncEngine extends StateNotifier<SyncRunState> {
     return clientUuid;
   }
 
+  String _friendlyLabel(String endpoint) {
+    if (endpoint.contains('presensi')) return 'Mengirim Presensi Siswa';
+    if (endpoint.contains('penilaian') || endpoint.contains('nilai')) {
+      return 'Mengirim Penilaian Siswa';
+    }
+    if (endpoint.contains('poin') || endpoint.contains('pelanggaran')) {
+      return 'Mengirim Poin Siswa';
+    }
+    return 'Mengirim Data ke Server';
+  }
+
   Future<int> syncNow() async {
     if (state.isSyncing) return 0;
     final online = await connectivity.isOnline();
     if (!online) return 0;
 
-    state = state.copyWith(isSyncing: true, clearError: true);
+    final queue = await db.getPendingQueue();
+    if (queue.isEmpty) return 0;
+
+    state = state.copyWith(
+      isSyncing: true,
+      totalToSync: queue.length,
+      syncedInCurrentRun: 0,
+      justCompletedCount: 0,
+      clearError: true,
+    );
     int syncedCount = 0;
 
     try {
-      final queue = await db.getPendingQueue();
       for (final item in queue) {
         final service = BackendService.values.firstWhere(
           (s) => s.name == item.service,
@@ -93,6 +129,7 @@ class SyncEngine extends StateNotifier<SyncRunState> {
         final dio = clients.clientFor(service);
         final payload = jsonDecode(item.payloadJson) as Map<String, dynamic>;
 
+        state = state.copyWith(currentLabel: _friendlyLabel(item.endpoint));
         await db.markSyncing(item.id);
         try {
           await dio.request<dynamic>(
@@ -105,6 +142,7 @@ class SyncEngine extends StateNotifier<SyncRunState> {
           );
           await db.markSyncedAndDelete(item.id);
           syncedCount++;
+          state = state.copyWith(syncedInCurrentRun: syncedCount);
         } catch (e) {
           final msg = ApiClientBundle.extractErrorMessage(e);
           await db.markSyncFailed(item.id, item.retryCount, msg);
@@ -122,12 +160,22 @@ class SyncEngine extends StateNotifier<SyncRunState> {
         isSyncing: false,
         lastSyncedAt: DateTime.now(),
         syncedInLastRun: syncedCount,
+        justCompletedCount: syncedCount,
+        clearLabel: true,
       );
+      if (syncedCount > 0) {
+        Future.delayed(const Duration(seconds: 4), () {
+          if (mounted) {
+            state = state.copyWith(justCompletedCount: 0);
+          }
+        });
+      }
       return syncedCount;
     } catch (e) {
       state = state.copyWith(
         isSyncing: false,
         lastError: ApiClientBundle.extractErrorMessage(e),
+        clearLabel: true,
       );
       return syncedCount;
     }
@@ -155,6 +203,7 @@ final syncEngineProvider = StateNotifierProvider<SyncEngine, SyncRunState>((ref)
     }
   });
 
+  Future.microtask(engine.syncNow);
   return engine;
 });
 

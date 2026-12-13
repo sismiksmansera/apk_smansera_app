@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/token_storage.dart';
+import '../../../core/sync/teacher_bootstrap_service.dart';
 import '../data/auth_repository.dart';
 import '../domain/auth_state.dart';
 
@@ -22,16 +23,24 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 });
 
 class AuthController extends StateNotifier<AuthState> {
-  AuthController(this._repo) : super(const AuthState()) {
+  AuthController(this._repo, this._ref) : super(const AuthState()) {
     restore();
   }
 
   final AuthRepository _repo;
+  final Ref _ref;
+
+  void _triggerGuruBootstrap({bool force = false}) {
+    if (state.user?.role == UserRole.guru) {
+      _ref.read(teacherBootstrapProvider.notifier).syncIfNeeded(force: force);
+    }
+  }
 
   Future<void> restore() async {
     final restored = await _repo.restoreSession();
     state = restored;
     if (restored.isAuthenticated) {
+      _triggerGuruBootstrap();
       await refreshUserProfile();
     }
   }
@@ -78,6 +87,7 @@ class AuthController extends StateNotifier<AuthState> {
         role: role,
       );
       state = loggedIn;
+      _triggerGuruBootstrap(force: true);
       return true;
     } catch (e) {
       state = state.copyWith(
@@ -102,10 +112,11 @@ class AuthController extends StateNotifier<AuthState> {
   Future<void> logout() async {
     state = state.copyWith(isLoading: true);
     await _repo.logout();
+    _ref.read(teacherBootstrapProvider.notifier).clear();
     state = const AuthState(initialized: true);
   }
 }
 
 final authControllerProvider = StateNotifierProvider<AuthController, AuthState>((ref) {
-  return AuthController(ref.watch(authRepositoryProvider));
+  return AuthController(ref.watch(authRepositoryProvider), ref);
 });
