@@ -1171,8 +1171,9 @@ class _QuestionAnswerCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                QuestionHtmlView(
-                  htmlContent: (question['pertanyaan'] ?? '-').toString(),
+                _SmartHtmlText(
+                  html: (question['pertanyaan'] ?? '-').toString(),
+                  fontSize: 13.5,
                   minHeight: 40,
                 ),
                 const SizedBox(height: 8),
@@ -1228,9 +1229,9 @@ class _QuestionAnswerCard extends StatelessWidget {
                       child: Row(
                         children: [
                           Expanded(
-                            child: QuestionHtmlView(
-                              htmlContent:
-                                  (opt['teks_opsi'] ?? '-').toString(),
+                            child: _SmartHtmlText(
+                              html: (opt['teks_opsi'] ?? '-').toString(),
+                              fontSize: 12.5,
                               minHeight: 28,
                             ),
                           ),
@@ -1322,7 +1323,11 @@ class _QuestionAnswerCard extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: QuestionHtmlView(htmlContent: html, minHeight: 26),
+            child: _SmartHtmlText(
+              html: html,
+              fontSize: 12.5,
+              minHeight: 26,
+            ),
           ),
           if (picked)
             Container(
@@ -1362,5 +1367,59 @@ class _QuestionAnswerCard extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class _SmartHtmlText extends StatelessWidget {
+  const _SmartHtmlText({
+    required this.html,
+    required this.fontSize,
+    required this.minHeight,
+  });
+
+  final String html;
+  final double fontSize;
+  final double minHeight;
+
+  static final _complexPattern = RegExp(
+    r'(\$|\\\(|\\\[|\\frac|\\sqrt|<\s*(img|svg|table|math|iframe|sub|sup|ul|ol|blockquote|pre)\b|style\s*=)',
+    caseSensitive: false,
+  );
+
+  static String _toPlainText(String raw) {
+    var s = raw
+        .replaceAll(RegExp(r'<\s*br\s*/?\s*>', caseSensitive: false), '\n')
+        .replaceAll(RegExp(r'</\s*(p|div|h[1-6])\s*>', caseSensitive: false), '\n')
+        .replaceAll(RegExp(r'<[^>]+>'), '')
+        .replaceAll('&nbsp;', ' ')
+        .replaceAll('&amp;', '&')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&#39;', "'")
+        .replaceAll('&ldquo;', '“')
+        .replaceAll('&rdquo;', '”')
+        .replaceAll('&lsquo;', '‘')
+        .replaceAll('&rsquo;', '’')
+        .replaceAll('&ndash;', '–')
+        .replaceAll('&mdash;', '—')
+        .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+        .trim();
+    return s.isEmpty ? '-' : s;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_complexPattern.hasMatch(html)) {
+      return Text(
+        _toPlainText(html),
+        style: TextStyle(
+          fontSize: fontSize,
+          height: 1.5,
+          color: AppTheme.ink,
+        ),
+      );
+    }
+    return QuestionHtmlView(htmlContent: html, minHeight: minHeight);
   }
 }
