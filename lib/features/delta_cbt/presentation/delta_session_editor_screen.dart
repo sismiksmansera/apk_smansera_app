@@ -4,7 +4,6 @@ import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/modern_widgets.dart';
-import '../../sismik/data/sismik_repository.dart';
 import '../../sismik/presentation/guru_bk_widgets.dart';
 import '../data/delta_repository.dart';
 
@@ -26,7 +25,7 @@ class _DeltaSessionEditorScreenState
 
   String _mode = 'digital';
   int? _activityId;
-  String _modeMapel = 'semua'; // 'semua' or 'khusus'
+  String _modeMapel = 'campuran'; // 'khusus' or 'campuran'
   int? _subjectId;
   DateTime _waktuMulai = DateTime.now();
   DateTime _waktuSelesai = DateTime.now().add(const Duration(hours: 2));
@@ -103,6 +102,8 @@ class _DeltaSessionEditorScreenState
         if (s['subject_id'] != null) {
           _modeMapel = 'khusus';
           _subjectId = safeJsonInt(s['subject_id']);
+        } else {
+          _modeMapel = 'campuran';
         }
         final wm = DateTime.tryParse((s['waktu_mulai'] ?? '').toString());
         final ws = DateTime.tryParse((s['waktu_selesai'] ?? '').toString());
@@ -121,8 +122,8 @@ class _DeltaSessionEditorScreenState
             ? 'unlimited'
             : s['max_retakes'].toString();
 
-        // Populate question groups from session detail if available
-        final rawQgs = safeJsonMapList(s['questionGroups'] ?? s['qg']);
+        final rawQgs = safeJsonMapList(
+            s['questionGroups'] ?? s['question_groups'] ?? s['qg']);
         if (rawQgs.isNotEmpty) {
           for (final g in rawQgs) {
             final cats = safeJsonMapList(g['categories']);
@@ -131,13 +132,15 @@ class _DeltaSessionEditorScreenState
               rombels: safeJsonStringList(g['rombels']),
               categories: cats
                   .map((c) => _QgCatDraft(
-                        examId: safeJsonInt(c['exam_id'] ?? c['examId']),
+                        examId: safeJsonInt(
+                            c['exam_id'] ?? c['examId'] ?? c['exam']?['id']),
                         mode: (c['display_mode'] ?? c['mode'] ?? 'semua')
                             .toString(),
                         jumlah: c['jumlah_soal'] != null
                             ? safeJsonInt(c['jumlah_soal'])
                             : null,
                       ))
+                  .where((c) => c.examId > 0)
                   .toList(),
             ));
           }
@@ -192,6 +195,49 @@ class _DeltaSessionEditorScreenState
     }
   }
 
+  Map<String, dynamic>? _findExam(int examId) {
+    for (final e in _exams) {
+      if (safeJsonInt(e['id']) == examId) return e;
+    }
+    return null;
+  }
+
+  String _examTitle(int examId) {
+    final e = _findExam(examId);
+    if (e == null) return 'Kategori #$examId';
+    return (e['kategori'] ?? 'Kategori #$examId').toString();
+  }
+
+  String _examSubLabel(int examId) {
+    final e = _findExam(examId);
+    if (e == null) return '';
+    final subj = (e['subject_name'] ??
+            safeJsonMap(e['subject'])['nama'] ??
+            '')
+        .toString();
+    final qCount = safeJsonInt(
+        e['questionsCount'] ?? e['questions_count'] ?? e['question_count']);
+    return '${subj.isNotEmpty ? '$subj • ' : ''}$qCount soal';
+  }
+
+  Map<String, List<String>> _groupByJenjang(List<String> list) {
+    final map = <String, List<String>>{'X': [], 'XI': [], 'XII': [], 'Lainnya': []};
+    for (final r in list) {
+      final upper = r.toUpperCase();
+      if (upper.startsWith('XII')) {
+        map['XII']!.add(r);
+      } else if (upper.startsWith('XI')) {
+        map['XI']!.add(r);
+      } else if (upper.startsWith('X')) {
+        map['X']!.add(r);
+      } else {
+        map['Lainnya']!.add(r);
+      }
+    }
+    map.removeWhere((_, v) => v.isEmpty);
+    return map;
+  }
+
   Future<void> _pickDateTime({required bool isStart}) async {
     final base = isStart ? _waktuMulai : _waktuSelesai;
     final date = await showDatePicker(
@@ -217,6 +263,105 @@ class _DeltaSessionEditorScreenState
     });
   }
 
+  Future<void> _openCategoryPicker(
+    BuildContext parentCtx,
+    void Function(_QgCatDraft picked) onPicked,
+    Set<int> alreadyPickedExamIds,
+  ) async {
+    final searchCtrl = TextEditingController();
+    await showBkFormModal<void>(
+      context: parentCtx,
+      title: 'Pilih Kategori Bank Soal',
+      subtitle: _modeMapel == 'khusus' && _subjectId != null
+          ? 'Menampilkan kategori pada mapel terpilih'
+          : 'Menampilkan seluruh kategori mapel',
+      child: StatefulBuilder(
+        builder: (ctx, setModal) {
+          final q = searchCtrl.text.trim().toLowerCase();
+          final avail = _exams.where((e) {
+            if (_modeMapel == 'khusus' &&
+                _subjectId != null &&
+                safeJsonInt(e['subject_id']) != _subjectId) {
+              return false;
+            }
+            final eid = safeJsonInt(e['id']);
+            if (alreadyPickedExamIds.contains(eid)) return false;
+            if (q.isEmpty) return true;
+            final hay =
+                '${e['kategori'] ?? ''} ${e['topik'] ?? ''} ${e['subject_name'] ?? safeJsonMap(e['subject'])['nama'] ?? ''}'
+                    .toLowerCase();
+            return hay.contains(q);
+          }).toList()
+            ..sort((a, b) => (a['kategori'] ?? '')
+                .toString()
+                .toLowerCase()
+                .compareTo((b['kategori'] ?? '').toString().toLowerCase()));
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: searchCtrl,
+                onChanged: (_) => setModal(() {}),
+                decoration: const InputDecoration(
+                  hintText: 'Cari nama kategori, topik, atau mapel...',
+                  prefixIcon: Icon(Icons.search_rounded),
+                ),
+              ),
+              const SizedBox(height: 10),
+              if (avail.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Text(
+                    'Tidak ada kategori soal tersedia.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppTheme.muted),
+                  ),
+                )
+              else
+                ...avail.take(40).map((e) {
+                  final eid = safeJsonInt(e['id']);
+                  final qCnt = safeJsonInt(e['questionsCount'] ??
+                      e['questions_count'] ??
+                      e['question_count']);
+                  final subj = (e['subject_name'] ??
+                          safeJsonMap(e['subject'])['nama'] ??
+                          '-')
+                      .toString();
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppTheme.cardBorder),
+                    ),
+                    child: ListTile(
+                      dense: true,
+                      title: Text(
+                        (e['kategori'] ?? '-').toString(),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 13),
+                      ),
+                      subtitle: Text(
+                        '$subj • $qCnt soal',
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      trailing: const Icon(Icons.add_circle_rounded,
+                          color: AppTheme.indigo),
+                      onTap: () {
+                        onPicked(_QgCatDraft(examId: eid));
+                        Navigator.of(ctx).pop();
+                      },
+                    ),
+                  );
+                }),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _openGroupModal({int? editIndex}) async {
     final existing = editIndex != null ? _questionGroups[editIndex] : null;
     final nameCtrl = TextEditingController(
@@ -226,123 +371,265 @@ class _DeltaSessionEditorScreenState
     final List<_QgCatDraft> pickedCats = existing != null
         ? existing.categories
             .map((c) => _QgCatDraft(
-                examId: c.examId, mode: c.mode, jumlah: c.jumlah))
+                  examId: c.examId,
+                  mode: c.mode,
+                  jumlah: c.jumlah,
+                ))
             .toList()
         : [];
-    bool showAllRombels = false;
-    final searchExamCtrl = TextEditingController();
+    bool showAllRombels = existing != null &&
+        existing.rombels.any((r) => !_rombelNames.contains(r));
+
+    // Rombels already assigned to OTHER groups
+    final usedByOthers = <String>{};
+    for (var i = 0; i < _questionGroups.length; i++) {
+      if (i != editIndex) usedByOthers.addAll(_questionGroups[i].rombels);
+    }
 
     await showBkFormModal<void>(
       context: context,
-      title: existing != null
-          ? 'Edit Kelompok Soal'
-          : 'Tambah Kelompok Soal & Rombel',
+      title: existing != null ? 'Edit Kelompok Soal' : 'Tambah Kelompok Soal',
+      subtitle: 'Pilih kategori soal (Semua / Sebagian) & rombel peserta',
       child: StatefulBuilder(
         builder: (ctx, setModal) {
-          final rombelList = showAllRombels ? _allRombelNames : _rombelNames;
-          final q = searchExamCtrl.text.trim().toLowerCase();
-          final availExams = _exams.where((e) {
-            if (_modeMapel == 'khusus' &&
-                _subjectId != null &&
-                safeJsonInt(e['subject_id']) != _subjectId) {
-              return false;
-            }
-            if (q.isEmpty) return true;
-            return '${e['kategori'] ?? ''} ${e['subject_name'] ?? ''}'
-                .toLowerCase()
-                .contains(q);
-          }).toList();
+          final baseRombels = showAllRombels ? _allRombelNames : _rombelNames;
+          final availRombels = baseRombels
+              .where((r) => !usedByOthers.contains(r) || pickedRombels.contains(r))
+              .toList();
+          final byJenjang = _groupByJenjang(availRombels);
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               TextField(
                 controller: nameCtrl,
-                decoration:
-                    const InputDecoration(labelText: 'Nama Kelompok Soal *'),
+                decoration: const InputDecoration(
+                  labelText: 'Nama Kelompok Soal *',
+                  hintText: 'Contoh: Tipe A / Kelas X',
+                ),
               ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Kategori Soal (${pickedCats.length})',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 13),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: () => _openCategoryPicker(
+                      ctx,
+                      (newCat) => setModal(() => pickedCats.add(newCat)),
+                      pickedCats.map((c) => c.examId).toSet(),
+                    ),
+                    icon: const Icon(Icons.add_rounded, size: 16),
+                    label: const Text('Tambah Kategori'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (pickedCats.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppTheme.cardBorder),
+                  ),
+                  child: const Text(
+                    'Belum ada kategori soal dipilih. Ketuk "Tambah Kategori" di atas.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: AppTheme.muted),
+                  ),
+                )
+              else
+                ...List.generate(pickedCats.length, (ci) {
+                  final cat = pickedCats[ci];
+                  final isSebagian = cat.mode == 'sebagian';
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppTheme.cardBorder),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _examTitle(cat.examId),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13,
+                                      color: AppTheme.ink,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _examSubLabel(cat.examId),
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      color: AppTheme.indigo,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.delete_outline_rounded,
+                                  size: 18, color: Color(0xFFDC2626)),
+                              onPressed: () =>
+                                  setModal(() => pickedCats.removeAt(ci)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            ChoiceChip(
+                              selected: !isSebagian,
+                              label: const Text('Semua Soal',
+                                  style: TextStyle(fontSize: 11.5)),
+                              onSelected: (_) => setModal(() {
+                                cat.mode = 'semua';
+                                cat.jumlah = null;
+                              }),
+                            ),
+                            const SizedBox(width: 8),
+                            ChoiceChip(
+                              selected: isSebagian,
+                              label: const Text('Sebagian',
+                                  style: TextStyle(fontSize: 11.5)),
+                              onSelected: (_) => setModal(() {
+                                cat.mode = 'sebagian';
+                                cat.jumlah ??= 10;
+                              }),
+                            ),
+                            if (isSebagian) ...[
+                              const SizedBox(width: 10),
+                              SizedBox(
+                                width: 84,
+                                child: TextFormField(
+                                  initialValue: '${cat.jumlah ?? 10}',
+                                  keyboardType: TextInputType.number,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Jumlah',
+                                    isDense: true,
+                                  ),
+                                  onChanged: (v) {
+                                    cat.jumlah = int.tryParse(v.trim());
+                                  },
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+                }),
               const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Pilih Rombel (${pickedRombels.length})',
+                    'Rombel Peserta (${pickedRombels.length})',
                     style: const TextStyle(
                         fontWeight: FontWeight.w800, fontSize: 13),
                   ),
-                  TextButton(
-                    onPressed: () =>
-                        setModal(() => showAllRombels = !showAllRombels),
-                    child: Text(showAllRombels
-                        ? 'Rombel Diampu'
-                        : 'Semua Rombel (${_allRombelNames.length})'),
-                  ),
+                  if (_allRombelNames.length > _rombelNames.length)
+                    TextButton(
+                      onPressed: () =>
+                          setModal(() => showAllRombels = !showAllRombels),
+                      child: Text(showAllRombels
+                          ? 'Rombel Diampu'
+                          : 'Semua (${_allRombelNames.length})'),
+                    ),
                 ],
               ),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: rombelList.map((r) {
-                  final sel = pickedRombels.contains(r);
-                  return FilterChip(
-                    selected: sel,
-                    label: Text(r, style: const TextStyle(fontSize: 11.5)),
-                    onSelected: (v) {
-                      setModal(() {
-                        if (v) {
-                          pickedRombels.add(r);
-                        } else {
-                          pickedRombels.remove(r);
-                        }
-                      });
-                    },
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Pilih Kategori Bank Soal (${pickedCats.length})',
-                style:
-                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-              ),
-              const SizedBox(height: 6),
-              TextField(
-                controller: searchExamCtrl,
-                onChanged: (_) => setModal(() {}),
-                decoration: const InputDecoration(
-                  hintText: 'Cari kategori bank soal...',
-                  prefixIcon: Icon(Icons.search_rounded),
-                ),
-              ),
-              const SizedBox(height: 6),
-              ...availExams.take(25).map((e) {
-                final eid = safeJsonInt(e['id']);
-                final idx = pickedCats.indexWhere((c) => c.examId == eid);
-                final sel = idx >= 0;
-                return CheckboxListTile(
-                  dense: true,
-                  value: sel,
-                  title: Text(
-                    (e['kategori'] ?? '-').toString(),
-                    style: const TextStyle(fontSize: 12.5),
+              ...byJenjang.entries.map((entry) {
+                final jenjang = entry.key;
+                final rList = entry.value;
+                final allPicked = rList.every(pickedRombels.contains);
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppTheme.cardBorder),
                   ),
-                  subtitle: Text(
-                    '${e['subject_name'] ?? '-'} • ${safeJsonInt(e['questionsCount'] ?? e['question_count'])} soal',
-                    style: const TextStyle(fontSize: 11),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Kelas $jenjang (${rList.length})',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w800, fontSize: 12),
+                          ),
+                          InkWell(
+                            onTap: () {
+                              setModal(() {
+                                if (allPicked) {
+                                  pickedRombels.removeAll(rList);
+                                } else {
+                                  pickedRombels.addAll(rList);
+                                }
+                              });
+                            },
+                            child: Text(
+                              allPicked ? 'Batal semua' : 'Pilih semua',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.indigo,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: rList.map((r) {
+                          final sel = pickedRombels.contains(r);
+                          return FilterChip(
+                            selected: sel,
+                            label: Text(r, style: const TextStyle(fontSize: 11.5)),
+                            onSelected: (v) {
+                              setModal(() {
+                                if (v) {
+                                  pickedRombels.add(r);
+                                } else {
+                                  pickedRombels.remove(r);
+                                }
+                              });
+                            },
+                          );
+                        }).toList(),
+                      ),
+                    ],
                   ),
-                  onChanged: (v) {
-                    setModal(() {
-                      if (v == true && !sel) {
-                        pickedCats.add(_QgCatDraft(examId: eid));
-                      } else if (v != true && sel) {
-                        pickedCats.removeAt(idx);
-                      }
-                    });
-                  },
                 );
               }),
               const SizedBox(height: 12),
-              FilledButton(
+              FilledButton.icon(
+                icon: const Icon(Icons.check_rounded),
                 onPressed: () {
                   if (nameCtrl.text.trim().isEmpty ||
                       pickedRombels.isEmpty ||
@@ -350,7 +637,7 @@ class _DeltaSessionEditorScreenState
                     ScaffoldMessenger.of(ctx).showSnackBar(
                       const SnackBar(
                         content: Text(
-                            'Isi nama kelompok, pilih minimal 1 rombel & 1 kategori soal.'),
+                            'Isi nama kelompok, pilih minimal 1 kategori soal & 1 rombel.'),
                       ),
                     );
                     return;
@@ -369,7 +656,7 @@ class _DeltaSessionEditorScreenState
                   });
                   Navigator.of(ctx).pop();
                 },
-                child: const Text('Simpan Kelompok'),
+                label: const Text('Simpan Kelompok Soal'),
               ),
             ],
           );
@@ -382,6 +669,12 @@ class _DeltaSessionEditorScreenState
     if (_namaCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Nama sesi wajib diisi.')),
+      );
+      return;
+    }
+    if (_modeMapel == 'khusus' && _subjectId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pilih mata pelajaran terlebih dahulu.')),
       );
       return;
     }
@@ -401,7 +694,9 @@ class _DeltaSessionEditorScreenState
                 'rombels': g.rombels,
                 'categories': g.categories.map((c) => c.examId.toString()).toList(),
                 'display_mode': g.categories.map((c) => c.mode).toList(),
-                'jumlah_soal': g.categories.map((c) => c.jumlah).toList(),
+                'jumlah_soal': g.categories
+                    .map((c) => c.mode == 'sebagian' ? c.jumlah : null)
+                    .toList(),
               })
           .toList();
 
@@ -454,11 +749,11 @@ class _DeltaSessionEditorScreenState
             .toString();
 
     final subjectLabel = _subjectId == null
-        ? 'Pilih Mapel'
+        ? 'Pilih Mata Pelajaran'
         : (_subjects.firstWhere(
                 (s) => safeJsonInt(s['id']) == _subjectId,
                 orElse: () => const {})['nama'] ??
-            'Pilih Mapel')
+            'Pilih Mata Pelajaran')
             .toString();
 
     final assignedRombels = _questionGroups.expand((g) => g.rombels).toSet();
@@ -469,7 +764,7 @@ class _DeltaSessionEditorScreenState
     return Scaffold(
       appBar: AuroraGlassAppBar(
         title: _isEdit ? 'Edit Sesi Ujian' : 'Buat Sesi Ujian Baru',
-        subtitle: 'Pengaturan jadwal, rombel, kelompok soal & aturan',
+        subtitle: 'Pengaturan lengkap mode, jadwal, kelompok soal & peserta',
         gradient: AppTheme.deltaGradient,
       ),
       body: ResponsiveBodyFrame(
@@ -482,16 +777,65 @@ class _DeltaSessionEditorScreenState
                     subtitle: _error!,
                   )
                 : ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 36),
                     children: [
+                      // 1. Mode Sesi (Visual Cards)
+                      const ModernSectionHeader(
+                        title: '1. Mode Pelaksanaan Ujian',
+                        subtitle: 'Pilih metode pengerjaan siswa',
+                        accentColor: AppTheme.indigo,
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          _ModeCard(
+                            icon: Icons.devices_rounded,
+                            title: 'Digital CBT',
+                            selected: _mode == 'digital',
+                            onTap: () => setState(() => _mode = 'digital'),
+                          ),
+                          const SizedBox(width: 8),
+                          _ModeCard(
+                            icon: Icons.qr_code_scanner_rounded,
+                            title: 'Kertas LJK',
+                            selected: _mode == 'paper',
+                            onTap: () => setState(() => _mode = 'paper'),
+                          ),
+                          const SizedBox(width: 8),
+                          _ModeCard(
+                            icon: Icons.layers_rounded,
+                            title: 'Paket Soal',
+                            selected: _mode == 'paper_paket',
+                            onTap: () => setState(() => _mode = 'paper_paket'),
+                          ),
+                        ],
+                      ),
+                      if (_mode == 'paper_paket') ...[
+                        const SizedBox(height: 10),
+                        ModernCard(
+                          child: TextField(
+                            controller: _paketCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Jumlah Variasi Paket Soal',
+                              hintText: 'Contoh: 2',
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+
+                      // 2. Identitas & Jadwal
+                      const ModernSectionHeader(
+                        title: '2. Identitas & Jadwal Sesi',
+                        subtitle: 'Nama sesi, kegiatan, mapel & rentang waktu',
+                        accentColor: AppTheme.indigo,
+                      ),
+                      const SizedBox(height: 8),
                       ModernCard(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Text('Informasi Sesi Ujian',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w800, fontSize: 14)),
-                            const SizedBox(height: 10),
                             TextField(
                               controller: _namaCtrl,
                               decoration: const InputDecoration(
@@ -499,45 +843,6 @@ class _DeltaSessionEditorScreenState
                                 hintText: 'Contoh: ASAS Ganjil Matematika XII',
                               ),
                             ),
-                            const SizedBox(height: 10),
-                            BkDatePickerField(
-                              label: 'Mode Sesi',
-                              compact: true,
-                              valueText: _mode == 'digital'
-                                  ? 'Digital (CBT)'
-                                  : (_mode == 'paper'
-                                      ? 'Kertas (QR/LJK)'
-                                      : 'Kertas (Paket Soal)'),
-                              onTap: () async {
-                                final p =
-                                    await showAuroraOptionPickerModal<String>(
-                                  context: context,
-                                  title: 'Pilih Mode Sesi',
-                                  options: const [
-                                    AuroraPickerOption(
-                                        value: 'digital',
-                                        label: 'Digital (CBT)'),
-                                    AuroraPickerOption(
-                                        value: 'paper',
-                                        label: 'Kertas (QR/LJK)'),
-                                    AuroraPickerOption(
-                                        value: 'paper_paket',
-                                        label: 'Kertas (Paket Soal)'),
-                                  ],
-                                  currentValue: _mode,
-                                );
-                                if (p != null) setState(() => _mode = p);
-                              },
-                            ),
-                            if (_mode == 'paper_paket') ...[
-                              const SizedBox(height: 10),
-                              TextField(
-                                controller: _paketCtrl,
-                                keyboardType: TextInputType.number,
-                                decoration: const InputDecoration(
-                                    labelText: 'Jumlah Paket Soal'),
-                              ),
-                            ],
                             const SizedBox(height: 10),
                             BkDatePickerField(
                               label: 'Kegiatan Ujian',
@@ -570,19 +875,19 @@ class _DeltaSessionEditorScreenState
                               children: [
                                 Expanded(
                                   child: ChoiceChip(
-                                    selected: _modeMapel == 'semua',
-                                    label: const Text('Semua Mapel'),
+                                    selected: _modeMapel == 'khusus',
+                                    label: const Text('1 Mapel Khusus'),
                                     onSelected: (_) =>
-                                        setState(() => _modeMapel = 'semua'),
+                                        setState(() => _modeMapel = 'khusus'),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: ChoiceChip(
-                                    selected: _modeMapel == 'khusus',
-                                    label: const Text('Mapel Tertentu'),
-                                    onSelected: (_) =>
-                                        setState(() => _modeMapel = 'khusus'),
+                                    selected: _modeMapel == 'campuran',
+                                    label: const Text('Campuran Mapel'),
+                                    onSelected: (_) => setState(
+                                        () => _modeMapel = 'campuran'),
                                   ),
                                 ),
                               ],
@@ -611,17 +916,6 @@ class _DeltaSessionEditorScreenState
                                 },
                               ),
                             ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      ModernCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const Text('Jadwal & Durasi',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w800, fontSize: 14)),
                             const SizedBox(height: 10),
                             TextField(
                               controller: _durasiCtrl,
@@ -630,190 +924,280 @@ class _DeltaSessionEditorScreenState
                                   labelText: 'Durasi Ujian (menit) *'),
                             ),
                             const SizedBox(height: 10),
-                            BkDatePickerField(
-                              label: 'Waktu Mulai',
-                              compact: true,
-                              valueText: _fmtDisplay(_waktuMulai),
-                              onTap: () => _pickDateTime(isStart: true),
-                            ),
-                            const SizedBox(height: 10),
-                            BkDatePickerField(
-                              label: 'Waktu Selesai',
-                              compact: true,
-                              valueText: _fmtDisplay(_waktuSelesai),
-                              onTap: () => _pickDateTime(isStart: false),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      ModernCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
                             Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  'Kelompok Soal & Rombel (${_questionGroups.length})',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 14),
+                                Expanded(
+                                  child: BkDatePickerField(
+                                    label: 'Waktu Mulai',
+                                    compact: true,
+                                    valueText: _fmtDisplay(_waktuMulai),
+                                    onTap: () => _pickDateTime(isStart: true),
+                                  ),
                                 ),
-                                FilledButton.tonalIcon(
-                                  onPressed: () => _openGroupModal(),
-                                  icon: const Icon(Icons.add_rounded, size: 17),
-                                  label: const Text('Tambah'),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: BkDatePickerField(
+                                    label: 'Waktu Selesai',
+                                    compact: true,
+                                    valueText: _fmtDisplay(_waktuSelesai),
+                                    onTap: () => _pickDateTime(isStart: false),
+                                  ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 8),
-                            if (_questionGroups.isEmpty)
-                              const Text(
-                                'Belum ada kelompok soal & rombel.',
-                                style: TextStyle(
-                                    fontSize: 12.5, color: AppTheme.muted),
-                              )
-                            else
-                              ...List.generate(_questionGroups.length, (i) {
-                                final g = _questionGroups[i];
-                                return Container(
-                                  margin: const EdgeInsets.only(bottom: 8),
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    color: AppTheme.surface,
-                                    borderRadius: BorderRadius.circular(12),
-                                    border:
-                                        Border.all(color: AppTheme.cardBorder),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(g.name,
-                                                style: const TextStyle(
-                                                    fontWeight: FontWeight.w800,
-                                                    fontSize: 13)),
-                                            Text(
-                                              'Rombel: ${g.rombels.join(', ')}',
-                                              style: const TextStyle(
-                                                  fontSize: 11.5,
-                                                  color: AppTheme.muted),
-                                            ),
-                                            Text(
-                                              '${g.categories.length} kategori bank soal',
-                                              style: const TextStyle(
-                                                  fontSize: 11.5,
-                                                  color: AppTheme.indigo),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      IconButton(
-                                        icon: const Icon(Icons.edit_outlined,
-                                            size: 18),
-                                        onPressed: () =>
-                                            _openGroupModal(editIndex: i),
-                                      ),
-                                      IconButton(
-                                        icon: const Icon(
-                                            Icons.delete_outline_rounded,
-                                            size: 18,
-                                            color: Color(0xFFDC2626)),
-                                        onPressed: () => setState(
-                                            () => _questionGroups.removeAt(i)),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              }),
-                            if (eligibleStudents.isNotEmpty) ...[
-                              const Divider(height: 16),
-                              Text(
-                                'Peserta Khusus (${_selectedStudents.isEmpty ? 'Semua ${eligibleStudents.length} siswa rombel' : '${_selectedStudents.length} siswa dipilih'})',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w700, fontSize: 12.5),
-                              ),
-                              const SizedBox(height: 4),
-                              TextButton.icon(
-                                onPressed: () async {
-                                  await showBkFormModal<void>(
-                                    context: context,
-                                    title: 'Pilih Peserta Khusus (Opsional)',
-                                    subtitle:
-                                        'Kosongkan jika seluruh siswa di rombel terpilih ikut ujian',
-                                    child: StatefulBuilder(
-                                      builder: (ctx, setModal) => Column(
-                                        children: [
-                                          if (_selectedStudents.isNotEmpty)
-                                            Align(
-                                              alignment: Alignment.centerRight,
-                                              child: TextButton(
-                                                onPressed: () {
-                                                  setModal(() =>
-                                                      _selectedStudents.clear());
-                                                  setState(() {});
-                                                },
-                                                child:
-                                                    const Text('Reset Semua'),
-                                              ),
-                                            ),
-                                          ...eligibleStudents
-                                              .take(120)
-                                              .map((st) {
-                                            final sid = safeJsonInt(st['id']);
-                                            return CheckboxListTile(
-                                              dense: true,
-                                              value: _selectedStudents
-                                                  .contains(sid),
-                                              title: Text(
-                                                  (st['nama'] ?? '-')
-                                                      .toString(),
-                                                  style: const TextStyle(
-                                                      fontSize: 12.5)),
-                                              subtitle: Text(
-                                                  '${st['kelas'] ?? '-'} • ${st['nisn'] ?? '-'}',
-                                                  style: const TextStyle(
-                                                      fontSize: 11)),
-                                              onChanged: (v) {
-                                                setModal(() {
-                                                  if (v == true) {
-                                                    _selectedStudents.add(sid);
-                                                  } else {
-                                                    _selectedStudents
-                                                        .remove(sid);
-                                                  }
-                                                });
-                                                setState(() {});
-                                              },
-                                            );
-                                          }),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
-                                icon: const Icon(Icons.people_alt_outlined,
-                                    size: 17),
-                                label: const Text('Atur Daftar Peserta'),
-                              ),
-                            ],
                           ],
                         ),
                       ),
+                      const SizedBox(height: 16),
+
+                      // 3. Kelompok Soal & Rombel
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: ModernSectionHeader(
+                              title:
+                                  '3. Kelompok Soal (${_questionGroups.length})',
+                              subtitle: 'Kategori soal (Semua/Sebagian) & rombel',
+                              accentColor: AppTheme.indigo,
+                            ),
+                          ),
+                          FilledButton.tonalIcon(
+                            onPressed: () => _openGroupModal(),
+                            icon: const Icon(Icons.add_rounded, size: 17),
+                            label: const Text('Tambah'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (_questionGroups.isEmpty)
+                        ModernCard(
+                          child: const Text(
+                            'Belum ada kelompok soal. Ketuk "Tambah" untuk memilih kategori bank soal dan rombel peserta.',
+                            style:
+                                TextStyle(fontSize: 12.5, color: AppTheme.muted),
+                          ),
+                        )
+                      else
+                        ...List.generate(_questionGroups.length, (i) {
+                          final g = _questionGroups[i];
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: AppTheme.cardBorder),
+                              boxShadow: AppTheme.softShadow(AppTheme.indigo),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.layers_rounded,
+                                        color: AppTheme.indigo, size: 18),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        g.name,
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 14),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      icon: const Icon(Icons.edit_outlined,
+                                          size: 18),
+                                      onPressed: () =>
+                                          _openGroupModal(editIndex: i),
+                                    ),
+                                    IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      icon: const Icon(
+                                          Icons.delete_outline_rounded,
+                                          size: 18,
+                                          color: Color(0xFFDC2626)),
+                                      onPressed: () => setState(
+                                          () => _questionGroups.removeAt(i)),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                ...g.categories.map((c) {
+                                  final badge = c.mode == 'sebagian'
+                                      ? 'Sebagian (${c.jumlah ?? 0} soal)'
+                                      : 'Semua soal';
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 4),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.library_books_rounded,
+                                            size: 13, color: AppTheme.indigo),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            _examTitle(c.examId),
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600),
+                                          ),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 7, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: (c.mode == 'sebagian'
+                                                    ? AppTheme.accentAmber
+                                                    : AppTheme.emerald)
+                                                .withValues(alpha: 0.12),
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                          ),
+                                          child: Text(
+                                            badge,
+                                            style: TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: c.mode == 'sebagian'
+                                                  ? AppTheme.accentAmber
+                                                  : AppTheme.emerald,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }),
+                                const SizedBox(height: 6),
+                                Wrap(
+                                  spacing: 5,
+                                  runSpacing: 5,
+                                  children: g.rombels
+                                      .map((r) => Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 8, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: AppTheme.secondary
+                                                  .withValues(alpha: 0.10),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              r,
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppTheme.secondary,
+                                              ),
+                                            ),
+                                          ))
+                                      .toList(),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+
+                      if (eligibleStudents.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        ModernCard(
+                          onTap: () async {
+                            await showBkFormModal<void>(
+                              context: context,
+                              title: 'Pilih Peserta Khusus',
+                              subtitle:
+                                  'Kosongkan jika semua siswa rombel terpilih ikut ujian',
+                              child: StatefulBuilder(
+                                builder: (ctx, setModal) => Column(
+                                  children: [
+                                    if (_selectedStudents.isNotEmpty)
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: TextButton(
+                                          onPressed: () {
+                                            setModal(
+                                                () => _selectedStudents.clear());
+                                            setState(() {});
+                                          },
+                                          child: const Text('Reset Semua'),
+                                        ),
+                                      ),
+                                    ...eligibleStudents.take(150).map((st) {
+                                      final sid = safeJsonInt(st['id']);
+                                      return CheckboxListTile(
+                                        dense: true,
+                                        value: _selectedStudents.contains(sid),
+                                        title: Text(
+                                            (st['nama'] ?? '-').toString(),
+                                            style:
+                                                const TextStyle(fontSize: 12.5)),
+                                        subtitle: Text(
+                                            '${st['kelas'] ?? '-'} • ${st['nisn'] ?? '-'}',
+                                            style:
+                                                const TextStyle(fontSize: 11)),
+                                        onChanged: (v) {
+                                          setModal(() {
+                                            if (v == true) {
+                                              _selectedStudents.add(sid);
+                                            } else {
+                                              _selectedStudents.remove(sid);
+                                            }
+                                          });
+                                          setState(() {});
+                                        },
+                                      );
+                                    }),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                          child: Row(
+                            children: [
+                              const Icon(Icons.people_alt_rounded,
+                                  color: AppTheme.emerald),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Peserta Ujian',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 13.5),
+                                    ),
+                                    Text(
+                                      _selectedStudents.isEmpty
+                                          ? 'Semua ${eligibleStudents.length} siswa di rombel terpilih'
+                                          : '${_selectedStudents.length} peserta khusus dipilih',
+                                      style: const TextStyle(
+                                          fontSize: 12, color: AppTheme.muted),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Icon(Icons.chevron_right_rounded,
+                                  color: AppTheme.muted),
+                            ],
+                          ),
+                        ),
+                      ],
+
                       if (_mode == 'digital') ...[
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 16),
+                        const ModernSectionHeader(
+                          title: '4. Pengaturan Ujian Digital',
+                          subtitle: 'Token, pembahasan, batas login & ulang',
+                          accentColor: AppTheme.indigo,
+                        ),
+                        const SizedBox(height: 8),
                         ModernCard(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              const Text('Pengaturan Ujian Digital',
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 14)),
                               SwitchListTile(
                                 contentPadding: EdgeInsets.zero,
                                 title: const Text('Wajib Token Ujian',
@@ -833,7 +1217,8 @@ class _DeltaSessionEditorScreenState
                               ),
                               SwitchListTile(
                                 contentPadding: EdgeInsets.zero,
-                                title: const Text('Kirim Nilai Otomatis ke SISMIK',
+                                title: const Text(
+                                    'Kirim Nilai Otomatis ke SISMIK',
                                     style: TextStyle(fontSize: 13)),
                                 value: _autoSendSismik,
                                 onChanged: (v) =>
@@ -846,9 +1231,10 @@ class _DeltaSessionEditorScreenState
                                     child: BkDatePickerField(
                                       label: 'Maks. Kunci/Login',
                                       compact: true,
-                                      valueText: _maxLoginAttempts == 'unlimited'
-                                          ? 'Tanpa Batas'
-                                          : '${_maxLoginAttempts}x',
+                                      valueText:
+                                          _maxLoginAttempts == 'unlimited'
+                                              ? 'Tanpa Batas'
+                                              : '${_maxLoginAttempts}x',
                                       onTap: () async {
                                         final p =
                                             await showAuroraOptionPickerModal<
@@ -871,7 +1257,8 @@ class _DeltaSessionEditorScreenState
                                           currentValue: _maxLoginAttempts,
                                         );
                                         if (p != null) {
-                                          setState(() => _maxLoginAttempts = p);
+                                          setState(
+                                              () => _maxLoginAttempts = p);
                                         }
                                       },
                                     ),
@@ -892,7 +1279,8 @@ class _DeltaSessionEditorScreenState
                                           title: 'Maks. Ujian Ulang',
                                           options: const [
                                             AuroraPickerOption(
-                                                value: '0', label: '0x (Tidak Ada)'),
+                                                value: '0',
+                                                label: '0x (Tidak Ada)'),
                                             AuroraPickerOption(
                                                 value: '1', label: '1x'),
                                             AuroraPickerOption(
@@ -934,6 +1322,63 @@ class _DeltaSessionEditorScreenState
   }
 }
 
+class _ModeCard extends StatelessWidget {
+  const _ModeCard({
+    required this.icon,
+    required this.title,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppTheme.indigo.withValues(alpha: 0.10)
+                : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? AppTheme.indigo : AppTheme.cardBorder,
+              width: selected ? 1.6 : 1,
+            ),
+            boxShadow: selected ? AppTheme.softShadow(AppTheme.indigo) : null,
+          ),
+          child: Column(
+            children: [
+              Icon(icon,
+                  size: 22,
+                  color: selected ? AppTheme.indigo : AppTheme.muted),
+              const SizedBox(height: 6),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: selected ? AppTheme.indigo : AppTheme.ink,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _QgDraft {
   _QgDraft({
     required this.name,
@@ -954,6 +1399,6 @@ class _QgCatDraft {
   });
 
   final int examId;
-  final String mode;
-  final int? jumlah;
+  String mode;
+  int? jumlah;
 }
