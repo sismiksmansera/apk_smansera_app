@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/token_storage.dart';
+import '../../../core/sync/sholat_offline_service.dart';
 import '../../../core/sync/teacher_bootstrap_service.dart';
 import '../data/auth_repository.dart';
 import '../domain/auth_state.dart';
@@ -31,8 +32,17 @@ class AuthController extends StateNotifier<AuthState> {
   final Ref _ref;
 
   void _triggerGuruBootstrap({bool force = false}) {
-    if (state.user?.role == UserRole.guru) {
+    final u = state.user;
+    if (u == null) return;
+    if (u.role == UserRole.guru) {
       _ref.read(teacherBootstrapProvider.notifier).syncIfNeeded(force: force);
+    } else if (u.role == UserRole.siswa && u.isMuslim == true) {
+      _ref.read(sholatOfflineServiceProvider).syncSiswaKartu(force: force);
+    }
+    if (u.isPetugasSholat == true) {
+      _ref
+          .read(sholatOfflineServiceProvider)
+          .syncPetugasBootstrap(force: force);
     }
   }
 

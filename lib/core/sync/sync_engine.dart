@@ -93,6 +93,7 @@ class SyncEngine extends StateNotifier<SyncRunState> {
   }
 
   String _friendlyLabel(String endpoint) {
+    if (endpoint.contains('sholat')) return 'Mengirim Presensi Sholat';
     if (endpoint.contains('presensi')) return 'Mengirim Presensi Siswa';
     if (endpoint.contains('penilaian') || endpoint.contains('nilai')) {
       return 'Mengirim Penilaian Siswa';

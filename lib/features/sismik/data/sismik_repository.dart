@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/network/connectivity_service.dart';
 import '../../../core/sync/offline_repository.dart';
+import '../../../core/sync/sholat_offline_service.dart';
 import '../../../core/sync/sync_engine.dart';
 import '../../../core/sync/teacher_bootstrap_service.dart';
 import '../../../core/utils/app_clock.dart';
@@ -53,11 +54,17 @@ final offlineRepositoryProvider = Provider<OfflineRepository>((ref) {
 });
 
 class SismikRepository {
-  SismikRepository(this._offline, this._clients, [this._bootstrap]);
+  SismikRepository(
+    this._offline,
+    this._clients, [
+    this._bootstrap,
+    this._sholatOffline,
+  ]);
 
   final OfflineRepository _offline;
   final dynamic _clients;
   final TeacherBootstrapService? _bootstrap;
+  final SholatOfflineService? _sholatOffline;
 
   // ==================== SISWA ====================
 
@@ -83,16 +90,63 @@ class SismikRepository {
   }
 
   Future<Map<String, dynamic>> fetchSholatKartu() async {
-    final resp = await _clients.sismik.get<Map<String, dynamic>>('/siswa/sholat/kartu');
+    if (_sholatOffline != null) {
+      final online = await _offline.connectivity.isOnline();
+      if (online) {
+        final synced = await _sholatOffline.syncSiswaKartu(force: true);
+        if (synced != null) return synced;
+      }
+      final cached = await _sholatOffline.getCachedSiswaKartu();
+      if (cached != null) return cached;
+    }
+    final resp =
+        await _clients.sismik.get<Map<String, dynamic>>('/siswa/sholat/kartu');
     return resp.data ?? const <String, dynamic>{};
   }
 
   Future<Map<String, dynamic>> fetchSholatToken(String sesi) async {
-    final resp = await _clients.sismik.get<Map<String, dynamic>>(
-      '/siswa/sholat/token',
-      queryParameters: {'sesi': sesi},
-    );
-    return resp.data ?? const <String, dynamic>{};
+    final online = await _offline.connectivity.isOnline();
+    if (online) {
+      try {
+        final resp = await _clients.sismik.get<Map<String, dynamic>>(
+          '/siswa/sholat/token',
+          queryParameters: {'sesi': sesi},
+        );
+        if (resp.data != null) return resp.data!;
+      } catch (_) {
+        // Fallback ke token QR dinamis offline jika koneksi gagal
+      }
+    }
+    if (_sholatOffline != null) {
+      final cached = await _sholatOffline.getCachedSiswaKartu();
+      if (cached != null) {
+        final siswaId = (cached['siswa_id'] as num?)?.toInt() ?? 0;
+        final secret = cached['qr_secret']?.toString() ?? '';
+        final kartu = cached['kartu'] is Map ? cached['kartu'] as Map : null;
+        final sesiMap =
+            kartu?['sesi'] is Map ? kartu!['sesi'] as Map : null;
+        final sesiItem =
+            sesiMap?[sesi] is Map ? sesiMap![sesi] as Map : null;
+        final status = sesiItem?['status']?.toString() ?? 'aktif';
+        if (status != 'aktif') {
+          return {
+            'status': status,
+            'pesan': status == 'belum_mulai'
+                ? 'Sesi belum dimulai (${sesiItem?['jam_mulai'] ?? ''}).'
+                : (status == 'selesai'
+                    ? 'Sesi sudah berakhir (${sesiItem?['jam_selesai'] ?? ''}).'
+                    : 'Sesi tidak tersedia saat ini.'),
+          };
+        }
+        return _sholatOffline.generateOfflineToken(
+          siswaId: siswaId,
+          qrSecret: secret,
+          sesi: sesi,
+          sesiSelesai: sesiItem?['jam_selesai']?.toString(),
+        );
+      }
+    }
+    throw Exception('Tidak dapat terhubung ke server dan data sholat offline belum tersedia.');
   }
 
   Future<Map<String, dynamic>> fetchSiswaPresensiDetail({
@@ -254,26 +308,69 @@ class SismikRepository {
   // ==================== PETUGAS SHOLAT ====================
 
   Future<Map<String, dynamic>> fetchPetugasSholatStatus() async {
-    final resp = await _clients.sismik.get<Map<String, dynamic>>('/sholat/petugas/status');
+    final online = await _offline.connectivity.isOnline();
+    if (online) {
+      try {
+        final resp = await _clients.sismik
+            .get<Map<String, dynamic>>('/sholat/petugas/status');
+        final data = resp.data ?? const <String, dynamic>{};
+        if (_sholatOffline != null && data['is_petugas'] == true) {
+          // Segarkan cache daftar siswa offline di latar belakang bila kadaluwarsa
+          _sholatOffline.syncPetugasBootstrap();
+        }
+        return data;
+      } catch (_) {}
+    }
+    if (_sholatOffline != null) {
+      final offline = await _sholatOffline.buildOfflinePetugasStatus();
+      if (offline != null) return offline;
+    }
+    final resp = await _clients.sismik
+        .get<Map<String, dynamic>>('/sholat/petugas/status');
     return resp.data ?? const <String, dynamic>{};
   }
 
   Future<Map<String, dynamic>> prosesScanSholat(String qr) async {
-    final resp = await _clients.sismik.post<Map<String, dynamic>>(
-      '/sholat/petugas/scan',
-      data: {'qr': qr},
-    );
-    return resp.data ?? const <String, dynamic>{};
+    final online = await _offline.connectivity.isOnline();
+    if (online) {
+      try {
+        final resp = await _clients.sismik.post<Map<String, dynamic>>(
+          '/sholat/petugas/scan',
+          data: {'qr': qr},
+        );
+        if (resp.data != null) return resp.data!;
+      } catch (e) {
+        if (e is DioException &&
+            e.response != null &&
+            e.response!.data is Map<String, dynamic>) {
+          return e.response!.data as Map<String, dynamic>;
+        }
+        // Fallback ke antrean scan offline jika koneksi terputus
+      }
+    }
+    if (_sholatOffline != null) {
+      return _sholatOffline.processOfflineScan(qr);
+    }
+    throw Exception('Tidak dapat mengirim hasil scan saat offline.');
   }
 
   Future<List<Map<String, dynamic>>> cariSiswaSholat(String query) async {
-    final resp = await _clients.sismik.get<List<dynamic>>(
-      '/sholat/petugas/cari-siswa',
-      queryParameters: {'q': query},
-    );
-    return (resp.data ?? const [])
-        .whereType<Map<String, dynamic>>()
-        .toList();
+    final online = await _offline.connectivity.isOnline();
+    if (online) {
+      try {
+        final resp = await _clients.sismik.get<List<dynamic>>(
+          '/sholat/petugas/cari-siswa',
+          queryParameters: {'q': query},
+        );
+        return (resp.data ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .toList();
+      } catch (_) {}
+    }
+    if (_sholatOffline != null) {
+      return _sholatOffline.cariSiswaOffline(query);
+    }
+    return const [];
   }
 
   Future<Map<String, dynamic>> catatManualSholat({
@@ -1907,5 +2004,6 @@ final sismikRepositoryProvider = Provider<SismikRepository>((ref) {
     ref.watch(offlineRepositoryProvider),
     ref.watch(apiClientsProvider),
     ref.watch(teacherBootstrapProvider.notifier),
+    ref.watch(sholatOfflineServiceProvider),
   );
 });
