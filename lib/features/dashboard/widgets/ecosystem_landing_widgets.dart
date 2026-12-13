@@ -51,86 +51,64 @@ class EcosystemHeroBanner extends StatelessWidget {
       if (tanggal != null && tanggal!.isNotEmpty) tanggal,
     ].join(' • ');
 
-    return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFF091124),
-            Color(0xFF0E2A4D),
-            Color(0xFF0F4C81),
-            Color(0xFF0D9488),
-          ],
-          stops: [0.0, 0.36, 0.72, 1.0],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(26),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF091124).withValues(alpha: 0.28),
-            blurRadius: 26,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(26),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: CustomPaint(
-                painter: _HeroMeshPainter(),
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [
+                Color(0xFF091124),
+                Color(0xFF0E2A4D),
+                Color(0xFF0F4C81),
+                Color(0xFF0D9488),
+              ],
+              stops: [0.0, 0.36, 0.72, 1.0],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
             ),
-            Positioned(
-              right: -45,
-              top: -45,
-              child: Container(
-                width: 170,
-                height: 170,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      const Color(0xFF2DD4BF).withValues(alpha: 0.28),
-                      Colors.transparent,
-                    ],
+            borderRadius: BorderRadius.circular(26),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF091124).withValues(alpha: 0.28),
+                blurRadius: 26,
+                offset: const Offset(0, 12),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(26),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _HeroMeshPainter(),
                   ),
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Baris konteks waktu & periode (ringkas, tanpa duplikasi header)
-                  Row(
-                    children: [
-                      if (tp != null)
-                        _GlassTag(
-                          icon: Icons.auto_awesome_rounded,
-                          text: 'TP $tp • ${smt ?? ''}',
-                          accent: const Color(0xFF5EEAD4),
-                        ),
-                      const Spacer(),
-                      if (dateLabel.isNotEmpty)
-                        _GlassTag(
-                          icon: AppClock.isTesting
-                              ? Icons.science_rounded
-                              : Icons.calendar_today_rounded,
-                          text: AppClock.isTesting
-                              ? 'TEST • $dateLabel'
-                              : dateLabel,
-                          accent: AppClock.isTesting
-                              ? const Color(0xFFFBBF24)
-                              : null,
-                        ),
-                    ],
+                Positioned(
+                  right: -45,
+                  top: -45,
+                  child: Container(
+                    width: 170,
+                    height: 170,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          const Color(0xFF2DD4BF).withValues(alpha: 0.28),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 14),
-                  // Identitas pengguna
-                  Row(
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 15),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Identitas pengguna
+                      Row(
                     children: [
                       UserProfileAvatar(
                         user: user,
@@ -281,6 +259,41 @@ class EcosystemHeroBanner extends StatelessWidget {
           ],
         ),
       ),
+        ),
+        if (tp != null || dateLabel.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppTheme.cardBorder),
+              boxShadow: AppTheme.softShadow(),
+            ),
+            child: Row(
+              children: [
+                if (tp != null)
+                  _LightContextChip(
+                    icon: Icons.auto_awesome_rounded,
+                    text: 'TP $tp • ${smt ?? ''}',
+                    color: AppTheme.primary,
+                  ),
+                const Spacer(),
+                if (dateLabel.isNotEmpty)
+                  _LightContextChip(
+                    icon: AppClock.isTesting
+                        ? Icons.science_rounded
+                        : Icons.calendar_today_rounded,
+                    text: AppClock.isTesting ? 'TEST • $dateLabel' : dateLabel,
+                    color: AppClock.isTesting
+                        ? AppTheme.accentAmber
+                        : AppTheme.secondary,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -303,37 +316,37 @@ class _HeroMeshPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-class _GlassTag extends StatelessWidget {
-  const _GlassTag({
+class _LightContextChip extends StatelessWidget {
+  const _LightContextChip({
     required this.icon,
     required this.text,
-    this.accent,
+    required this.color,
   });
 
   final IconData icon;
   final String text;
-  final Color? accent;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.11),
+        color: color.withValues(alpha: 0.09),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+        border: Border.all(color: color.withValues(alpha: 0.22)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 11.5, color: accent ?? Colors.white),
+          Icon(icon, size: 12, color: color),
           const SizedBox(width: 5),
           Text(
             text,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
+            style: TextStyle(
+              color: color,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
