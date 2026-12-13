@@ -434,276 +434,181 @@ class _DeltaTeacherSessionsScreenState
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 92),
                       children: [
-                        // Hero Summary Banner matching DeltaHub / GuruBkHome
+                        // Compact Hero Summary Strip
                         HeroAuroraCard(
                           gradient: AppTheme.deltaGradient,
                           shadowColor: AppTheme.indigo,
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 12),
+                          child: Row(
                             children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    width: 42,
-                                    height: 42,
-                                    decoration: BoxDecoration(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.18),
-                                      borderRadius: BorderRadius.circular(13),
-                                      border: Border.all(
-                                        color: Colors.white
-                                            .withValues(alpha: 0.28),
-                                      ),
-                                    ),
-                                    child: const Icon(Icons.tune_rounded,
-                                        color: Colors.white, size: 22),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        const Text(
-                                          'Manajemen Sesi Ujian',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 15.5,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                        Text(
-                                          'Atur jadwal, kelompok soal, token & akses guru',
-                                          style: TextStyle(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.85),
-                                            fontSize: 11.5,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
+                              _HeroStatPill(
+                                label: 'Total Sesi',
+                                value: '${_sessions.length}',
+                                icon: Icons.layers_rounded,
                               ),
-                              const SizedBox(height: 14),
-                              Row(
-                                children: [
-                                  _HeroStatPill(
-                                    label: 'Total Sesi',
-                                    value: '${_sessions.length}',
-                                    icon: Icons.layers_rounded,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  _HeroStatPill(
-                                    label: 'Aktif',
-                                    value: '$activeCount',
-                                    icon: Icons.play_circle_fill_rounded,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  _HeroStatPill(
-                                    label: 'Selesai',
-                                    value: '$endedCount',
-                                    icon: Icons.task_alt_rounded,
-                                  ),
-                                ],
+                              const SizedBox(width: 8),
+                              _HeroStatPill(
+                                label: 'Aktif',
+                                value: '$activeCount',
+                                icon: Icons.play_circle_fill_rounded,
+                              ),
+                              const SizedBox(width: 8),
+                              _HeroStatPill(
+                                label: 'Selesai',
+                                value: '$endedCount',
+                                icon: Icons.task_alt_rounded,
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 10),
 
-                        // Dimensional Filter Card
-                        ModernCard(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                        // Compact Search + Horizontal Filter Pills
+                        TextField(
+                          controller: _searchCtrl,
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            hintText: 'Cari nama sesi, token, atau mapel...',
+                            prefixIcon: const Icon(Icons.search_rounded),
+                            suffixIcon: hasFilter
+                                ? IconButton(
+                                    tooltip: 'Reset Filter',
+                                    icon: const Icon(
+                                        Icons.filter_alt_off_rounded,
+                                        color: Color(0xFFDC2626)),
+                                    onPressed: () => setState(() {
+                                      _activityFilter = '';
+                                      _subjectFilter = '';
+                                      _rombelFilter = '';
+                                      _dateFilter = '';
+                                      _searchCtrl.clear();
+                                    }),
+                                  )
+                                : null,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
                             children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.filter_list_rounded,
-                                      size: 18, color: AppTheme.indigo),
-                                  const SizedBox(width: 6),
-                                  const Text(
-                                    'Filter & Pencarian',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 13.5,
-                                      color: AppTheme.ink,
-                                    ),
-                                  ),
-                                  const Spacer(),
-                                  if (hasFilter)
-                                    InkWell(
-                                      onTap: () => setState(() {
-                                        _activityFilter = '';
-                                        _subjectFilter = '';
-                                        _rombelFilter = '';
-                                        _dateFilter = '';
-                                        _searchCtrl.clear();
-                                      }),
-                                      child: const Text(
-                                        'Reset',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: Color(0xFFDC2626),
-                                        ),
-                                      ),
-                                    ),
-                                ],
+                              _FilterChipBtn(
+                                icon: Icons.event_note_rounded,
+                                label: activityLabel,
+                                active: _activityFilter.isNotEmpty,
+                                onTap: () async {
+                                  final p = await showAuroraOptionPickerModal<
+                                      String>(
+                                    context: context,
+                                    title: 'Filter Kegiatan Ujian',
+                                    options: [
+                                      const AuroraPickerOption(
+                                          value: '', label: 'Semua Kegiatan'),
+                                      const AuroraPickerOption(
+                                          value: 'none',
+                                          label: 'Tanpa Kegiatan'),
+                                      ..._activities.map((a) =>
+                                          AuroraPickerOption(
+                                            value: '${a['id']}',
+                                            label:
+                                                (a['nama_kegiatan'] ?? '-')
+                                                    .toString(),
+                                          )),
+                                    ],
+                                    currentValue: _activityFilter,
+                                  );
+                                  if (p != null) {
+                                    setState(() => _activityFilter = p);
+                                  }
+                                },
                               ),
-                              const SizedBox(height: 10),
-                              TextField(
-                                controller: _searchCtrl,
-                                onChanged: (_) => setState(() {}),
-                                decoration: const InputDecoration(
-                                  hintText:
-                                      'Cari nama sesi, token, atau mapel...',
-                                  prefixIcon: Icon(Icons.search_rounded),
-                                ),
+                              const SizedBox(width: 6),
+                              _FilterChipBtn(
+                                icon: Icons.menu_book_rounded,
+                                label: _subjectFilter.isEmpty
+                                    ? 'Mapel'
+                                    : _subjectFilter,
+                                active: _subjectFilter.isNotEmpty,
+                                onTap: () async {
+                                  final p = await showAuroraOptionPickerModal<
+                                      String>(
+                                    context: context,
+                                    title: 'Filter Mata Pelajaran',
+                                    options: [
+                                      const AuroraPickerOption(
+                                          value: '', label: 'Semua Mapel'),
+                                      ..._availableSubjects.map((s) =>
+                                          AuroraPickerOption(
+                                              value: s, label: s)),
+                                    ],
+                                    currentValue: _subjectFilter,
+                                  );
+                                  if (p != null) {
+                                    setState(() => _subjectFilter = p);
+                                  }
+                                },
                               ),
-                              const SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: BkDatePickerField(
-                                      label: 'Kegiatan',
-                                      compact: true,
-                                      valueText: activityLabel,
-                                      onTap: () async {
-                                        final p =
-                                            await showAuroraOptionPickerModal<
-                                                String>(
-                                          context: context,
-                                          title: 'Filter Kegiatan Ujian',
-                                          options: [
-                                            const AuroraPickerOption(
-                                                value: '',
-                                                label: 'Semua Kegiatan'),
-                                            const AuroraPickerOption(
-                                                value: 'none',
-                                                label: 'Tanpa Kegiatan'),
-                                            ..._activities.map((a) =>
-                                                AuroraPickerOption(
-                                                  value: '${a['id']}',
-                                                  label:
-                                                      (a['nama_kegiatan'] ??
-                                                              '-')
-                                                          .toString(),
-                                                )),
-                                          ],
-                                          currentValue: _activityFilter,
-                                        );
-                                        if (p != null) {
-                                          setState(() => _activityFilter = p);
-                                        }
-                                      },
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: BkDatePickerField(
-                                      label: 'Mapel',
-                                      compact: true,
-                                      valueText: _subjectFilter.isEmpty
-                                          ? 'Semua Mapel'
-                                          : _subjectFilter,
-                                      onTap: () async {
-                                        final p =
-                                            await showAuroraOptionPickerModal<
-                                                String>(
-                                          context: context,
-                                          title: 'Filter Mata Pelajaran',
-                                          options: [
-                                            const AuroraPickerOption(
-                                                value: '',
-                                                label: 'Semua Mapel'),
-                                            ..._availableSubjects.map((s) =>
-                                                AuroraPickerOption(
-                                                    value: s, label: s)),
-                                          ],
-                                          currentValue: _subjectFilter,
-                                        );
-                                        if (p != null) {
-                                          setState(() => _subjectFilter = p);
-                                        }
-                                      },
-                                    ),
-                                  ),
-                                ],
+                              const SizedBox(width: 6),
+                              _FilterChipBtn(
+                                icon: Icons.groups_rounded,
+                                label: _rombelFilter.isEmpty
+                                    ? 'Rombel'
+                                    : _rombelFilter,
+                                active: _rombelFilter.isNotEmpty,
+                                onTap: () async {
+                                  final p = await showAuroraOptionPickerModal<
+                                      String>(
+                                    context: context,
+                                    title: 'Filter Rombel',
+                                    options: [
+                                      const AuroraPickerOption(
+                                          value: '', label: 'Semua Rombel'),
+                                      ..._availableRombels.map((r) =>
+                                          AuroraPickerOption(
+                                              value: r, label: r)),
+                                    ],
+                                    currentValue: _rombelFilter,
+                                  );
+                                  if (p != null) {
+                                    setState(() => _rombelFilter = p);
+                                  }
+                                },
                               ),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: BkDatePickerField(
-                                      label: 'Rombel',
-                                      compact: true,
-                                      valueText: _rombelFilter.isEmpty
-                                          ? 'Semua Rombel'
-                                          : _rombelFilter,
-                                      onTap: () async {
-                                        final p =
-                                            await showAuroraOptionPickerModal<
-                                                String>(
-                                          context: context,
-                                          title: 'Filter Rombel',
-                                          options: [
-                                            const AuroraPickerOption(
-                                                value: '',
-                                                label: 'Semua Rombel'),
-                                            ..._availableRombels.map((r) =>
-                                                AuroraPickerOption(
-                                                    value: r, label: r)),
-                                          ],
-                                          currentValue: _rombelFilter,
-                                        );
-                                        if (p != null) {
-                                          setState(() => _rombelFilter = p);
-                                        }
-                                      },
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: BkDatePickerField(
-                                      label: 'Tanggal',
-                                      compact: true,
-                                      valueText: _dateFilter.isEmpty
-                                          ? 'Semua Tanggal'
-                                          : formatBkDate(_dateFilter),
-                                      onTap: () async {
-                                        final dt = await showDatePicker(
-                                          context: context,
-                                          initialDate:
-                                              DateTime.tryParse(_dateFilter) ??
-                                                  DateTime.now(),
-                                          firstDate: DateTime(2023),
-                                          lastDate: DateTime(2035),
-                                        );
-                                        if (dt != null) {
-                                          setState(() => _dateFilter =
-                                              DateFormat('yyyy-MM-dd')
-                                                  .format(dt));
-                                        }
-                                      },
-                                    ),
-                                  ),
-                                ],
+                              const SizedBox(width: 6),
+                              _FilterChipBtn(
+                                icon: Icons.calendar_today_rounded,
+                                label: _dateFilter.isEmpty
+                                    ? 'Tanggal'
+                                    : formatBkDate(_dateFilter),
+                                active: _dateFilter.isNotEmpty,
+                                onTap: () async {
+                                  final dt = await showDatePicker(
+                                    context: context,
+                                    initialDate:
+                                        DateTime.tryParse(_dateFilter) ??
+                                            DateTime.now(),
+                                    firstDate: DateTime(2023),
+                                    lastDate: DateTime(2035),
+                                  );
+                                  if (dt != null) {
+                                    setState(() => _dateFilter =
+                                        DateFormat('yyyy-MM-dd').format(dt));
+                                  }
+                                },
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 12),
 
                         ModernSectionHeader(
                           title: 'Daftar Sesi Ujian (${sessions.length})',
                           subtitle:
-                              'Ketuk mapel atau rombel pada kartu untuk melihat detail',
+                              'Ketuk mapel atau rombel untuk detail • token untuk salin',
                           accentColor: AppTheme.indigo,
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
 
                         if (sessions.isEmpty)
                           const EmptyModernState(
@@ -880,124 +785,117 @@ class _DeltaTeacherSessionsScreenState
                                                 ],
                                               ),
                                             ),
-                                            if (subjects.isNotEmpty) ...[
-                                              const SizedBox(height: 10),
-                                              Wrap(
-                                                spacing: 6,
-                                                runSpacing: 6,
-                                                children: subjects
-                                                    .map((sub) => InkWell(
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(10),
-                                                          onTap: () =>
-                                                              _showCategoriesModal(
-                                                                  nama, s),
-                                                          child: Container(
-                                                            padding:
-                                                                const EdgeInsets
-                                                                    .symmetric(
-                                                                    horizontal:
-                                                                        9,
-                                                                    vertical:
-                                                                        5),
-                                                            decoration:
-                                                                BoxDecoration(
-                                                              color: AppTheme
-                                                                  .indigo
-                                                                  .withValues(
-                                                                      alpha:
-                                                                          0.09),
-                                                              borderRadius:
-                                                                  BorderRadius
-                                                                      .circular(
-                                                                          10),
-                                                            ),
-                                                            child: Row(
-                                                              mainAxisSize:
-                                                                  MainAxisSize
-                                                                      .min,
-                                                              children: [
-                                                                const Icon(
-                                                                  Icons
-                                                                      .menu_book_rounded,
-                                                                  size: 13,
-                                                                  color: AppTheme
-                                                                      .indigo,
-                                                                ),
-                                                                const SizedBox(
-                                                                    width: 5),
-                                                                Text(
-                                                                  sub,
-                                                                  style: const TextStyle(
-                                                                      fontSize:
-                                                                          11.5,
-                                                                      fontWeight:
-                                                                          FontWeight
-                                                                              .w700,
-                                                                      color: AppTheme
-                                                                          .indigo),
-                                                                ),
-                                                              ],
-                                                            ),
-                                                          ),
-                                                        ))
-                                                    .toList(),
-                                              ),
-                                            ],
-                                            if (rombels.isNotEmpty) ...[
+                                            if (subjects.isNotEmpty ||
+                                                rombels.isNotEmpty) ...[
                                               const SizedBox(height: 8),
                                               Wrap(
                                                 spacing: 6,
                                                 runSpacing: 6,
-                                                children: rombels.map((r) {
-                                                  final rb =
-                                                      (r['rombel'] ?? '-')
-                                                          .toString();
-                                                  final cnt =
-                                                      safeJsonInt(r['count']);
-                                                  return InkWell(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            10),
-                                                    onTap: () =>
-                                                        _showRombelStudentsModal(
-                                                            nama, rb),
-                                                    child: Container(
-                                                      padding: const EdgeInsets
-                                                          .symmetric(
-                                                          horizontal: 9,
-                                                          vertical: 4),
-                                                      decoration: BoxDecoration(
-                                                        color: AppTheme
-                                                            .secondary
-                                                            .withValues(
-                                                                alpha: 0.10),
+                                                children: [
+                                                  ...subjects.map((sub) => InkWell(
                                                         borderRadius:
                                                             BorderRadius
-                                                                .circular(10),
-                                                      ),
-                                                      child: Text(
-                                                        '$rb ($cnt)',
-                                                        style: const TextStyle(
-                                                          fontSize: 11.5,
-                                                          fontWeight:
-                                                              FontWeight.w700,
+                                                                .circular(9),
+                                                        onTap: () =>
+                                                            _showCategoriesModal(
+                                                                nama, s),
+                                                        child: Container(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                                  horizontal: 8,
+                                                                  vertical: 4),
+                                                          decoration:
+                                                              BoxDecoration(
+                                                            color: AppTheme
+                                                                .indigo
+                                                                .withValues(
+                                                                    alpha:
+                                                                        0.09),
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                                        9),
+                                                          ),
+                                                          child: Row(
+                                                            mainAxisSize:
+                                                                MainAxisSize
+                                                                    .min,
+                                                            children: [
+                                                              const Icon(
+                                                                Icons
+                                                                    .menu_book_rounded,
+                                                                size: 12,
+                                                                color: AppTheme
+                                                                    .indigo,
+                                                              ),
+                                                              const SizedBox(
+                                                                  width: 4),
+                                                              Text(
+                                                                sub,
+                                                                style: const TextStyle(
+                                                                    fontSize:
+                                                                        11,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w700,
+                                                                    color: AppTheme
+                                                                        .indigo),
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                      )),
+                                                  ...rombels.map((r) {
+                                                    final rb =
+                                                        (r['rombel'] ?? '-')
+                                                            .toString();
+                                                    final cnt =
+                                                        safeJsonInt(r['count']);
+                                                    return InkWell(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              9),
+                                                      onTap: () =>
+                                                          _showRombelStudentsModal(
+                                                              nama, rb),
+                                                      child: Container(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                                horizontal: 8,
+                                                                vertical: 4),
+                                                        decoration:
+                                                            BoxDecoration(
                                                           color: AppTheme
-                                                              .secondary,
+                                                              .secondary
+                                                              .withValues(
+                                                                  alpha: 0.10),
+                                                          borderRadius:
+                                                              BorderRadius
+                                                                  .circular(9),
+                                                        ),
+                                                        child: Text(
+                                                          '$rb ($cnt)',
+                                                          style:
+                                                              const TextStyle(
+                                                            fontSize: 11,
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                            color: AppTheme
+                                                                .secondary,
+                                                          ),
                                                         ),
                                                       ),
-                                                    ),
-                                                  );
-                                                }).toList(),
+                                                    );
+                                                  }),
+                                                ],
                                               ),
                                             ],
-                                            const SizedBox(height: 12),
-                                            const Divider(height: 1),
                                             const SizedBox(height: 10),
-                                            Wrap(
-                                              spacing: 8,
-                                              runSpacing: 8,
+                                            const Divider(height: 1),
+                                            const SizedBox(height: 8),
+                                            Row(
                                               children: [
                                                 _ActionPill(
                                                   icon: Icons.edit_rounded,
@@ -1014,6 +912,7 @@ class _DeltaTeacherSessionsScreenState
                                                     if (saved == true) _load();
                                                   }),
                                                 ),
+                                                const SizedBox(width: 6),
                                                 _ActionPill(
                                                   icon: status == 'active'
                                                       ? Icons
@@ -1070,11 +969,16 @@ class _DeltaTeacherSessionsScreenState
                                                     _load();
                                                   },
                                                 ),
-                                                _ActionPill(
-                                                  icon: Icons.copy_rounded,
-                                                  label: 'Duplikat',
-                                                  color: AppTheme.primary,
-                                                  onTap: () async {
+                                                const Spacer(),
+                                                IconButton(
+                                                  tooltip: 'Duplikat',
+                                                  visualDensity:
+                                                      VisualDensity.compact,
+                                                  icon: const Icon(
+                                                      Icons.copy_rounded,
+                                                      size: 18,
+                                                      color: AppTheme.primary),
+                                                  onPressed: () async {
                                                     await ref
                                                         .read(
                                                             deltaRepositoryProvider)
@@ -1082,21 +986,30 @@ class _DeltaTeacherSessionsScreenState
                                                     _load();
                                                   },
                                                 ),
-                                                _ActionPill(
-                                                  icon: Icons.share_rounded,
-                                                  label: 'Bagikan',
-                                                  color: AppTheme.secondary,
-                                                  onTap: () =>
+                                                IconButton(
+                                                  tooltip: 'Bagikan',
+                                                  visualDensity:
+                                                      VisualDensity.compact,
+                                                  icon: const Icon(
+                                                      Icons.share_rounded,
+                                                      size: 18,
+                                                      color:
+                                                          AppTheme.secondary),
+                                                  onPressed: () =>
                                                       _openShareModal(id, nama),
                                                 ),
                                                 if (!isShared)
-                                                  _ActionPill(
-                                                    icon: Icons
-                                                        .delete_outline_rounded,
-                                                    label: 'Hapus',
-                                                    color:
-                                                        const Color(0xFFDC2626),
-                                                    onTap: () async {
+                                                  IconButton(
+                                                    tooltip: 'Hapus',
+                                                    visualDensity:
+                                                        VisualDensity.compact,
+                                                    icon: const Icon(
+                                                      Icons
+                                                          .delete_outline_rounded,
+                                                      size: 18,
+                                                      color: Color(0xFFDC2626),
+                                                    ),
+                                                    onPressed: () async {
                                                       final ok =
                                                           await showDialog<
                                                               bool>(
@@ -1320,6 +1233,63 @@ class _ActionPill extends StatelessWidget {
                 fontWeight: FontWeight.w700,
                 color: color,
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterChipBtn extends StatelessWidget {
+  const _FilterChipBtn({
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: active ? AppTheme.indigo.withValues(alpha: 0.12) : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: active ? AppTheme.indigo : AppTheme.cardBorder,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 14,
+              color: active ? AppTheme.indigo : AppTheme.muted,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: active ? AppTheme.indigo : AppTheme.ink,
+              ),
+            ),
+            const SizedBox(width: 3),
+            Icon(
+              Icons.expand_more_rounded,
+              size: 16,
+              color: active ? AppTheme.indigo : AppTheme.muted,
             ),
           ],
         ),
