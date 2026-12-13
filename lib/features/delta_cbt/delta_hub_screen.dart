@@ -5,6 +5,7 @@ import '../../core/widgets/modern_widgets.dart';
 import '../auth/presentation/auth_controller.dart';
 import 'presentation/delta_bank_soal_screen.dart';
 import 'presentation/delta_section_screen.dart';
+import 'presentation/delta_teacher_sessions_screen.dart';
 import 'presentation/student_sessions_screen.dart';
 import 'presentation/teacher_omr_scan_screen.dart';
 
@@ -27,16 +28,12 @@ class DeltaHubScreen extends ConsumerWidget {
               builder: (_) => const DeltaBankSoalScreen(),
             ),
             _DeltaModule(
-              title: 'Monitor Sesi Live',
-              subtitle: 'Pantau peserta, kunci & sinkron SISMIK',
-              badge: 'Live',
+              title: 'Sesi Ujian & Setting',
+              subtitle: 'Buat, edit, filter, aktifkan & bagikan sesi ujian',
+              badge: 'Sesi',
               icon: Icons.monitor_heart_rounded,
               color: AppTheme.primary,
-              builder: (_) => const DeltaSectionScreen(
-                title: 'Sesi Ujian Guru',
-                endpoint: '/teacher/sessions',
-                cacheKey: 'delta:teacher:sessions',
-              ),
+              builder: (_) => const DeltaTeacherSessionsScreen(),
             ),
             _DeltaModule(
               title: 'Quiz Interaktif',

@@ -530,6 +530,91 @@ class DeltaRepository {
     final resp = await clients.delta.post<dynamic>('/teacher/bank-soal/ai/store', data: data);
     return safeJsonMap(resp.data);
   }
+
+  // ==================== SESI UJIAN GURU ====================
+
+  Future<List<Map<String, dynamic>>> fetchTeacherSessions({
+    String? activityId,
+  }) async {
+    final resp = await clients.delta.get<dynamic>(
+      '/teacher/sessions',
+      queryParameters: {
+        if (activityId != null && activityId.isNotEmpty && activityId != 'none')
+          'activity_id': activityId,
+      },
+    );
+    return safeJsonMapList(
+      resp.data is Map ? resp.data['sessions'] ?? resp.data['data'] : resp.data,
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> fetchTeacherActivities() async {
+    final resp = await clients.delta.get<dynamic>('/teacher/sessions/activities');
+    return safeJsonMapList(
+      resp.data is Map ? resp.data['activities'] ?? resp.data['data'] : resp.data,
+    );
+  }
+
+  Future<Map<String, dynamic>> fetchSessionCreateData() async {
+    final resp = await clients.delta.get<dynamic>('/teacher/sessions/create-data');
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> fetchSessionDetail(int id) async {
+    final resp = await clients.delta.get<dynamic>('/teacher/sessions/$id');
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> createSession(Map<String, dynamic> data) async {
+    final resp = await clients.delta.post<dynamic>('/teacher/sessions', data: data);
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> updateSession(int id, Map<String, dynamic> data) async {
+    final resp = await clients.delta.put<dynamic>('/teacher/sessions/$id', data: data);
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> copySession(int id) async {
+    final resp = await clients.delta.post<dynamic>('/teacher/sessions/$id/copy');
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> toggleSessionStatus(int id) async {
+    final resp = await clients.delta.post<dynamic>('/teacher/sessions/$id/toggle-status');
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> deleteSession(int id) async {
+    final resp = await clients.delta.delete<dynamic>('/teacher/sessions/$id');
+    return safeJsonMap(resp.data);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchAllTeachers() async {
+    final resp = await clients.delta.get<dynamic>('/teacher/sessions/teachers');
+    return safeJsonMapList(
+      resp.data is Map ? resp.data['teachers'] ?? resp.data['data'] : resp.data,
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> fetchSessionShares(int id) async {
+    final resp = await clients.delta.get<dynamic>('/teacher/sessions/$id/shares');
+    return safeJsonMapList(
+      resp.data is Map ? resp.data['shares'] ?? resp.data['data'] : resp.data,
+    );
+  }
+
+  Future<Map<String, dynamic>> addSessionShare(int id, String nip) async {
+    final resp = await clients.delta.post<dynamic>(
+      '/teacher/sessions/$id/share',
+      data: {'nip': nip},
+    );
+    return safeJsonMap(resp.data);
+  }
+
+  Future<void> removeSessionShare(int id, String nip) async {
+    await clients.delta.delete<dynamic>('/teacher/sessions/$id/share/$nip');
+  }
 }
 
 final deltaRepositoryProvider = Provider<DeltaRepository>((ref) {
