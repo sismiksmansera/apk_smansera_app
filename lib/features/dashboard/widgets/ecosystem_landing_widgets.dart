@@ -20,7 +20,7 @@ class EcosystemHeroBanner extends StatelessWidget {
     this.onAvatarTap,
   });
 
-  final AuthUser user;
+  final UserProfile user;
   final String greeting;
   final String identityLine;
   final int connectedCount;
