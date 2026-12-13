@@ -1829,9 +1829,24 @@ class _DeltaQuestionDetailScreenState
                 ),
               ),
         body: ResponsiveBodyFrame(
-          child: ListView(
-            controller: _scrollCtrl,
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 240),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, anim) => FadeTransition(
+              opacity: anim,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0.04, 0),
+                  end: Offset.zero,
+                ).animate(anim),
+                child: child,
+              ),
+            ),
+            child: ListView(
+              key: ValueKey<int>(_currentIndex),
+              controller: _scrollCtrl,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
               if (_hasBeenUsedInExam)
                 Padding(
@@ -2042,6 +2057,7 @@ class _DeltaQuestionDetailScreenState
                 ),
             ],
           ),
+        ),
         ),
       ),
     );

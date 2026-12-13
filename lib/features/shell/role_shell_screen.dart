@@ -124,9 +124,24 @@ class _RoleShellScreenState extends ConsumerState<RoleShellScreen> {
     if (_tabIndex >= pages.length) _tabIndex = 0;
 
     final contentStack = ResponsiveBodyFrame(
-      child: IndexedStack(
-        index: _tabIndex,
-        children: pages,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, anim) => FadeTransition(
+          opacity: anim,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0.02, 0),
+              end: Offset.zero,
+            ).animate(anim),
+            child: child,
+          ),
+        ),
+        child: KeyedSubtree(
+          key: ValueKey<int>(_tabIndex),
+          child: pages[_tabIndex],
+        ),
       ),
     );
 

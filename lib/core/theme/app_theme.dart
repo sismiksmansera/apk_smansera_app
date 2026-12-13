@@ -61,6 +61,16 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: surface,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: _SmoothSlideFadePageTransitionsBuilder(),
+          TargetPlatform.iOS: _SmoothSlideFadePageTransitionsBuilder(),
+          TargetPlatform.linux: _SmoothSlideFadePageTransitionsBuilder(),
+          TargetPlatform.macOS: _SmoothSlideFadePageTransitionsBuilder(),
+          TargetPlatform.windows: _SmoothSlideFadePageTransitionsBuilder(),
+          TargetPlatform.fuchsia: _SmoothSlideFadePageTransitionsBuilder(),
+        },
+      ),
       textTheme: const TextTheme(
         headlineMedium: TextStyle(
           fontSize: 19,
@@ -205,6 +215,35 @@ class AppTheme {
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: primary, width: 1.5),
         ),
+      ),
+    );
+  }
+}
+
+class _SmoothSlideFadePageTransitionsBuilder extends PageTransitionsBuilder {
+  const _SmoothSlideFadePageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0.045, 0),
+          end: Offset.zero,
+        ).animate(curved),
+        child: child,
       ),
     );
   }

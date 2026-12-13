@@ -604,7 +604,7 @@ class EmptyModernState extends StatelessWidget {
 
 /// AppBar bernuansa Aurora Glass untuk seluruh halaman aplikasi.
 class AuroraGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
-  static const String buildTag = 'r13.1240';
+  static const String buildTag = 'r13.1325';
 
   const AuroraGlassAppBar({
     super.key,

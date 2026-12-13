@@ -331,8 +331,23 @@ class _StudentExamRunnerScreenState
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, anim) => FadeTransition(
+          opacity: anim,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0.04, 0),
+              end: Offset.zero,
+            ).animate(anim),
+            child: child,
+          ),
+        ),
+        child: ListView(
+          key: ValueKey<int>(qid),
+          padding: const EdgeInsets.all(16),
         children: [
           Row(
             children: [
@@ -415,6 +430,7 @@ class _StudentExamRunnerScreenState
               onChanged: (val) => _setAnswer(qid, val),
             ),
         ],
+      ),
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(

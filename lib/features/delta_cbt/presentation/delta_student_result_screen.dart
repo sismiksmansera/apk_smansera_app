@@ -274,6 +274,7 @@ class _DeltaStudentResultScreenState
   int _activeTab = 0;
   String _qFilter = 'all';
   int _currentIndex = 0;
+  bool _slideForward = true;
   bool _busy = false;
   String _scoreSource = 'attempt_1';
 
@@ -780,11 +781,28 @@ class _DeltaStudentResultScreenState
                           final origIdx = tabQs.indexOf(q);
                           return Column(
                             children: [
-                              _QuestionAnswerCard(
-                                key: ValueKey('qa_${qid}_$safeTabIndex'),
-                                index: origIdx >= 0 ? origIdx : safeQIndex,
-                                question: q,
-                                answer: tabAs[qid],
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 240),
+                                switchInCurve: Curves.easeOutCubic,
+                                switchOutCurve: Curves.easeInCubic,
+                                transitionBuilder: (child, anim) =>
+                                    FadeTransition(
+                                  opacity: anim,
+                                  child: SlideTransition(
+                                    position: Tween<Offset>(
+                                      begin: Offset(
+                                          _slideForward ? 0.05 : -0.05, 0),
+                                      end: Offset.zero,
+                                    ).animate(anim),
+                                    child: child,
+                                  ),
+                                ),
+                                child: _QuestionAnswerCard(
+                                  key: ValueKey('qa_${qid}_$safeTabIndex'),
+                                  index: origIdx >= 0 ? origIdx : safeQIndex,
+                                  question: q,
+                                  answer: tabAs[qid],
+                                ),
                               ),
                               const SizedBox(height: 8),
                               Container(
@@ -800,8 +818,10 @@ class _DeltaStudentResultScreenState
                                   children: [
                                     OutlinedButton.icon(
                                       onPressed: safeQIndex > 0
-                                          ? () => setState(() =>
-                                              _currentIndex = safeQIndex - 1)
+                                          ? () => setState(() {
+                                                _slideForward = false;
+                                                _currentIndex = safeQIndex - 1;
+                                              })
                                           : null,
                                       icon: const Icon(
                                           Icons.chevron_left_rounded,
@@ -850,9 +870,11 @@ class _DeltaStudentResultScreenState
                                     FilledButton.icon(
                                       onPressed:
                                           safeQIndex < filteredQs.length - 1
-                                              ? () => setState(() =>
-                                                  _currentIndex =
-                                                      safeQIndex + 1)
+                                              ? () => setState(() {
+                                                    _slideForward = true;
+                                                    _currentIndex =
+                                                        safeQIndex + 1;
+                                                  })
                                               : null,
                                       icon: const Icon(
                                           Icons.chevron_right_rounded,
