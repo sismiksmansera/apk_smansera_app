@@ -289,15 +289,151 @@ class DeltaRepository {
     required String filename,
     int? sessionId,
   }) async {
-    final formData = FormData.fromMap({
-      'files': MultipartFile.fromBytes(bytes, filename: filename),
-      if (sessionId != null) 'session_id': sessionId,
-    });
-    final resp = await clients.delta.post<Map<String, dynamic>>(
-      '/teacher/sessions/omr/baca-gambar',
-      data: formData,
+    return uploadOmrFiles(
+      files: [(bytes: bytes, filename: filename)],
+      sessionId: sessionId,
+      varian: 'qr',
+      asyncJob: false,
     );
-    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> uploadOmrFiles({
+    required List<({Uint8List bytes, String filename})> files,
+    String varian = 'umum',
+    int? sessionId,
+    bool asyncJob = true,
+    Map<String, List<int>>? halamanPerFile,
+    bool timpaUlang = false,
+    void Function(int sent, int total)? onSendProgress,
+  }) async {
+    final formData = FormData();
+    for (final f in files) {
+      formData.files.add(
+        MapEntry(
+          'files',
+          MultipartFile.fromBytes(f.bytes, filename: f.filename),
+        ),
+      );
+    }
+    if (halamanPerFile != null && halamanPerFile.isNotEmpty) {
+      formData.fields.add(
+        MapEntry('halamanPerFile', jsonEncode(halamanPerFile)),
+      );
+    }
+    if (timpaUlang) {
+      formData.fields.add(const MapEntry('timpaUlang', '1'));
+    }
+    final String path;
+    if (varian == 'qr') {
+      path = '/teacher/sessions/omr/baca-gambar';
+    } else {
+      path = sessionId != null
+          ? '/teacher/sessions/$sessionId/omr-umum/baca-gambar'
+          : '/teacher/sessions/omr-umum/baca-gambar';
+    }
+    final resp = await clients.delta.post<dynamic>(
+      path,
+      queryParameters: asyncJob ? {'async': '1'} : null,
+      data: formData,
+      onSendProgress: onSendProgress,
+    );
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> fetchOmrJobStatus(String jobId) async {
+    final resp = await clients.delta.get<dynamic>(
+      '/teacher/sessions/omr/status/$jobId',
+    );
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> cekIdentitasOmrUmum({
+    int? sessionId,
+    String? nisn,
+    String? kodeSoal,
+  }) async {
+    final path = sessionId != null
+        ? '/teacher/sessions/$sessionId/omr-umum/cek-identitas'
+        : '/teacher/sessions/omr-umum/cek-identitas';
+    final resp = await clients.delta.post<dynamic>(
+      path,
+      data: {
+        if (nisn != null) 'nisn': nisn,
+        if (kodeSoal != null) 'kodeSoal': kodeSoal,
+      },
+    );
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> fetchOmrUmumRiwayat({
+    int? sessionId,
+    String? status,
+    String? q,
+    int limit = 100,
+  }) async {
+    final path = sessionId != null
+        ? '/teacher/sessions/$sessionId/omr-umum/riwayat'
+        : '/teacher/sessions/omr-umum/riwayat';
+    final resp = await clients.delta.get<dynamic>(
+      path,
+      queryParameters: {
+        'limit': limit,
+        if (status != null && status.isNotEmpty) 'status': status,
+        if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
+      },
+    );
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> updateOmrUmumDraft(
+    int logId,
+    Map<String, dynamic> body, {
+    int? sessionId,
+  }) async {
+    final path = sessionId != null
+        ? '/teacher/sessions/$sessionId/omr-umum/riwayat/$logId'
+        : '/teacher/sessions/omr-umum/riwayat/$logId';
+    final resp = await clients.delta.patch<dynamic>(path, data: body);
+    return safeJsonMap(resp.data);
+  }
+
+  Future<void> deleteOmrUmumLog(int logId) async {
+    await clients.delta.delete<dynamic>('/teacher/sessions/omr-umum/riwayat/$logId');
+  }
+
+  Future<void> clearOmrUmumRiwayat({int? sessionId}) async {
+    final path = sessionId != null
+        ? '/teacher/sessions/$sessionId/omr-umum/riwayat/bersihkan'
+        : '/teacher/sessions/omr-umum/riwayat/bersihkan';
+    await clients.delta.delete<dynamic>(path);
+  }
+
+  Future<Map<String, dynamic>> submitOmrResults({
+    required String varian,
+    required List<Map<String, dynamic>> hasil,
+    bool kirimSismik = false,
+    String modeKonflik = 'timpa',
+  }) async {
+    final path = varian == 'qr'
+        ? '/teacher/sessions/omr/submit'
+        : '/teacher/sessions/omr-umum/submit';
+    final resp = await clients.delta.post<dynamic>(
+      path,
+      data: {
+        'hasil': hasil,
+        'modeKonflik': modeKonflik,
+        if (varian != 'qr') 'kirimSismik': kirimSismik,
+      },
+    );
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> kirimSismikUlangOmr(List<int> ids) async {
+    final resp = await clients.delta.post<dynamic>(
+      '/teacher/sessions/omr-umum/kirim-sismik-ulang',
+      data: {'ids': ids},
+    );
+    return safeJsonMap(resp.data);
   }
 
   // ==================== BANK SOAL GURU ====================

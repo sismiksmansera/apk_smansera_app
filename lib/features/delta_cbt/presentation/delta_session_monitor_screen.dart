@@ -13,6 +13,7 @@ import '../../sismik/data/sismik_repository.dart';
 import '../../sismik/presentation/guru_bk_widgets.dart';
 import '../data/delta_repository.dart';
 import 'delta_student_result_screen.dart';
+import 'teacher_omr_scan_screen.dart';
 
 class DeltaSessionMonitorScreen extends ConsumerStatefulWidget {
   const DeltaSessionMonitorScreen({super.key, required this.sessionId});
@@ -782,9 +783,40 @@ class _DeltaSessionMonitorScreenState
                                         if (!_excelDownloading) {
                                           await _downloadExcel();
                                         }
+                                      } else if (val == 'baca_ljk') {
+                                        await Navigator.of(context).push(
+                                          MaterialPageRoute<void>(
+                                            builder: (_) => TeacherOmrScanScreen(
+                                              sessionId: widget.sessionId,
+                                              sessionName:
+                                                  (session['nama_sesi'] ?? '')
+                                                      .toString(),
+                                              varian: modeStr == 'paper'
+                                                  ? 'qr'
+                                                  : 'umum',
+                                            ),
+                                          ),
+                                        );
+                                        await _fetchMonitor(silent: true);
                                       }
                                     },
                                     itemBuilder: (_) => [
+                                      if (modeStr == 'paper' ||
+                                          modeStr == 'paper_paket')
+                                        const PopupMenuItem(
+                                          value: 'baca_ljk',
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                  Icons
+                                                      .document_scanner_rounded,
+                                                  size: 18,
+                                                  color: Color(0xFF0EA5E9)),
+                                              SizedBox(width: 10),
+                                              Text('Baca LJK (PDF / Kamera)'),
+                                            ],
+                                          ),
+                                        ),
                                       if (modeStr != 'paper' &&
                                           (statusStr == 'pending' ||
                                               statusStr == 'active'))
