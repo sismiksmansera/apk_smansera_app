@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../features/auth/presentation/auth_controller.dart';
 import '../config/api_config.dart';
 import '../database/app_database.dart';
 import '../network/api_client.dart';
