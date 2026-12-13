@@ -9,6 +9,7 @@ import '../../sismik/data/sismik_repository.dart';
 import '../../sismik/presentation/guru_bk_widgets.dart';
 import '../data/delta_repository.dart';
 import 'delta_session_editor_screen.dart';
+import 'delta_session_monitor_screen.dart';
 
 class DeltaTeacherSessionsScreen extends ConsumerStatefulWidget {
   const DeltaTeacherSessionsScreen({super.key});
@@ -897,6 +898,21 @@ class _DeltaTeacherSessionsScreenState
                                             const SizedBox(height: 8),
                                             Row(
                                               children: [
+                                                _ActionPill(
+                                                  icon: Icons
+                                                      .monitor_heart_rounded,
+                                                  label: 'Monitor',
+                                                  color: const Color(0xFF0EA5E9),
+                                                  onTap: () => Navigator.of(
+                                                          context)
+                                                      .push(MaterialPageRoute(
+                                                        builder: (_) =>
+                                                            DeltaSessionMonitorScreen(
+                                                                sessionId: id),
+                                                      ))
+                                                      .then((_) => _load()),
+                                                ),
+                                                const SizedBox(width: 6),
                                                 _ActionPill(
                                                   icon: Icons.edit_rounded,
                                                   label: 'Edit',

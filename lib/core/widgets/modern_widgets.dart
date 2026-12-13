@@ -604,6 +604,8 @@ class EmptyModernState extends StatelessWidget {
 
 /// AppBar bernuansa Aurora Glass untuk seluruh halaman aplikasi.
 class AuroraGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
+  static const String buildTag = 'r13.1045';
+
   const AuroraGlassAppBar({
     super.key,
     required this.title,
@@ -724,6 +726,27 @@ class AuroraGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                           ),
                         ),
                         if (actions != null) ...actions!,
+                        if (actions == null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.25),
+                              ),
+                            ),
+                            child: const Text(
+                              buildTag,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.2,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -732,6 +755,22 @@ class AuroraGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
               ],
             ),
           ),
+          if (actions != null)
+            Positioned(
+              top: 2,
+              right: 8,
+              child: SafeArea(
+                bottom: false,
+                child: Text(
+                  buildTag,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.72),
+                    fontSize: 8.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

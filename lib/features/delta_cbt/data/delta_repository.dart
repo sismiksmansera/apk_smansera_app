@@ -615,6 +615,118 @@ class DeltaRepository {
   Future<void> removeSessionShare(int id, String nip) async {
     await clients.delta.delete<dynamic>('/teacher/sessions/$id/share/$nip');
   }
+
+  // ==================== MONITOR SESI & TURUNANNYA ====================
+
+  Future<Map<String, dynamic>> fetchSessionMonitor(int id) async {
+    final resp = await clients.delta.get<dynamic>('/teacher/sessions/$id/monitor');
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> postSessionAction(
+    int id,
+    String action, {
+    int? studentId,
+    Map<String, dynamic>? body,
+  }) async {
+    final path = studentId != null
+        ? '/teacher/sessions/$id/$action/$studentId'
+        : '/teacher/sessions/$id/$action';
+    final resp = await clients.delta.post<dynamic>(path, data: body ?? {});
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> sendAllToSismik(
+    int id,
+    Map<String, dynamic> body,
+  ) async {
+    final resp = await clients.delta.post<dynamic>(
+      '/teacher/sessions/$id/send-all-to-sismik',
+      data: body,
+    );
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> recalculateAllKunciTerbaru(int id) async {
+    final resp = await clients.delta.post<dynamic>(
+      '/teacher/sessions/$id/recalculate-all-kunci-terbaru',
+      data: {},
+    );
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> fetchStudentSessionDetail(
+    int sessionId,
+    int studentId,
+  ) async {
+    final resp = await clients.delta.get<dynamic>(
+      '/teacher/sessions/$sessionId/student/$studentId',
+    );
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> sendStudentScoreToSismik(
+    int sessionId,
+    int studentId,
+  ) async {
+    final resp = await clients.delta.post<dynamic>(
+      '/teacher/sessions/$sessionId/student/$studentId/send-to-sismik',
+      data: {},
+    );
+    return safeJsonMap(resp.data);
+  }
+
+  Future<Map<String, dynamic>> fetchAnalisisKategori(
+    int sessionId, {
+    String? rombel,
+  }) async {
+    final resp = await clients.delta.get<dynamic>(
+      '/teacher/sessions/$sessionId/analisis-kategori',
+      queryParameters: {
+        if (rombel != null && rombel.isNotEmpty && rombel != 'semua')
+          'rombel': rombel,
+      },
+    );
+    return safeJsonMap(resp.data);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchAnalisisKategoriDetail(
+    int sessionId,
+    int examId, {
+    String? rombel,
+  }) async {
+    final resp = await clients.delta.get<dynamic>(
+      '/teacher/sessions/$sessionId/analisis-kategori/$examId',
+      queryParameters: {
+        if (rombel != null && rombel.isNotEmpty && rombel != 'semua')
+          'rombel': rombel,
+      },
+    );
+    return safeJsonMapList(resp.data);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchAnalisisSoalSiswa(
+    int sessionId,
+    int questionId, {
+    String? rombel,
+  }) async {
+    final resp = await clients.delta.get<dynamic>(
+      '/teacher/sessions/$sessionId/analisis-soal/$questionId/siswa',
+      queryParameters: {
+        if (rombel != null && rombel.isNotEmpty && rombel != 'semua')
+          'rombel': rombel,
+      },
+    );
+    return safeJsonMapList(resp.data);
+  }
+
+  Future<Uint8List> downloadSessionResultsExcel(int sessionId) async {
+    final resp = await clients.delta.get<List<int>>(
+      '/teacher/sessions/$sessionId/export-results',
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return Uint8List.fromList(resp.data ?? const []);
+  }
 }
 
 final deltaRepositoryProvider = Provider<DeltaRepository>((ref) {
