@@ -12,6 +12,7 @@ import '../pustaka/presentation/opac_katalog_screen.dart';
 import '../sismik/data/sismik_repository.dart';
 import '../sismik/presentation/petugas_sholat_scan_screen.dart';
 import '../sismik/presentation/siswa_sholat_qr_screen.dart';
+import 'widgets/ecosystem_landing_widgets.dart';
 
 class SiswaHomeScreen extends ConsumerStatefulWidget {
   const SiswaHomeScreen({super.key, required this.onNavigateTab});
@@ -69,6 +70,12 @@ class _SiswaHomeScreenState extends ConsumerState<SiswaHomeScreen> {
               (data['presensi_summary'] as Map<String, dynamic>?) ??
               const {};
 
+          final ssoCount = [
+            auth.sismikConnected,
+            auth.deltaConnected,
+            auth.pustakaConnected,
+          ].where((e) => e).length;
+
           return ListView(
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 26),
             children: [
@@ -77,77 +84,18 @@ class _SiswaHomeScreenState extends ConsumerState<SiswaHomeScreen> {
                   fromCache: result.fromCache,
                   cachedAt: result.cachedAt,
                 ),
-              HeroAuroraCard(
-                padding: const EdgeInsets.all(17),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        UserProfileAvatar(
-                          user: user,
-                          size: 50,
-                          onTap: () => showUserPhotoProfileModal(context, ref),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${_greeting()},',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.8),
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                user.nama,
-                                style: const TextStyle(
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                  letterSpacing: -0.2,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'NISN ${user.nisn ?? user.identityNumber} • Kelas $rombel',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.85),
-                                  fontSize: 11,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 7,
-                      runSpacing: 6,
-                      children: [
-                        if (periodik != null)
-                          _HeroPill(
-                            icon: Icons.calendar_today_rounded,
-                            text:
-                                'TP ${periodik['tahun_pelajaran']} • ${periodik['semester']}',
-                          ),
-                        if (hari.isNotEmpty)
-                          _HeroPill(
-                            icon: Icons.today_rounded,
-                            text: '$hari • ${data['tanggal'] ?? ''}',
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
+              EcosystemHeroBanner(
+                user: user,
+                greeting: _greeting(),
+                roleBadge: 'SISWA',
+                identityLine:
+                    'NISN ${user.nisn ?? user.identityNumber} • Kelas $rombel',
+                connectedCount: ssoCount,
+                totalServices: 3,
+                periodik: periodik,
+                hari: hari,
+                tanggal: data['tanggal']?.toString(),
+                onAvatarTap: () => showUserPhotoProfileModal(context, ref),
               ),
               const SizedBox(height: 12),
               if (stats.isNotEmpty) ...[
@@ -175,6 +123,38 @@ class _SiswaHomeScreenState extends ConsumerState<SiswaHomeScreen> {
                 ),
                 const SizedBox(height: 16),
               ],
+              EcosystemPillarsShowcase(
+                items: [
+                  EcosystemPillarItem(
+                    code: 'AKADEMIK',
+                    title: 'SISMIK Siswa',
+                    subtitle: 'Jadwal, Nilai, TKA & Form',
+                    icon: Icons.school_rounded,
+                    gradient: AppTheme.sismikGradient,
+                    connected: auth.sismikConnected,
+                    onTap: () => widget.onNavigateTab(1),
+                  ),
+                  EcosystemPillarItem(
+                    code: 'ASESMEN',
+                    title: 'DELTA CBT',
+                    subtitle: 'Sesi Ujian & Evaluasi',
+                    icon: Icons.quiz_rounded,
+                    gradient: AppTheme.deltaGradient,
+                    connected: auth.deltaConnected,
+                    onTap: () => widget.onNavigateTab(2),
+                  ),
+                  EcosystemPillarItem(
+                    code: 'LITERASI',
+                    title: 'Pustaka Digital',
+                    subtitle: 'OPAC, E-Book & PDF',
+                    icon: Icons.menu_book_rounded,
+                    gradient: AppTheme.pustakaGradient,
+                    connected: auth.pustakaConnected,
+                    onTap: () => widget.onNavigateTab(3),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
               const ModernSectionHeader(
                 title: 'Aksi Cepat Siswa',
                 subtitle: 'Akses instan layanan akademik & ujian harian',
@@ -313,6 +293,8 @@ class _SiswaHomeScreenState extends ConsumerState<SiswaHomeScreen> {
               ],
               const SizedBox(height: 14),
               const ServiceStatusCard(),
+              const SizedBox(height: 12),
+              EcosystemFooterCard(schoolName: user.sekolahNama),
             ],
           );
         },
@@ -410,40 +392,6 @@ class _SiswaTimelineItem extends StatelessWidget {
                 fontWeight: FontWeight.w700,
                 color: AppTheme.muted,
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HeroPill extends StatelessWidget {
-  const _HeroPill({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: Colors.white),
-          const SizedBox(width: 5),
-          Text(
-            text,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
             ),
           ),
         ],

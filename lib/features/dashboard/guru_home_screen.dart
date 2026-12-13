@@ -12,6 +12,7 @@ import '../sismik/data/sismik_repository.dart';
 import '../sismik/presentation/guru_penilaian_screen.dart';
 import '../sismik/presentation/guru_poin_screen.dart';
 import '../sismik/presentation/guru_presensi_screen.dart';
+import 'widgets/ecosystem_landing_widgets.dart';
 
 class GuruHomeScreen extends ConsumerStatefulWidget {
   const GuruHomeScreen({super.key, required this.onNavigateTab});
@@ -64,6 +65,12 @@ class _GuruHomeScreenState extends ConsumerState<GuruHomeScreen> {
               .whereType<Map<String, dynamic>>()
               .toList();
 
+          final ssoCount = [
+            auth.sismikConnected,
+            auth.deltaConnected,
+            auth.pustakaConnected,
+          ].where((e) => e).length;
+
           return ListView(
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 26),
             children: [
@@ -72,77 +79,17 @@ class _GuruHomeScreenState extends ConsumerState<GuruHomeScreen> {
                   fromCache: result.fromCache,
                   cachedAt: result.cachedAt,
                 ),
-              HeroAuroraCard(
-                padding: const EdgeInsets.all(17),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        UserProfileAvatar(
-                          user: user,
-                          size: 50,
-                          onTap: () => showUserPhotoProfileModal(context, ref),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${_greeting()},',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.8),
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                user.nama,
-                                style: const TextStyle(
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                  letterSpacing: -0.2,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${user.role.label} • NIP ${user.nip ?? user.identityNumber}',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.85),
-                                  fontSize: 11,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 7,
-                      runSpacing: 6,
-                      children: [
-                        if (periodik != null)
-                          _GuruHeroPill(
-                            icon: Icons.calendar_today_rounded,
-                            text:
-                                'TP ${periodik['tahun_pelajaran']} • ${periodik['semester']}',
-                          ),
-                        if (hari.isNotEmpty)
-                          _GuruHeroPill(
-                            icon: Icons.today_rounded,
-                            text: '$hari • ${data['tanggal'] ?? ''}',
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
+              EcosystemHeroBanner(
+                user: user,
+                greeting: _greeting(),
+                roleBadge: user.role.label.toUpperCase(),
+                identityLine: 'NIP ${user.nip ?? user.identityNumber}',
+                connectedCount: ssoCount,
+                totalServices: 3,
+                periodik: periodik,
+                hari: hari,
+                tanggal: data['tanggal']?.toString(),
+                onAvatarTap: () => showUserPhotoProfileModal(context, ref),
               ),
               const SizedBox(height: 12),
               GridView.count(
@@ -161,13 +108,41 @@ class _GuruHomeScreenState extends ConsumerState<GuruHomeScreen> {
                   ),
                   StatSummaryTile(
                     label: 'Layanan Aktif',
-                    value: '${[
-                      auth.sismikConnected,
-                      auth.deltaConnected,
-                      auth.pustakaConnected,
-                    ].where((e) => e).length}/3 SSO',
+                    value: '$ssoCount/3 SSO',
                     icon: Icons.verified_user_rounded,
                     color: AppTheme.emerald,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              EcosystemPillarsShowcase(
+                items: [
+                  EcosystemPillarItem(
+                    code: 'AKADEMIK',
+                    title: 'SISMIK Guru',
+                    subtitle: 'Presensi, Nilai & KBM',
+                    icon: Icons.school_rounded,
+                    gradient: AppTheme.sismikGradient,
+                    connected: auth.sismikConnected,
+                    onTap: () => widget.onNavigateTab(1),
+                  ),
+                  EcosystemPillarItem(
+                    code: 'ASESMEN',
+                    title: 'DELTA CBT',
+                    subtitle: 'Bank Soal, Sesi & OMR',
+                    icon: Icons.quiz_rounded,
+                    gradient: AppTheme.deltaGradient,
+                    connected: auth.deltaConnected,
+                    onTap: () => widget.onNavigateTab(2),
+                  ),
+                  EcosystemPillarItem(
+                    code: 'LITERASI',
+                    title: 'Pustaka Digital',
+                    subtitle: 'OPAC, E-Book & PDF',
+                    icon: Icons.menu_book_rounded,
+                    gradient: AppTheme.pustakaGradient,
+                    connected: auth.pustakaConnected,
+                    onTap: () => widget.onNavigateTab(3),
                   ),
                 ],
               ),
@@ -281,6 +256,8 @@ class _GuruHomeScreenState extends ConsumerState<GuruHomeScreen> {
               ],
               const SizedBox(height: 14),
               const ServiceStatusCard(),
+              const SizedBox(height: 12),
+              EcosystemFooterCard(schoolName: user.sekolahNama),
             ],
           );
         },
@@ -381,40 +358,6 @@ class _TimelineScheduleItem extends StatelessWidget {
                 fontWeight: FontWeight.w700,
                 color: AppTheme.muted,
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _GuruHeroPill extends StatelessWidget {
-  const _GuruHeroPill({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: Colors.white),
-          const SizedBox(width: 5),
-          Text(
-            text,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
             ),
           ),
         ],

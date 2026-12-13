@@ -8,6 +8,7 @@ import '../sismik/data/sismik_repository.dart';
 import '../sismik/presentation/guru_bk_akademik_screens.dart';
 import '../sismik/presentation/guru_bk_bimbingan_screens.dart';
 import '../sismik/presentation/guru_bk_widgets.dart';
+import 'widgets/ecosystem_landing_widgets.dart';
 
 class GuruBkHomeScreen extends ConsumerStatefulWidget {
   const GuruBkHomeScreen({super.key, required this.onNavigateTab});
@@ -76,76 +77,59 @@ class _GuruBkHomeScreenState extends ConsumerState<GuruBkHomeScreen> {
     final hariIni = (presensi['hari_ini'] ?? 'Hari Ini').toString();
     final tglFormatted = (presensi['tanggal_formatted'] ?? '').toString();
 
+    final bkSsoCount = [
+      auth.sismikConnected,
+      auth.pustakaConnected,
+    ].where((e) => e).length;
+
+    String greeting() {
+      final hour = DateTime.now().hour;
+      if (hour < 11) return 'Selamat Pagi';
+      if (hour < 15) return 'Selamat Siang';
+      if (hour < 18) return 'Selamat Sore';
+      return 'Selamat Malam';
+    }
+
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         children: [
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: AppTheme.sismikGradient,
-              borderRadius: BorderRadius.circular(22),
-              boxShadow: [
-                BoxShadow(
-                  color: AppTheme.primaryDark.withValues(alpha: 0.22),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
-                ),
-              ],
+          if (user != null)
+            EcosystemHeroBanner(
+              user: user,
+              greeting: greeting(),
+              roleBadge: 'GURU BK',
+              identityLine: 'NIP ${user.nip ?? '-'}',
+              connectedCount: bkSsoCount,
+              totalServices: 2,
+              periodik: periodik,
+              hari: hariIni,
+              tanggal: tglFormatted,
+              onAvatarTap: () => showUserPhotoProfileModal(context, ref),
             ),
-            child: Row(
-              children: [
-                if (user != null)
-                  UserProfileAvatar(
-                    user: user,
-                    size: 56,
-                    onTap: () => showUserPhotoProfileModal(context, ref),
-                  ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: const Text(
-                          'GURU BIMBINGAN & KONSELING',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        user?.nama ?? 'Guru BK',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'NIP ${user?.nip ?? '-'} • ${periodik?['tahun_pelajaran'] ?? '-'} (${periodik?['semester'] ?? '-'})',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.88),
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+          const SizedBox(height: 16),
+          EcosystemPillarsShowcase(
+            items: [
+              EcosystemPillarItem(
+                code: 'KONSELING',
+                title: 'SISMIK Guru BK',
+                subtitle: 'Bimbingan, Panggilan & Presensi',
+                icon: Icons.support_agent_rounded,
+                gradient: AppTheme.sismikGradient,
+                connected: auth.sismikConnected,
+                onTap: () => widget.onNavigateTab(1),
+              ),
+              EcosystemPillarItem(
+                code: 'LITERASI',
+                title: 'Pustaka Digital',
+                subtitle: 'OPAC, E-Book & PDF',
+                icon: Icons.menu_book_rounded,
+                gradient: AppTheme.pustakaGradient,
+                connected: auth.pustakaConnected,
+                onTap: () => widget.onNavigateTab(2),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           if (_loading)
@@ -404,6 +388,8 @@ class _GuruBkHomeScreenState extends ConsumerState<GuruBkHomeScreen> {
                 ),
               ],
             ),
+            const SizedBox(height: 16),
+            EcosystemFooterCard(schoolName: user?.sekolahNama),
           ],
         ],
       ),
