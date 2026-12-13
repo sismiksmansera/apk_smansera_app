@@ -64,9 +64,23 @@ class _GuruHomeScreenState extends ConsumerState<GuruHomeScreen> {
             AppClock.syncFromDashboard(data);
           }
           final hari = data['hari']?.toString() ?? '';
-          final jadwalHariIni = (data['jadwal_hari_ini'] as List? ?? const [])
-              .whereType<Map<String, dynamic>>()
-              .toList();
+          final tanggalEfektif = data['tanggal']?.toString();
+          final statsMap = data['stats'] is Map
+              ? Map<String, dynamic>.from(data['stats'] as Map)
+              : const <String, dynamic>{};
+          final jadwalHariIni =
+              (data['jadwal_per_mapel_rombel'] as List? ??
+                      data['jadwal_hari_ini'] as List? ??
+                      const [])
+                  .whereType<Map<String, dynamic>>()
+                  .toList();
+          final totalJamHariIni =
+              (statsMap['total_jam'] as num?)?.toInt() ??
+                  jadwalHariIni.fold<int>(0, (sum, item) {
+                    final jl = item['jam_list'];
+                    if (jl is List && jl.isNotEmpty) return sum + jl.length;
+                    return sum + 1;
+                  });
 
           final ssoCount = [
             auth.sismikConnected,
@@ -94,7 +108,7 @@ class _GuruHomeScreenState extends ConsumerState<GuruHomeScreen> {
                 metrics: [
                   HeroMetricItem(
                     label: 'Jadwal Hari Ini',
-                    value: '${jadwalHariIni.length} JP',
+                    value: '$totalJamHariIni JP',
                     onTap: () => widget.onNavigateTab(1),
                   ),
                   HeroMetricItem(
@@ -214,8 +228,9 @@ class _GuruHomeScreenState extends ConsumerState<GuruHomeScreen> {
               if (jadwalHariIni.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 ModernSectionHeader(
-                  title: 'Timeline Mengajar ($hari)',
-                  subtitle: 'Klik "Semua Menu" untuk lihat jadwal penuh',
+                  title: 'Jadwal Mengajar ($hari)',
+                  subtitle:
+                      'Ketuk kelas untuk langsung buka presensi siswa di JP tersebut',
                   accentColor: AppTheme.primary,
                   trailing: TextButton(
                     onPressed: () => widget.onNavigateTab(1),
@@ -236,18 +251,61 @@ class _GuruHomeScreenState extends ConsumerState<GuruHomeScreen> {
                   ),
                   child: Column(
                     children: List.generate(
-                      jadwalHariIni.take(5).length,
+                      jadwalHariIni.length,
                       (index) {
                         final j = jadwalHariIni[index];
-                        final isLast =
-                            index == jadwalHariIni.take(5).length - 1;
+                        final isLast = index == jadwalHariIni.length - 1;
+                        final jamKe = '${j['jam_ke'] ?? '-'}';
+                        final rombelNama = j['nama_rombel']?.toString() ?? '-';
+                        final mapelNama = j['nama_mapel']?.toString() ?? '-';
+                        final mulai = j['waktu_mulai']?.toString();
+                        final selesai = j['waktu_selesai']?.toString();
+                        final waktuStr = (mulai != null &&
+                                mulai.length >= 5 &&
+                                selesai != null &&
+                                selesai.length >= 5)
+                            ? '${mulai.substring(0, 5)}–${selesai.substring(0, 5)}'
+                            : null;
+                        final sudahPresensi = j['sudah_presensi'] == true;
+                        final sudahIzin = j['sudah_izin'] == true;
                         return _TimelineScheduleItem(
-                          jamKe: '${j['jam_ke'] ?? '-'}',
-                          title: j['nama_mapel']?.toString() ?? '-',
-                          subtitle: 'Rombel ${j['nama_rombel'] ?? '-'}',
-                          badge: 'Jam ${j['jam_ke'] ?? '-'}',
-                          accent: AppTheme.primary,
+                          jamKe: jamKe,
+                          title: '$rombelNama • $mapelNama',
+                          subtitle: waktuStr != null
+                              ? 'JP ke-$jamKe ($waktuStr)'
+                              : 'JP ke-$jamKe',
+                          badge: sudahPresensi
+                              ? 'Sudah Presensi'
+                              : (sudahIzin ? 'Izin' : 'Presensi'),
+                          badgeColor: sudahPresensi
+                              ? AppTheme.emerald
+                              : (sudahIzin
+                                  ? AppTheme.primary
+                                  : const Color(0xFF0D9488)),
+                          isActionable: !sudahPresensi,
+                          accent: sudahPresensi
+                              ? AppTheme.emerald
+                              : AppTheme.primary,
                           isLast: isLast,
+                          onTap: j['id_rombel'] == null
+                              ? null
+                              : () async {
+                                  final changed =
+                                      await Navigator.of(context).push<bool>(
+                                    GuruPresensiScreen.createInputRoute(
+                                      idRombel: j['id_rombel'],
+                                      namaRombel: rombelNama,
+                                      mapel: mapelNama,
+                                      initialDate: tanggalEfektif,
+                                      periodLabel: periodik != null
+                                          ? '${periodik['tahun_pelajaran'] ?? ''} • ${periodik['semester'] ?? ''}'
+                                          : null,
+                                    ),
+                                  );
+                                  if (changed == true && mounted) {
+                                    setState(_load);
+                                  }
+                                },
                         );
                       },
                     ),
@@ -270,95 +328,129 @@ class _TimelineScheduleItem extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.badge,
+    required this.badgeColor,
+    required this.isActionable,
     required this.accent,
     required this.isLast,
+    this.onTap,
   });
 
   final String jamKe;
   final String title;
   final String subtitle;
   final String badge;
+  final Color badgeColor;
+  final bool isActionable;
   final Color accent;
   final bool isLast;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(bottom: isLast ? 0 : 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Column(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(9),
-                  border: Border.all(color: accent.withValues(alpha: 0.25)),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  jamKe,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11.5,
-                    color: accent,
-                  ),
-                ),
-              ),
-              if (!isLast)
-                Container(
-                  width: 1.5,
-                  height: 18,
-                  margin: const EdgeInsets.only(top: 4),
-                  color: AppTheme.cardBorder,
-                ),
-            ],
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 1),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Column(
                 children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12.5,
-                      color: AppTheme.ink,
+                  Container(
+                    constraints: const BoxConstraints(minWidth: 32),
+                    height: 30,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(color: accent.withValues(alpha: 0.25)),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    alignment: Alignment.center,
+                    child: Text(
+                      jamKe,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 11,
+                        color: accent,
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 1.5),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(fontSize: 11, color: AppTheme.muted),
-                  ),
+                  if (!isLast)
+                    Container(
+                      width: 1.5,
+                      height: 18,
+                      margin: const EdgeInsets.only(top: 4),
+                      color: AppTheme.cardBorder,
+                    ),
                 ],
               ),
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              badge,
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.muted,
+              const SizedBox(width: 11),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12.5,
+                          color: AppTheme.ink,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 1.5),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                            fontSize: 11, color: AppTheme.muted),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(width: 6),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: isActionable
+                      ? badgeColor
+                      : badgeColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (!isActionable) ...[
+                      Icon(Icons.check_circle_rounded,
+                          size: 11, color: badgeColor),
+                      const SizedBox(width: 4),
+                    ],
+                    Text(
+                      badge,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: isActionable ? Colors.white : badgeColor,
+                      ),
+                    ),
+                    if (isActionable) ...[
+                      const SizedBox(width: 3),
+                      const Icon(Icons.arrow_forward_rounded,
+                          size: 11, color: Colors.white),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

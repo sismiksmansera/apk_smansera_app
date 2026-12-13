@@ -144,6 +144,34 @@ String _formatJamLabel(String raw) {
 class GuruPresensiScreen extends ConsumerStatefulWidget {
   const GuruPresensiScreen({super.key});
 
+  /// Membuka form input presensi langsung untuk kelas, mapel, dan tanggal tertentu.
+  static Route<bool> createInputRoute({
+    required dynamic idRombel,
+    required String namaRombel,
+    required String mapel,
+    String tipeRombel = 'reguler',
+    String? initialDate,
+    String? periodLabel,
+  }) {
+    final now = AppClock.now();
+    final minDate =
+        now.month >= 7 ? '${now.year}-07-01' : '${now.year}-01-01';
+    final maxDate =
+        now.month >= 7 ? '${now.year}-12-31' : '${now.year}-06-30';
+    return MaterialPageRoute<bool>(
+      builder: (_) => _BuatPresensiScreen(
+        idRombel: idRombel,
+        namaRombel: namaRombel,
+        mapel: mapel,
+        tipeRombel: tipeRombel,
+        minDate: minDate,
+        maxDate: maxDate,
+        initialDate: initialDate,
+        periodLabel: periodLabel,
+      ),
+    );
+  }
+
   @override
   ConsumerState<GuruPresensiScreen> createState() => _GuruPresensiScreenState();
 }
