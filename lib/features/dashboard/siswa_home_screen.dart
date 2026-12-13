@@ -117,6 +117,53 @@ class _SiswaHomeScreenState extends ConsumerState<SiswaHomeScreen> {
                 ],
               ),
               const SizedBox(height: 16),
+              if (jadwalHariIni.isNotEmpty) ...[
+                ModernSectionHeader(
+                  title: 'Timeline Pelajaran ($hari)',
+                  subtitle: 'Klik "Lihat Semua" untuk jadwal penuh',
+                  accentColor: AppTheme.primary,
+                  trailing: TextButton(
+                    onPressed: () => widget.onNavigateTab(1),
+                    child: const Text(
+                      'Lihat Semua',
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppTheme.cardBorder),
+                    boxShadow: AppTheme.softShadow(),
+                  ),
+                  child: Column(
+                    children: List.generate(
+                      jadwalHariIni.length,
+                      (index) {
+                        final j = jadwalHariIni[index];
+                        final isLast = index == jadwalHariIni.length - 1;
+                        final mapel = j['nama_mapel']?.toString() ??
+                            j['mapel']?.toString() ??
+                            '-';
+                        final guru = j['nama_guru']?.toString() ??
+                            j['guru']?.toString() ??
+                            '-';
+                        final jamKe = '${j['jam_ke'] ?? '-'}';
+                        return _SiswaTimelineItem(
+                          jamKe: jamKe,
+                          title: mapel,
+                          subtitle: guru,
+                          isLast: isLast,
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               const ModernSectionHeader(
                 title: 'Aksi Cepat Siswa',
                 subtitle: 'Akses instan layanan akademik & ujian harian',
@@ -205,54 +252,6 @@ class _SiswaHomeScreenState extends ConsumerState<SiswaHomeScreen> {
                   ),
                 ],
               ),
-              if (jadwalHariIni.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                ModernSectionHeader(
-                  title: 'Timeline Pelajaran ($hari)',
-                  subtitle: 'Klik "Lihat Semua" untuk jadwal penuh',
-                  accentColor: AppTheme.primary,
-                  trailing: TextButton(
-                    onPressed: () => widget.onNavigateTab(1),
-                    child: const Text(
-                      'Lihat Semua',
-                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppTheme.cardBorder),
-                    boxShadow: AppTheme.softShadow(),
-                  ),
-                  child: Column(
-                    children: List.generate(
-                      jadwalHariIni.take(5).length,
-                      (index) {
-                        final j = jadwalHariIni[index];
-                        final isLast =
-                            index == jadwalHariIni.take(5).length - 1;
-                        final mapel = j['nama_mapel']?.toString() ??
-                            j['mapel']?.toString() ??
-                            '-';
-                        final guru = j['nama_guru']?.toString() ??
-                            j['guru']?.toString() ??
-                            '-';
-                        final jamKe = '${j['jam_ke'] ?? '-'}';
-                        return _SiswaTimelineItem(
-                          jamKe: jamKe,
-                          title: mapel,
-                          subtitle: guru,
-                          isLast: isLast,
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              ],
               const SizedBox(height: 16),
               const EcosystemSignatureFooter(),
             ],
