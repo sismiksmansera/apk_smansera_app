@@ -308,10 +308,25 @@ class DeltaRepository {
   }) async {
     final formData = FormData();
     for (final f in files) {
+      final lower = f.filename.toLowerCase();
+      final DioMediaType mediaType;
+      if (lower.endsWith('.pdf')) {
+        mediaType = DioMediaType('application', 'pdf');
+      } else if (lower.endsWith('.png')) {
+        mediaType = DioMediaType('image', 'png');
+      } else if (lower.endsWith('.webp')) {
+        mediaType = DioMediaType('image', 'webp');
+      } else {
+        mediaType = DioMediaType('image', 'jpeg');
+      }
       formData.files.add(
         MapEntry(
           'files',
-          MultipartFile.fromBytes(f.bytes, filename: f.filename),
+          MultipartFile.fromBytes(
+            f.bytes,
+            filename: f.filename,
+            contentType: mediaType,
+          ),
         ),
       );
     }

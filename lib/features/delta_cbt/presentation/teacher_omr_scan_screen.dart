@@ -247,6 +247,14 @@ class _TeacherOmrScanScreenState extends ConsumerState<TeacherOmrScanScreen>
       }
 
       if (mounted) {
+        if (parsedResults.isEmpty) {
+          setState(() {
+            _processing = false;
+            _error =
+                'Server selesai memproses tetapi tidak ada lembar yang terbaca. Pastikan file adalah PDF atau foto LJK yang valid.';
+          });
+          return;
+        }
         setState(() {
           _results = [...parsedResults, ..._results];
           _queue.clear();
