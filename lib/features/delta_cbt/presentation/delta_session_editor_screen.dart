@@ -26,7 +26,7 @@ class _DeltaSessionEditorScreenState
 
   String _mode = 'digital';
   int? _activityId;
-  String _modeMapel = 'campuran'; // 'khusus' or 'campuran'
+  String _modeMapel = 'khusus'; // 'khusus' or 'campuran'
   int? _subjectId;
   DateTime _waktuMulai = DateTime.now();
   DateTime _waktuSelesai = DateTime.now().add(const Duration(hours: 2));
@@ -39,6 +39,7 @@ class _DeltaSessionEditorScreenState
 
   List<Map<String, dynamic>> _activities = [];
   List<Map<String, dynamic>> _subjects = [];
+  Set<int> _teacherBanksoalSubjectIds = {};
   List<Map<String, dynamic>> _exams = [];
   List<Map<String, dynamic>> _allStudents = [];
   List<String> _rombelNames = [];
@@ -79,8 +80,17 @@ class _DeltaSessionEditorScreenState
       final repo = ref.read(deltaRepositoryProvider);
       final cd = await repo.fetchSessionCreateData();
 
-      final activities = safeJsonMapList(cd['activities']);
+      final activities = safeJsonMapList(
+        cd['activities'] ??
+            (_isEdit ? cd['allTeacherActivities'] : cd['activeActivities']),
+      );
       final subjects = safeJsonMapList(cd['subjects']);
+      final tBsIds = cd['teacherBanksoalSubjectIds'] is List
+          ? (cd['teacherBanksoalSubjectIds'] as List)
+              .map(safeJsonInt)
+              .where((id) => id > 0)
+              .toSet()
+          : <int>{};
       final exams = safeJsonMapList(cd['exams']);
       final students = safeJsonMapList(cd['students']);
       final rombels = safeJsonStringList(cd['rombelNames']);
@@ -176,9 +186,22 @@ class _DeltaSessionEditorScreenState
       }
 
       if (mounted) {
+        final mySubjs = subjects.where((s) {
+          final bsId = s['banksoal_subject_id'] != null
+              ? safeJsonInt(s['banksoal_subject_id'])
+              : 0;
+          return bsId > 0 && tBsIds.contains(bsId);
+        }).toList();
         setState(() {
           _activities = activities;
           _subjects = subjects;
+          _teacherBanksoalSubjectIds = tBsIds;
+          if (!_isEdit &&
+              _modeMapel == 'khusus' &&
+              _subjectId == null &&
+              mySubjs.length == 1) {
+            _subjectId = safeJsonInt(mySubjs.first['id']);
+          }
           _exams = exams;
           _allStudents = students;
           _rombelNames = rombels;
@@ -194,6 +217,26 @@ class _DeltaSessionEditorScreenState
         });
       }
     }
+  }
+
+  List<Map<String, dynamic>> get _mySubjects => _subjects.where((s) {
+        final bsId = s['banksoal_subject_id'] != null
+            ? safeJsonInt(s['banksoal_subject_id'])
+            : 0;
+        return bsId > 0 && _teacherBanksoalSubjectIds.contains(bsId);
+      }).toList();
+
+  int? _banksoalSubjectIdFor(int? subjectId) {
+    if (subjectId == null) return null;
+    for (final s in _subjects) {
+      if (safeJsonInt(s['id']) == subjectId) {
+        final bsId = s['banksoal_subject_id'] != null
+            ? safeJsonInt(s['banksoal_subject_id'])
+            : 0;
+        return bsId > 0 ? bsId : subjectId;
+      }
+    }
+    return subjectId;
   }
 
   Map<String, dynamic>? _findExam(int examId) {
@@ -264,98 +307,600 @@ class _DeltaSessionEditorScreenState
     });
   }
 
+  Future<void> _openSubjectPicker({
+    required int? currentId,
+    required ValueChanged<int> onPicked,
+  }) async {
+    final searchCtrl = TextEditingController();
+    final mySubjs = _mySubjects;
+    final hasOther = _subjects.length > mySubjs.length;
+    final currentIsOther = currentId != null &&
+        mySubjs.isNotEmpty &&
+        !mySubjs.any((s) => safeJsonInt(s['id']) == currentId);
+    bool showAll = mySubjs.isEmpty || currentIsOther;
+
+    await showBkFormModal<void>(
+      context: context,
+      title: 'Pilih Mata Pelajaran',
+      subtitle: 'Default menampilkan mapel yang Anda ampu di periode aktif',
+      child: StatefulBuilder(
+        builder: (ctx, setModal) {
+          final q = searchCtrl.text.trim().toLowerCase();
+          final base = showAll ? _subjects : mySubjs;
+          final list = base.where((s) {
+            if (q.isEmpty) return true;
+            return (s['nama'] ?? '').toString().toLowerCase().contains(q);
+          }).toList();
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (hasOther && mySubjs.isNotEmpty) ...[
+                Row(
+                  children: [
+                    ChoiceChip(
+                      selected: !showAll,
+                      label: Text('Mapel Diampu (${mySubjs.length})',
+                          style: const TextStyle(fontSize: 12)),
+                      onSelected: (_) => setModal(() => showAll = false),
+                    ),
+                    const SizedBox(width: 8),
+                    ChoiceChip(
+                      selected: showAll,
+                      label: Text('Semua Mapel (${_subjects.length})',
+                          style: const TextStyle(fontSize: 12)),
+                      onSelected: (_) => setModal(() => showAll = true),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+              ],
+              TextField(
+                controller: searchCtrl,
+                onChanged: (_) => setModal(() {}),
+                decoration: const InputDecoration(
+                  hintText: 'Cari mata pelajaran...',
+                  prefixIcon: Icon(Icons.search_rounded),
+                ),
+              ),
+              const SizedBox(height: 10),
+              if (list.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Text(
+                    'Tidak ada mata pelajaran ditemukan.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppTheme.muted),
+                  ),
+                )
+              else
+                ...list.map((s) {
+                  final sid = safeJsonInt(s['id']);
+                  final sel = sid == currentId;
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    decoration: BoxDecoration(
+                      color: sel
+                          ? AppTheme.indigo.withValues(alpha: 0.08)
+                          : AppTheme.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: sel ? AppTheme.indigo : AppTheme.cardBorder,
+                      ),
+                    ),
+                    child: ListTile(
+                      dense: true,
+                      title: Text(
+                        (s['nama'] ?? '-').toString(),
+                        style: TextStyle(
+                          fontWeight: sel ? FontWeight.w800 : FontWeight.w600,
+                          fontSize: 13,
+                          color: sel ? AppTheme.indigo : AppTheme.ink,
+                        ),
+                      ),
+                      trailing: Icon(
+                        sel
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        color: sel ? AppTheme.indigo : AppTheme.muted,
+                        size: 20,
+                      ),
+                      onTap: () {
+                        onPicked(sid);
+                        Navigator.of(ctx).pop();
+                      },
+                    ),
+                  );
+                }),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _openCategoryPicker(
     BuildContext parentCtx,
     void Function(_QgCatDraft picked) onPicked,
     Set<int> alreadyPickedExamIds,
   ) async {
     final searchCtrl = TextEditingController();
+    final mySubjs = _mySubjects;
+    final lockedSubject = _modeMapel == 'khusus' && _subjectId != null;
+
+    int? activeSubjectId = lockedSubject
+        ? _subjectId
+        : (mySubjs.isNotEmpty
+            ? safeJsonInt(mySubjs.first['id'])
+            : (_subjects.isNotEmpty ? safeJsonInt(_subjects.first['id']) : null));
+    bool showAllMapelInPicker = mySubjs.isEmpty;
+
+    final Map<int, List<Map<String, dynamic>>> treeCache = {};
+    final Map<int, List<Map<String, dynamic>>> examCache = {};
+    int? loadingBsId;
+    String? loadErr;
+    final Set<int> expandedTopicIds = {};
+    bool expandUncategorized = false;
+
+    Future<void> ensureLoaded(
+        int bsId, void Function(VoidCallback) setModal) async {
+      if (examCache.containsKey(bsId) && treeCache.containsKey(bsId)) return;
+      loadingBsId = bsId;
+      loadErr = null;
+      setModal(() {});
+      try {
+        final repo = ref.read(deltaRepositoryProvider);
+        final bsFuture = repo.fetchBankSoal(subjectId: bsId);
+        final treeFuture = repo.fetchTopicTree(bsId);
+        final bsData = await bsFuture;
+        final tree = await treeFuture;
+        final exams = safeJsonMapList(bsData['exams']);
+        examCache[bsId] = exams;
+        treeCache[bsId] = tree;
+        // Merge into _exams so title/count lookup always resolves
+        final existingIds = _exams.map((e) => safeJsonInt(e['id'])).toSet();
+        for (final ex in exams) {
+          final eid = safeJsonInt(ex['id']);
+          if (eid > 0 && !existingIds.contains(eid)) {
+            _exams.add(ex);
+            existingIds.add(eid);
+          }
+        }
+      } catch (e) {
+        loadErr = e.toString();
+      } finally {
+        loadingBsId = null;
+        setModal(() {});
+      }
+    }
+
+    bool initialTriggered = false;
+
     await showBkFormModal<void>(
       context: parentCtx,
       title: 'Pilih Kategori Bank Soal',
-      subtitle: _modeMapel == 'khusus' && _subjectId != null
-          ? 'Menampilkan kategori pada mapel terpilih'
-          : 'Menampilkan seluruh kategori mapel',
+      subtitle: lockedSubject
+          ? 'Struktur topik & kategori pada mapel terpilih'
+          : 'Pilih mapel, lalu buka topik/sub-topik',
       child: StatefulBuilder(
         builder: (ctx, setModal) {
+          final bsId = _banksoalSubjectIdFor(activeSubjectId);
+          if (!initialTriggered && bsId != null) {
+            initialTriggered = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              ensureLoaded(bsId, setModal);
+            });
+          }
+
           final q = searchCtrl.text.trim().toLowerCase();
-          final avail = _exams.where((e) {
-            if (_modeMapel == 'khusus' &&
-                _subjectId != null &&
-                safeJsonInt(e['subject_id']) != _subjectId) {
-              return false;
-            }
+          final tree = bsId != null ? (treeCache[bsId] ?? const []) : const <Map<String, dynamic>>[];
+          final subjectExams = bsId != null
+              ? (examCache[bsId] ?? const <Map<String, dynamic>>[])
+              : const <Map<String, dynamic>>[];
+          final isLoading = bsId != null && loadingBsId == bsId;
+
+          Widget buildExamTile(Map<String, dynamic> e) {
             final eid = safeJsonInt(e['id']);
-            if (alreadyPickedExamIds.contains(eid)) return false;
-            if (q.isEmpty) return true;
-            final hay =
-                '${e['kategori'] ?? ''} ${e['topik'] ?? ''} ${e['subject_name'] ?? safeJsonMap(e['subject'])['nama'] ?? ''}'
-                    .toLowerCase();
-            return hay.contains(q);
+            final picked = alreadyPickedExamIds.contains(eid);
+            final qCnt = safeJsonInt(
+                e['questionsCount'] ?? e['questions_count'] ?? e['question_count']);
+            return Container(
+              margin: const EdgeInsets.only(bottom: 6),
+              decoration: BoxDecoration(
+                color: picked ? AppTheme.surface : Colors.white,
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: picked
+                      ? AppTheme.cardBorder
+                      : AppTheme.indigo.withValues(alpha: 0.22),
+                ),
+              ),
+              child: ListTile(
+                dense: true,
+                enabled: !picked,
+                visualDensity: VisualDensity.compact,
+                title: Text(
+                  (e['kategori'] ?? '-').toString(),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                    color: picked ? AppTheme.muted : AppTheme.ink,
+                  ),
+                ),
+                subtitle: Text(
+                  picked ? 'Sudah dipilih • $qCnt soal' : '$qCnt soal',
+                  style: const TextStyle(fontSize: 11, color: AppTheme.muted),
+                ),
+                trailing: Icon(
+                  picked ? Icons.check_rounded : Icons.add_circle_rounded,
+                  color: picked ? AppTheme.emerald : AppTheme.indigo,
+                  size: 20,
+                ),
+                onTap: picked
+                    ? null
+                    : () {
+                        onPicked(_QgCatDraft(examId: eid));
+                        Navigator.of(ctx).pop();
+                      },
+              ),
+            );
+          }
+
+          List<Map<String, dynamic>> examsForNode(Map<String, dynamic> node) {
+            final nid = safeJsonInt(node['id']);
+            final nName = (node['nama'] ?? '').toString().trim().toLowerCase();
+            return subjectExams.where((e) {
+              final tid = e['topic_id'] == null ? null : safeJsonInt(e['topic_id']);
+              if (tid != null && tid > 0) return tid == nid;
+              final topikStr = (e['topik'] ?? '').toString().trim().toLowerCase();
+              return topikStr.isNotEmpty && topikStr == nName;
+            }).toList()
+              ..sort((a, b) => (a['kategori'] ?? '')
+                  .toString()
+                  .toLowerCase()
+                  .compareTo((b['kategori'] ?? '').toString().toLowerCase()));
+          }
+
+          List<Map<String, dynamic>> subTopicsOf(int parentId) {
+            return tree.where((n) {
+              final pid = n['parent_id'] == null ? null : safeJsonInt(n['parent_id']);
+              return pid == parentId;
+            }).toList()
+              ..sort((a, b) => (a['nama'] ?? '')
+                  .toString()
+                  .toLowerCase()
+                  .compareTo((b['nama'] ?? '').toString().toLowerCase()));
+          }
+
+          final rootTopics = tree
+              .where((n) => n['parent_id'] == null || safeJsonInt(n['parent_id']) == 0)
+              .toList()
+            ..sort((a, b) => (a['nama'] ?? '')
+                .toString()
+                .toLowerCase()
+                .compareTo((b['nama'] ?? '').toString().toLowerCase()));
+
+          final treeNames = tree
+              .map((t) => (t['nama'] ?? '').toString().trim().toLowerCase())
+              .where((s) => s.isNotEmpty)
+              .toSet();
+          final treeIds = tree.map((t) => safeJsonInt(t['id'])).toSet();
+          final uncategorizedExams = subjectExams.where((e) {
+            final tid = e['topic_id'] == null ? null : safeJsonInt(e['topic_id']);
+            if (tid != null && tid > 0 && treeIds.contains(tid)) return false;
+            final topikStr = (e['topik'] ?? '').toString().trim().toLowerCase();
+            if (topikStr.isNotEmpty && treeNames.contains(topikStr)) return false;
+            return true;
           }).toList()
             ..sort((a, b) => (a['kategori'] ?? '')
                 .toString()
                 .toLowerCase()
                 .compareTo((b['kategori'] ?? '').toString().toLowerCase()));
 
+          Widget buildTopicSection(Map<String, dynamic> node, {int depth = 0}) {
+            final nid = safeJsonInt(node['id']);
+            final children = subTopicsOf(nid);
+            final directExams = examsForNode(node);
+            final expanded = expandedTopicIds.contains(nid);
+
+            return Container(
+              margin: EdgeInsets.only(bottom: 8, left: depth > 0 ? 10 : 0),
+              decoration: BoxDecoration(
+                color: depth == 0 ? AppTheme.surface : Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: expanded
+                      ? AppTheme.indigo.withValues(alpha: 0.35)
+                      : AppTheme.cardBorder,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => setModal(() {
+                      if (expanded) {
+                        expandedTopicIds.remove(nid);
+                      } else {
+                        expandedTopicIds.add(nid);
+                      }
+                    }),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                      child: Row(
+                        children: [
+                          Icon(
+                            expanded
+                                ? Icons.folder_open_rounded
+                                : Icons.folder_rounded,
+                            color: depth == 0
+                                ? AppTheme.accentAmber
+                                : AppTheme.indigo,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  (node['nama'] ?? '-').toString(),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: depth == 0 ? 13 : 12.5,
+                                    color: AppTheme.ink,
+                                  ),
+                                ),
+                                Text(
+                                  [
+                                    if (children.isNotEmpty)
+                                      '${children.length} sub-topik',
+                                    if (directExams.isNotEmpty)
+                                      '${directExams.length} kategori',
+                                    if (children.isEmpty && directExams.isEmpty)
+                                      'Kosong',
+                                  ].join(' • '),
+                                  style: const TextStyle(
+                                      fontSize: 11, color: AppTheme.muted),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            expanded
+                                ? Icons.keyboard_arrow_up_rounded
+                                : Icons.keyboard_arrow_down_rounded,
+                            color: AppTheme.muted,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (expanded) ...[
+                    const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ...children
+                              .map((ch) => buildTopicSection(ch, depth: depth + 1)),
+                          ...directExams.map(buildExamTile),
+                          if (children.isEmpty && directExams.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8),
+                              child: Text(
+                                'Belum ada kategori di topik ini.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                    fontSize: 11.5, color: AppTheme.muted),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          }
+
+          final mapelList = showAllMapelInPicker ? _subjects : mySubjs;
+          final currentMapelName = (_subjects.firstWhere(
+                    (s) => safeJsonInt(s['id']) == activeSubjectId,
+                    orElse: () => const {},
+                  )['nama'] ??
+                  'Pilih Mapel')
+              .toString();
+
+          final flatFiltered = q.isEmpty
+              ? const <Map<String, dynamic>>[]
+              : (subjectExams.where((e) {
+                  final hay =
+                      '${e['kategori'] ?? ''} ${e['topik'] ?? ''}'.toLowerCase();
+                  return hay.contains(q);
+                }).toList()
+                  ..sort((a, b) => (a['kategori'] ?? '')
+                      .toString()
+                      .toLowerCase()
+                      .compareTo((b['kategori'] ?? '').toString().toLowerCase())));
+
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (!lockedSubject) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: BkDatePickerField(
+                        label: 'Mata Pelajaran Bank Soal',
+                        compact: true,
+                        valueText: currentMapelName,
+                        onTap: () async {
+                          final p = await showAuroraOptionPickerModal<int>(
+                            context: ctx,
+                            title: 'Pilih Mapel Bank Soal',
+                            options: mapelList
+                                .map((s) => AuroraPickerOption<int>(
+                                      value: safeJsonInt(s['id']),
+                                      label: (s['nama'] ?? '-').toString(),
+                                    ))
+                                .toList(),
+                            currentValue: activeSubjectId,
+                          );
+                          if (p != null) {
+                            activeSubjectId = p;
+                            expandedTopicIds.clear();
+                            final nextBs = _banksoalSubjectIdFor(p);
+                            if (nextBs != null) {
+                              await ensureLoaded(nextBs, setModal);
+                            } else {
+                              setModal(() {});
+                            }
+                          }
+                        },
+                      ),
+                    ),
+                    if (_subjects.length > mySubjs.length && mySubjs.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      TextButton(
+                        onPressed: () => setModal(() =>
+                            showAllMapelInPicker = !showAllMapelInPicker),
+                        child: Text(
+                          showAllMapelInPicker ? 'Diampu' : 'Semua',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 10),
+              ],
               TextField(
                 controller: searchCtrl,
                 onChanged: (_) => setModal(() {}),
                 decoration: const InputDecoration(
-                  hintText: 'Cari nama kategori, topik, atau mapel...',
+                  hintText: 'Cari kategori atau topik soal...',
                   prefixIcon: Icon(Icons.search_rounded),
                 ),
               ),
               const SizedBox(height: 10),
-              if (avail.isEmpty)
+              if (bsId == null)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 20),
                   child: Text(
-                    'Tidak ada kategori soal tersedia.',
+                    'Pilih mata pelajaran terlebih dahulu.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: AppTheme.muted),
                   ),
                 )
-              else
-                ...avail.take(40).map((e) {
-                  final eid = safeJsonInt(e['id']);
-                  final qCnt = safeJsonInt(e['questionsCount'] ??
-                      e['questions_count'] ??
-                      e['question_count']);
-                  final subj = (e['subject_name'] ??
-                          safeJsonMap(e['subject'])['nama'] ??
-                          '-')
-                      .toString();
-                  return Container(
+              else if (isLoading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 28),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (loadErr != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Text(
+                    'Gagal memuat bank soal: $loadErr',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12),
+                  ),
+                )
+              else if (q.isNotEmpty) ...[
+                if (flatFiltered.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Text(
+                      'Tidak ada kategori yang cocok.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppTheme.muted),
+                    ),
+                  )
+                else
+                  ...flatFiltered.take(40).map(buildExamTile),
+              ] else if (rootTopics.isEmpty && uncategorizedExams.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Text(
+                    'Belum ada topik atau kategori soal pada mapel ini.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppTheme.muted),
+                  ),
+                )
+              else ...[
+                ...rootTopics.map((t) => buildTopicSection(t)),
+                if (uncategorizedExams.isNotEmpty)
+                  Container(
                     margin: const EdgeInsets.only(bottom: 8),
                     decoration: BoxDecoration(
                       color: AppTheme.surface,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: AppTheme.cardBorder),
                     ),
-                    child: ListTile(
-                      dense: true,
-                      title: Text(
-                        (e['kategori'] ?? '-').toString(),
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w700, fontSize: 13),
-                      ),
-                      subtitle: Text(
-                        '$subj • $qCnt soal',
-                        style: const TextStyle(fontSize: 11.5),
-                      ),
-                      trailing: const Icon(Icons.add_circle_rounded,
-                          color: AppTheme.indigo),
-                      onTap: () {
-                        onPicked(_QgCatDraft(examId: eid));
-                        Navigator.of(ctx).pop();
-                      },
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => setModal(() =>
+                              expandUncategorized = !expandUncategorized),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.folder_special_rounded,
+                                    color: AppTheme.muted, size: 20),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Kategori Lainnya / Tanpa Topik',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 13,
+                                          color: AppTheme.ink,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${uncategorizedExams.length} kategori',
+                                        style: const TextStyle(
+                                            fontSize: 11, color: AppTheme.muted),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(
+                                  expandUncategorized
+                                      ? Icons.keyboard_arrow_up_rounded
+                                      : Icons.keyboard_arrow_down_rounded,
+                                  color: AppTheme.muted,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (expandUncategorized) ...[
+                          const Divider(height: 1),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children:
+                                  uncategorizedExams.map(buildExamTile).toList(),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  );
-                }),
+                  ),
+              ],
             ],
           );
         },
@@ -899,22 +1444,11 @@ class _DeltaSessionEditorScreenState
                                 label: 'Mata Pelajaran Khusus',
                                 compact: true,
                                 valueText: subjectLabel,
-                                onTap: () async {
-                                  final p =
-                                      await showAuroraOptionPickerModal<int>(
-                                    context: context,
-                                    title: 'Pilih Mata Pelajaran',
-                                    options: _subjects
-                                        .map((s) => AuroraPickerOption<int>(
-                                              value: safeJsonInt(s['id']),
-                                              label:
-                                                  (s['nama'] ?? '-').toString(),
-                                            ))
-                                        .toList(),
-                                    currentValue: _subjectId,
-                                  );
-                                  if (p != null) setState(() => _subjectId = p);
-                                },
+                                onTap: () => _openSubjectPicker(
+                                  currentId: _subjectId,
+                                  onPicked: (p) =>
+                                      setState(() => _subjectId = p),
+                                ),
                               ),
                             ],
                             const SizedBox(height: 10),
