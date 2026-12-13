@@ -523,11 +523,16 @@ document.addEventListener('DOMContentLoaded', function() {
     return DropdownButtonFormField<T>(
       initialValue: value,
       isDense: true,
+      isExpanded: true,
       decoration: InputDecoration(
         labelText: label,
         contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       ),
-      style: const TextStyle(fontSize: 11.5, color: AppTheme.ink),
+      style: const TextStyle(
+        fontSize: 11,
+        color: AppTheme.ink,
+        overflow: TextOverflow.ellipsis,
+      ),
       items: items,
       onChanged: onChanged,
     );
