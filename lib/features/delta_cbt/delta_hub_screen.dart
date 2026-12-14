@@ -6,6 +6,7 @@ import '../auth/presentation/auth_controller.dart';
 import 'presentation/delta_bank_soal_screen.dart';
 import 'presentation/delta_section_screen.dart';
 import 'presentation/delta_teacher_sessions_screen.dart';
+import 'presentation/student_latihan_harian_screen.dart';
 import 'presentation/student_sessions_screen.dart';
 import 'presentation/teacher_omr_scan_screen.dart';
 
@@ -67,15 +68,11 @@ class DeltaHubScreen extends ConsumerWidget {
             ),
             _DeltaModule(
               title: 'Latihan Harian',
-              subtitle: 'Latihan mandiri + klaim poin',
+              subtitle: 'Modul, latihan mandiri, pembahasan & klaim soal',
               badge: 'Harian',
               icon: Icons.fitness_center_rounded,
               color: AppTheme.secondary,
-              builder: (_) => const DeltaSectionScreen(
-                title: 'Latihan Harian',
-                endpoint: '/auth/guest/latihan/harian',
-                cacheKey: 'delta:latihan:harian',
-              ),
+              builder: (_) => const StudentLatihanHarianScreen(),
             ),
             _DeltaModule(
               title: 'TKA, SNBT & CPNS',

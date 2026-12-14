@@ -878,6 +878,89 @@ class DeltaRepository {
     );
     return Uint8List.fromList(resp.data ?? const []);
   }
+
+  // ==================== LATIHAN HARIAN SISWA ====================
+
+  Future<CachedResult<Map<String, dynamic>>> fetchLatihanTree({
+    String apiPath = '/auth/guest/latihan/harian',
+  }) {
+    return offline.fetchJsonWithCache(
+      service: BackendService.delta,
+      endpoint: apiPath,
+      cacheKey: 'delta:latihan:tree:$apiPath',
+    );
+  }
+
+  Future<Map<String, dynamic>> fetchLatihanSessionDetail(
+    int sessionId, {
+    String apiPath = '/auth/guest/latihan/harian',
+  }) async {
+    final res = await offline.fetchJsonWithCache(
+      service: BackendService.delta,
+      endpoint: '$apiPath/$sessionId',
+      cacheKey: 'delta:latihan:detail:$sessionId',
+    );
+    return res.data;
+  }
+
+  Future<List<Map<String, dynamic>>> fetchLatihanExamQuestions({
+    required int examId,
+    required int sessionId,
+  }) async {
+    final res = await offline.fetchJsonWithCache(
+      service: BackendService.delta,
+      endpoint: '/auth/guest/exam-questions/$examId',
+      cacheKey: 'delta:latihan:q:$sessionId:$examId',
+      queryParameters: {'session_id': sessionId},
+    );
+    return safeJsonMapList(res.data['questions']);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchLatihanKlaim(int sessionId) async {
+    final resp = await clients.delta.get<Map<String, dynamic>>(
+      '/auth/latihan/klaim',
+      queryParameters: {'session_id': sessionId},
+    );
+    final data = resp.data ?? const <String, dynamic>{};
+    if (data['success'] == true) {
+      return safeJsonMapList(data['klaim']);
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> submitLatihanKlaim({
+    required int sessionId,
+    required int questionId,
+    required String jenis,
+    required String alasan,
+    required String pertanyaanSnapshot,
+    required String jawabanSiswaSnapshot,
+  }) async {
+    final resp = await clients.delta.post<Map<String, dynamic>>(
+      '/auth/latihan/klaim',
+      data: {
+        'session_id': sessionId,
+        'question_id': questionId,
+        'jenis': jenis,
+        'alasan': alasan,
+        'pertanyaan_snapshot': pertanyaanSnapshot,
+        'jawaban_siswa_snapshot': jawabanSiswaSnapshot,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchLatihanModul(
+    int moduleId, {
+    String apiPath = '/auth/guest/latihan/harian',
+  }) async {
+    final res = await offline.fetchJsonWithCache(
+      service: BackendService.delta,
+      endpoint: '$apiPath/modul/$moduleId',
+      cacheKey: 'delta:latihan:modul:$moduleId',
+    );
+    return res.data;
+  }
 }
 
 final deltaRepositoryProvider = Provider<DeltaRepository>((ref) {
