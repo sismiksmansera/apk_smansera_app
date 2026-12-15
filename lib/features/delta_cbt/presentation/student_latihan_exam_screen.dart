@@ -1424,7 +1424,7 @@ class _StudentLatihanExamScreenState
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: jenis,
+                initialValue: jenis,
                 decoration: const InputDecoration(
                   labelText: 'Jenis Koreksi',
                   border: OutlineInputBorder(),
