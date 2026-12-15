@@ -40,7 +40,7 @@ class _StudentLatihanExamScreenState
   final Map<int, Map<String, dynamic>> _klaimByQid = {};
 
   int _currentIdx = 0;
-  int _remainingSeconds = 0;
+  final ValueNotifier<int> _remainingNotifier = ValueNotifier<int>(0);
   Timer? _timer;
   String _reviewFilter = 'all';
 
@@ -53,6 +53,7 @@ class _StudentLatihanExamScreenState
   @override
   void dispose() {
     _timer?.cancel();
+    _remainingNotifier.dispose();
     super.dispose();
   }
 
@@ -149,7 +150,7 @@ class _StudentLatihanExamScreenState
         _answers.clear();
         _checkedIndices.clear();
         _currentIdx = 0;
-        _remainingSeconds = durasiMenit * 60;
+        _remainingNotifier.value = durasiMenit * 60;
         _phase = _LatihanPhase.exam;
       });
       _startTimer();
@@ -164,17 +165,18 @@ class _StudentLatihanExamScreenState
 
   void _startTimer() {
     _timer?.cancel();
-    if (_remainingSeconds <= 0) return;
+    if (_remainingNotifier.value <= 0) return;
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) {
         t.cancel();
         return;
       }
-      if (_remainingSeconds <= 1) {
+      if (_remainingNotifier.value <= 1) {
+        _remainingNotifier.value = 0;
         t.cancel();
         _submitExam();
       } else {
-        setState(() => _remainingSeconds--);
+        _remainingNotifier.value = _remainingNotifier.value - 1;
       }
     });
   }
@@ -376,36 +378,39 @@ class _StudentLatihanExamScreenState
         gradient: AppTheme.deltaGradient,
         actions: _phase == _LatihanPhase.exam
             ? [
-                Container(
-                  margin: const EdgeInsets.only(right: 12),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(99),
-                    border:
-                        Border.all(color: Colors.white.withValues(alpha: 0.25)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.timer_rounded,
-                        size: 14,
-                        color: _remainingSeconds < 300
-                            ? const Color(0xFFFCA5A5)
-                            : const Color(0xFF6EE7B7),
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        _formatClock(_remainingSeconds),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 12,
+                ValueListenableBuilder<int>(
+                  valueListenable: _remainingNotifier,
+                  builder: (_, sec, __) => Container(
+                    margin: const EdgeInsets.only(right: 12),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(99),
+                      border:
+                          Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.timer_rounded,
+                          size: 14,
+                          color: sec < 300
+                              ? const Color(0xFFFCA5A5)
+                              : const Color(0xFF6EE7B7),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 5),
+                        Text(
+                          _formatClock(sec),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ]
@@ -973,11 +978,56 @@ class _StudentLatihanExamScreenState
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: QuestionHtmlView(
-                          htmlContent: o['teks']?.toString() ?? '',
-                          minHeight: 26,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (_isMM(q) &&
+                                o['kategori']?.toString().isNotEmpty == true)
+                              Container(
+                                margin: const EdgeInsets.only(bottom: 4),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color:
+                                      AppTheme.indigo.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  o['kategori'].toString(),
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.indigo,
+                                  ),
+                                ),
+                              ),
+                            IgnorePointer(
+                              child: QuestionHtmlView(
+                                htmlContent: o['teks']?.toString() ?? '',
+                                minHeight: 26,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
+                      if (locked && isRight)
+                        const Padding(
+                          padding: EdgeInsets.only(left: 6, top: 2),
+                          child: Icon(
+                            Icons.check_circle_rounded,
+                            size: 18,
+                            color: AppTheme.emerald,
+                          ),
+                        )
+                      else if (locked && selected && !isRight)
+                        const Padding(
+                          padding: EdgeInsets.only(left: 6, top: 2),
+                          child: Icon(
+                            Icons.cancel_rounded,
+                            size: 18,
+                            color: Color(0xFFDC2626),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -1022,6 +1072,27 @@ class _StudentLatihanExamScreenState
             ),
           ),
         ),
+        if (_isWO(q)) ...[
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AppTheme.emerald.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(10),
+              border:
+                  Border.all(color: AppTheme.emerald.withValues(alpha: 0.25)),
+            ),
+            child: Text(
+              'Kunci: ${(safeJsonMapList(q['options'])..sort((a, b) => safeJsonInt(a['urutan']).compareTo(safeJsonInt(b['urutan'])))).map((o) => o['teks']?.toString() ?? '').join(' ')}',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.emerald,
+              ),
+            ),
+          ),
+        ],
         if (pemb.isNotEmpty) ...[
           const SizedBox(height: 10),
           Container(
@@ -1391,6 +1462,29 @@ class _StudentLatihanExamScreenState
     );
   }
 
+  String _formatAnswerSnapshot(Map<String, dynamic> q, dynamic ans) {
+    if (ans == null) return '';
+    final opts = safeJsonMapList(q['options']);
+    if (_isTFM(q) && ans is Map) {
+      return ans.entries.map((e) => '${e.key}:${e.value}').join(', ');
+    }
+    if (ans is List) {
+      final byId = {for (final o in opts) safeJsonInt(o['id']): o};
+      return ans
+          .map((id) => byId[safeJsonInt(id)]?['teks']?.toString() ?? '$id')
+          .join(', ');
+    }
+    final picked = safeJsonInt(ans);
+    final found = opts.cast<Map<String, dynamic>?>().firstWhere(
+          (o) => safeJsonInt(o?['id']) == picked,
+          orElse: () => null,
+        );
+    if (found != null) {
+      return '${found['huruf'] ?? ''}. ${found['teks'] ?? ''}'.trim();
+    }
+    return ans.toString();
+  }
+
   Future<void> _showKlaimSheet(Map<String, dynamic> q, dynamic ans) async {
     var jenis = 'kunci';
     final alasanCtrl = TextEditingController();
@@ -1476,7 +1570,7 @@ class _StudentLatihanExamScreenState
                                   alasan: alasanCtrl.text.trim(),
                                   pertanyaanSnapshot:
                                       q['teks']?.toString() ?? '',
-                                  jawabanSiswaSnapshot: ans?.toString() ?? '',
+                                  jawabanSiswaSnapshot: _formatAnswerSnapshot(q, ans),
                                 );
                             if (!ctx.mounted) return;
                             Navigator.of(ctx).pop();
