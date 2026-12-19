@@ -468,132 +468,230 @@ class _StudentLatihanExamScreenState
     final instant = _session['pembahasan_langsung'] == true ||
         _session['pembahasan_langsung'] == 1;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-      children: [
-        HeroAuroraCard(
-          gradient: AppTheme.deltaGradient,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _session['nama_sesi']?.toString() ?? widget.initialTitle,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                _session['subject_name']?.toString() ?? 'Latihan Mandiri',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.85),
-                  fontSize: 12.5,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  _InfoPill(icon: Icons.timer_rounded, text: '$durasi Menit'),
-                  _InfoPill(
-                    icon: Icons.layers_rounded,
-                    text: '${_categories.length} Paket Soal',
-                  ),
-                  if (instant)
-                    const _InfoPill(
-                      icon: Icons.bolt_rounded,
-                      text: 'Pembahasan Langsung',
-                    ),
-                  if (showDetail)
-                    const _InfoPill(
-                      icon: Icons.auto_stories_rounded,
-                      text: 'Lihat Pembahasan & Klaim',
-                    ),
-                ],
-              ),
-            ],
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: math.max(0, constraints.maxHeight - 46),
           ),
-        ),
-        const SizedBox(height: 14),
-        ModernCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Daftar Paket Soal',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14,
-                  color: AppTheme.ink,
-                ),
-              ),
-              const SizedBox(height: 8),
-              if (_categories.isEmpty)
-                const Text(
-                  'Belum ada kategori soal.',
-                  style: TextStyle(color: AppTheme.muted),
-                )
-              else
-                for (final c in _categories)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 7),
-                    child: Row(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  HeroAuroraCard(
+                    gradient: AppTheme.deltaGradient,
+                    padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        const Icon(Icons.check_circle_outline_rounded,
-                            size: 16, color: AppTheme.emerald),
-                        const SizedBox(width: 8),
-                        Expanded(
+                        Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.16),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.28),
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.auto_stories_rounded,
+                            color: Colors.white,
+                            size: 26,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 3.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
                           child: Text(
-                            c['exam_name']?.toString() ?? '-',
+                            (_session['subject_name']?.toString() ??
+                                    'LATIHAN MANDIRI')
+                                .toUpperCase(),
+                            textAlign: TextAlign.center,
                             style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
+                              color: Color(0xFFC7D2FE),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.9,
                             ),
                           ),
                         ),
+                        const SizedBox(height: 8),
                         Text(
-                          c['display_mode'] == 'sebagian' &&
-                                  c['jumlah_soal'] != null
-                              ? '${c['jumlah_soal']} soal'
-                              : (c['display_mode'] == 'statis' &&
-                                      c['soal_ids'] is List)
-                                  ? '${(c['soal_ids'] as List).length} soal'
-                                  : 'Semua soal',
+                          _session['nama_sesi']?.toString() ??
+                              widget.initialTitle,
+                          textAlign: TextAlign.center,
                           style: const TextStyle(
-                            fontSize: 11,
-                            color: AppTheme.muted,
-                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.2,
                           ),
+                        ),
+                        const SizedBox(height: 14),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            _InfoPill(
+                              icon: Icons.timer_rounded,
+                              text: '$durasi Menit',
+                            ),
+                            if (instant)
+                              const _InfoPill(
+                                icon: Icons.bolt_rounded,
+                                text: 'Pembahasan Langsung',
+                              ),
+                            if (showDetail)
+                              const _InfoPill(
+                                icon: Icons.menu_book_rounded,
+                                text: 'Pembahasan Lengkap',
+                              ),
+                            const _InfoPill(
+                              icon: Icons.all_inclusive_rounded,
+                              text: 'Bisa Diulang',
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        SizedBox(
-          width: double.infinity,
-          height: 48,
-          child: FilledButton.icon(
-            onPressed: _categories.isEmpty ? null : _startExam,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppTheme.emerald,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                  const SizedBox(height: 14),
+                  ModernCard(
+                    padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.primary.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.tips_and_updates_rounded,
+                                size: 13.5,
+                                color: AppTheme.primary,
+                              ),
+                              SizedBox(width: 5),
+                              Text(
+                                'PANDUAN MENGERJAKAN',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppTheme.primary,
+                                  letterSpacing: 0.7,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Belajar Lebih Terarah & Mendalam',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        _GuideStepTile(
+                          number: '1',
+                          color: AppTheme.indigo,
+                          title: 'Kerjakan Soal dengan Teliti',
+                          description: instant
+                              ? 'Baca setiap pertanyaan dengan cermat. Anda dapat langsung menekan "Cek Jawaban" di tiap nomor untuk menguji pemahaman.'
+                              : 'Baca setiap pertanyaan dengan cermat dan pilih jawaban terbaik Anda sebelum waktu sesi berakhir.',
+                        ),
+                        const SizedBox(height: 10),
+                        const _GuideStepTile(
+                          number: '2',
+                          color: AppTheme.primary,
+                          title: 'Periksa Jawaban & Pembahasannya',
+                          description:
+                              'Setelah selesai, buka menu pembahasan untuk menelaah kunci jawaban serta langkah penyelesaiannya sebagai bahan belajar kembali.',
+                        ),
+                        const SizedBox(height: 10),
+                        const _GuideStepTile(
+                          number: '3',
+                          color: AppTheme.emerald,
+                          title: 'Ulangi Hingga Benar-Benar Paham',
+                          description:
+                              'Latihan ini dapat dikerjakan berulang kali. Terus berlatih hingga Anda benar-benar memahami seluruh konsep materi.',
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Container(
+                    decoration: BoxDecoration(
+                      gradient: AppTheme.sismikGradient,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppTheme.emerald.withValues(alpha: 0.28),
+                          blurRadius: 16,
+                          offset: const Offset(0, 7),
+                        ),
+                      ],
+                    ),
+                    child: Material(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(16),
+                      child: InkWell(
+                        onTap: _categories.isEmpty ? null : _startExam,
+                        borderRadius: BorderRadius.circular(16),
+                        child: const SizedBox(
+                          height: 50,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.play_circle_fill_rounded,
+                                color: Colors.white,
+                                size: 22,
+                              ),
+                              SizedBox(width: 8),
+                              Text(
+                                'Mulai Latihan Sekarang',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            icon: const Icon(Icons.play_arrow_rounded),
-            label: const Text(
-              'Mulai Latihan Sekarang',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
-            ),
           ),
         ),
-      ],
+      ),
     );
   }
 
@@ -1686,6 +1784,79 @@ class _StudentLatihanExamScreenState
       ),
     );
     if (ok == true) _submitExam();
+  }
+}
+
+class _GuideStepTile extends StatelessWidget {
+  const _GuideStepTile({
+    required this.number,
+    required this.color,
+    required this.title,
+    required this.description,
+  });
+
+  final String number;
+  final Color color;
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.16)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 26,
+            height: 26,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              number,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.ink,
+                  ),
+                ),
+                const SizedBox(height: 2.5),
+                Text(
+                  description,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    height: 1.4,
+                    color: AppTheme.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
