@@ -1114,6 +1114,7 @@ class DeltaRepository {
   Future<Map<String, dynamic>> fetchStudentAnswerDetail(int sessionId) async {
     final resp = await clients.delta.get<Map<String, dynamic>>(
       '/student/exam/$sessionId/answer-detail',
+      queryParameters: {'periodic': '1'},
     );
     return resp.data ?? const <String, dynamic>{};
   }
