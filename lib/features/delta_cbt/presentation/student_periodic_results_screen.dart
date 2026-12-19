@@ -384,8 +384,10 @@ class _StudentPeriodicResultsScreenState
           ),
           const SizedBox(height: 6),
           Text(
-            'Mode: ${mode == 'paper' ? 'Kertas (LJK)' : 'Online CBT'} • Dijawab ${s['dijawab'] ?? 0}/${s['total_soal'] ?? 0}'
-            '${showResult && s['benar'] != null ? ' • Benar ${s['benar']}' : ''}',
+            safeJsonInt(s['total_soal']) > 0
+                ? 'Mode: ${mode == 'paper' ? 'Kertas (LJK)' : 'Online CBT'} • Dijawab ${s['dijawab'] ?? 0}/${s['total_soal'] ?? 0}'
+                    '${showResult && s['benar'] != null ? ' • Benar ${s['benar']}' : ''}'
+                : 'Rekap Nilai Asesmen (SISMIK)',
             style: const TextStyle(fontSize: 11.5, color: AppTheme.muted),
           ),
           if (showDetail && sessionId > 0) ...[

@@ -1088,12 +1088,100 @@ class DeltaRepository {
 
   // ==================== HASIL ASESMEN PERIODIK SISWA ====================
 
-  Future<CachedResult<Map<String, dynamic>>> fetchStudentPeriodicResults() {
-    return offline.fetchJsonWithCache(
-      service: BackendService.delta,
-      endpoint: '/student/periodic-results',
-      cacheKey: 'delta:student:periodic-results',
-    );
+  Future<CachedResult<Map<String, dynamic>>> fetchStudentPeriodicResults() async {
+    try {
+      final resp = await clients.delta.get<Map<String, dynamic>>(
+        '/student/periodic-results',
+      );
+      final data = resp.data ?? const <String, dynamic>{};
+      return CachedResult(data: data, fromCache: false);
+    } on DioException {
+      // Fallback ke data nilai_asesmen_sekolah di SISMIK jika delta_backend
+      // belum ter-update (404) atau sedang offline.
+      final sismikRes = await offline.fetchJsonWithCache(
+        service: BackendService.sismik,
+        endpoint: '/siswa/nilai',
+        cacheKey: 'sismik:siswa:nilai',
+      );
+      return CachedResult(
+        data: _transformSismikAsesmenToPeriodic(sismikRes.data),
+        fromCache: sismikRes.fromCache,
+        cachedAt: sismikRes.cachedAt,
+      );
+    }
+  }
+
+  Map<String, dynamic> _transformSismikAsesmenToPeriodic(
+    Map<String, dynamic> sismikRaw,
+  ) {
+    final root = safeJsonMap(sismikRaw['data'] ?? sismikRaw);
+    final byMapel = safeJsonMapList(root['nilai_asesmen_sekolah']);
+    final grouped = <String, Map<String, dynamic>>{};
+
+    double totalSkor = 0;
+    int totalSesi = 0;
+    int totalLulus = 0;
+
+    for (final m in byMapel) {
+      final mapel = m['mata_pelajaran']?.toString() ?? '-';
+      final asesmenList = safeJsonMapList(m['asesmen']);
+      for (final a in asesmenList) {
+        final jenis = a['jenis_asesmen']?.toString() ?? 'Asesmen Periodik';
+        final namaKegiatan =
+            (a['nama_kegiatan']?.toString().trim().isNotEmpty ?? false)
+                ? a['nama_kegiatan'].toString().trim()
+                : jenis;
+        final semester = a['semester']?.toString() ?? '-';
+        final tp = a['tahun_pelajaran']?.toString() ?? '-';
+        final key = '$namaKegiatan|$tp|$semester';
+
+        final act = grouped.putIfAbsent(key, () {
+          return {
+            'activity_id': key.hashCode,
+            'nama_kegiatan': namaKegiatan,
+            'jenis_ujian': jenis,
+            'semester': semester,
+            'tahun_pelajaran': tp,
+            'sessions': <Map<String, dynamic>>[],
+          };
+        });
+
+        final nilai = (a['nilai'] is num)
+            ? (a['nilai'] as num).toDouble()
+            : double.tryParse(a['nilai']?.toString() ?? '0') ?? 0.0;
+        totalSesi += 1;
+        totalSkor += nilai;
+        final lulus = nilai >= 75;
+        if (lulus) totalLulus += 1;
+
+        (act['sessions'] as List<Map<String, dynamic>>).add({
+          'session_id': safeJsonInt(a['id']),
+          'nama_sesi': namaKegiatan,
+          'mata_pelajaran': mapel,
+          'mode': 'online',
+          'show_result': true,
+          'show_answer_detail': false,
+          'total_soal': 0,
+          'dijawab': 0,
+          'skor': nilai,
+          'lulus': lulus,
+        });
+      }
+    }
+
+    final activities = grouped.values.toList();
+    return {
+      'success': true,
+      'ringkasan': {
+        'total_kegiatan': activities.length,
+        'total_sesi': totalSesi,
+        'total_lulus': totalLulus,
+        'rata_rata': totalSesi > 0
+            ? double.parse((totalSkor / totalSesi).toStringAsFixed(2))
+            : 0,
+      },
+      'data': activities,
+    };
   }
 
   Future<Map<String, dynamic>> fetchStudentAnswerDetail(int sessionId) async {
