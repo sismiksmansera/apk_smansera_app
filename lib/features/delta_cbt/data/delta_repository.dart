@@ -961,6 +961,130 @@ class DeltaRepository {
     );
     return res.data;
   }
+
+  // ==================== STUDENT AKB ====================
+
+  Future<CachedResult<Map<String, dynamic>>> fetchAkbRekap() async {
+    return offline.fetchJsonWithCache(
+      service: BackendService.delta,
+      endpoint: '/student/akb/rekap',
+      cacheKey: 'delta:student:akb:rekap',
+    );
+  }
+
+  Future<CachedResult<Map<String, dynamic>>> fetchAkbSesiWaktu() async {
+    return offline.fetchJsonWithCache(
+      service: BackendService.delta,
+      endpoint: '/student/akb/sesi-waktu',
+      cacheKey: 'delta:student:akb:sesi-waktu',
+    );
+  }
+
+  Future<Map<String, dynamic>> verifyAkbToken(int waktuId, String token) async {
+    final resp = await clients.delta.post<Map<String, dynamic>>(
+      '/student/akb/sesi-waktu/$waktuId/token',
+      data: {'token': token},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchAkbSesiSoal(int sesiWaktuId) async {
+    final resp = await clients.delta.get<Map<String, dynamic>>(
+      '/student/akb/sesi',
+      queryParameters: {'sesi_waktu_id': sesiWaktuId},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> startAkbPercobaan({
+    required int sesiSoalId,
+    required int sesiWaktuId,
+  }) async {
+    final resp = await clients.delta.post<Map<String, dynamic>>(
+      '/student/akb/sesi/$sesiSoalId/mulai',
+      data: {'sesi_waktu_id': sesiWaktuId},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchAkbSoal(int percobaanId) async {
+    final resp = await clients.delta.get<Map<String, dynamic>>(
+      '/student/akb/percobaan/$percobaanId/soal',
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> saveAkbJawaban({
+    required int percobaanId,
+    required int questionId,
+    required String jawaban,
+  }) async {
+    final resp = await clients.delta.post<Map<String, dynamic>>(
+      '/student/akb/percobaan/$percobaanId/jawab',
+      data: {'question_id': questionId, 'jawaban': jawaban},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> toggleAkbRagu({
+    required int percobaanId,
+    required int questionId,
+  }) async {
+    final resp = await clients.delta.post<Map<String, dynamic>>(
+      '/student/akb/percobaan/$percobaanId/ragu',
+      data: {'question_id': questionId},
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> submitAkbPercobaan(int percobaanId) async {
+    final resp = await clients.delta.post<Map<String, dynamic>>(
+      '/student/akb/percobaan/$percobaanId/kumpulkan',
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchAkbStatus(int percobaanId) async {
+    final resp = await clients.delta.get<Map<String, dynamic>>(
+      '/student/akb/percobaan/$percobaanId/status',
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchAkbHasil(int percobaanId) async {
+    final resp = await clients.delta.get<Map<String, dynamic>>(
+      '/student/akb/percobaan/$percobaanId/hasil',
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
+
+  Future<List<Map<String, dynamic>>> fetchAkbKlaim(int percobaanId) async {
+    final resp = await clients.delta.get<Map<String, dynamic>>(
+      '/student/akb/percobaan/$percobaanId/klaim',
+    );
+    final data = resp.data ?? const <String, dynamic>{};
+    if (data['success'] == true) {
+      return safeJsonMapList(data['klaim']);
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> submitAkbKlaim({
+    required int percobaanId,
+    required int questionId,
+    required String jenis,
+    required String alasan,
+  }) async {
+    final resp = await clients.delta.post<Map<String, dynamic>>(
+      '/student/akb/percobaan/$percobaanId/klaim',
+      data: {
+        'question_id': questionId,
+        'jenis': jenis,
+        'alasan': alasan,
+      },
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
 }
 
 final deltaRepositoryProvider = Provider<DeltaRepository>((ref) {
