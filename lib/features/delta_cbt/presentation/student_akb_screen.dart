@@ -17,7 +17,7 @@ class StudentAkbScreen extends ConsumerStatefulWidget {
 }
 
 class _StudentAkbScreenState extends ConsumerState<StudentAkbScreen> {
-  int _tab = 0; // 0 = Sesi Aktif, 1 = Rekap Hasil
+  int _tab = 1; // 0 = Sesi Aktif, 1 = Rekap & Hasil (default untuk Hasil AKB)
   bool _loading = true;
   String? _error;
 
@@ -199,8 +199,8 @@ class _StudentAkbScreenState extends ConsumerState<StudentAkbScreen> {
     return Scaffold(
       backgroundColor: AppTheme.surface,
       appBar: AuroraGlassAppBar(
-        title: 'Asesmen AKB',
-        subtitle: 'Sesi aktif & rekap kompetensi',
+        title: 'Hasil AKB',
+        subtitle: 'Rekap kompetensi & sesi aktif AKB',
         actions: [
           IconButton(
             onPressed: _loadAll,

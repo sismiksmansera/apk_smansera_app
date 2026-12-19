@@ -8,6 +8,7 @@ import 'presentation/delta_section_screen.dart';
 import 'presentation/delta_teacher_sessions_screen.dart';
 import 'presentation/student_akb_screen.dart';
 import 'presentation/student_latihan_harian_screen.dart';
+import 'presentation/student_periodic_results_screen.dart';
 import 'presentation/student_sessions_screen.dart';
 import 'presentation/teacher_omr_scan_screen.dart';
 
@@ -100,12 +101,20 @@ class DeltaHubScreen extends ConsumerWidget {
               ),
             ),
             _DeltaModule(
-              title: 'Asesmen AKB',
-              subtitle: 'Sesi waktu & rekap asesmen AKB siswa',
+              title: 'Hasil AKB',
+              subtitle: 'Rekap hasil, pembahasan & sesi AKB siswa',
               badge: 'AKB',
               icon: Icons.computer_rounded,
               color: const Color(0xFF4338CA),
               builder: (_) => const StudentAkbScreen(),
+            ),
+            _DeltaModule(
+              title: 'Hasil Asesmen Periodik',
+              subtitle: 'Rekap hasil ujian tiap kegiatan ujian',
+              badge: 'Periodik',
+              icon: Icons.assessment_rounded,
+              color: const Color(0xFF0F766E),
+              builder: (_) => const StudentPeriodicResultsScreen(),
             ),
           ];
 

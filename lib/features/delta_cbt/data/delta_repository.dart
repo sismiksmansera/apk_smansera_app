@@ -1085,6 +1085,23 @@ class DeltaRepository {
     );
     return resp.data ?? const <String, dynamic>{};
   }
+
+  // ==================== HASIL ASESMEN PERIODIK SISWA ====================
+
+  Future<CachedResult<Map<String, dynamic>>> fetchStudentPeriodicResults() {
+    return offline.fetchJsonWithCache(
+      service: BackendService.delta,
+      endpoint: '/student/periodic-results',
+      cacheKey: 'delta:student:periodic-results',
+    );
+  }
+
+  Future<Map<String, dynamic>> fetchStudentAnswerDetail(int sessionId) async {
+    final resp = await clients.delta.get<Map<String, dynamic>>(
+      '/student/exam/$sessionId/answer-detail',
+    );
+    return resp.data ?? const <String, dynamic>{};
+  }
 }
 
 final deltaRepositoryProvider = Provider<DeltaRepository>((ref) {
