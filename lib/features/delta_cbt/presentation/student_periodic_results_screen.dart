@@ -29,6 +29,12 @@ class _StudentPeriodicResultsScreenState
   final Set<int> _expandedActivities = {};
   int? _selectedActivityId;
 
+  String? _harianTp;
+  String? _harianSem;
+  String? _harianMapel;
+  final Set<String> _expandedHarianPeriods = {};
+  final Set<String> _expandedHarianSubjects = {};
+
   @override
   void initState() {
     super.initState();
@@ -330,7 +336,7 @@ class _StudentPeriodicResultsScreenState
             return Padding(
               padding: const EdgeInsets.only(left: 8),
               child: _filterChip(
-                label: a['nama_kegiatan']?.toString() ?? 'Kegiatan',
+                label: _activityDisplayName(a),
                 selected: _selectedActivityId == id,
                 onTap: () {
                   setState(() {
@@ -373,6 +379,36 @@ class _StudentPeriodicResultsScreenState
         ),
       ),
     );
+  }
+
+  String _activityDisplayName(Map<String, dynamic> act) {
+    final id = safeJsonInt(act['activity_id']);
+    final raw = act['nama_kegiatan']?.toString() ?? 'Kegiatan Ujian';
+    if (id == 0 || raw == 'Asesmen Capaian Pembelajaran') {
+      return 'Asesmen Harian / Proses';
+    }
+    return raw;
+  }
+
+  bool _isHarianActivity(Map<String, dynamic> act) {
+    return safeJsonInt(act['activity_id']) == 0 ||
+        _activityDisplayName(act) == 'Asesmen Harian / Proses';
+  }
+
+  String _sessionTp(Map<String, dynamic> s) {
+    final raw = s['tahun_pelajaran']?.toString().trim() ?? '';
+    if (raw.isNotEmpty && raw != '-') return raw;
+    final dt = DateTime.tryParse(s['waktu_selesai']?.toString() ?? '')?.toLocal();
+    if (dt == null) return 'Lainnya';
+    return dt.month >= 7 ? '${dt.year}/${dt.year + 1}' : '${dt.year - 1}/${dt.year}';
+  }
+
+  String _sessionSem(Map<String, dynamic> s) {
+    final raw = s['semester']?.toString().trim() ?? '';
+    if (raw.isNotEmpty && raw != '-') return raw;
+    final dt = DateTime.tryParse(s['waktu_selesai']?.toString() ?? '')?.toLocal();
+    if (dt == null) return 'Lainnya';
+    return dt.month >= 7 ? 'Ganjil' : 'Genap';
   }
 
   Widget _buildActivityCard(Map<String, dynamic> act) {
@@ -436,7 +472,7 @@ class _StudentPeriodicResultsScreenState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          act['nama_kegiatan']?.toString() ?? 'Kegiatan Ujian',
+                          _activityDisplayName(act),
                           style: const TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 15,
@@ -521,11 +557,333 @@ class _StudentPeriodicResultsScreenState
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Divider(height: 1, color: AppTheme.cardBorder),
               ),
-              ...sessions.map(_buildSessionRow),
+              if (_isHarianActivity(act))
+                _buildHarianGroupedContent(sessions)
+              else
+                ...sessions.map(_buildSessionRow),
             ],
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildHarianGroupedContent(List<Map<String, dynamic>> sessions) {
+    final tpList = sessions.map(_sessionTp).toSet().toList()..sort((a, b) => b.compareTo(a));
+    final semList = sessions.map(_sessionSem).toSet().toList()..sort();
+    final mapelList = sessions
+        .map((s) => s['mata_pelajaran']?.toString() ?? '-')
+        .toSet()
+        .toList()
+      ..sort();
+
+    final activeTp =
+        (_harianTp != null && tpList.contains(_harianTp)) ? _harianTp : null;
+    final activeSem =
+        (_harianSem != null && semList.contains(_harianSem)) ? _harianSem : null;
+    final activeMapel = (_harianMapel != null && mapelList.contains(_harianMapel))
+        ? _harianMapel
+        : null;
+
+    final filtered = sessions.where((s) {
+      if (activeTp != null && _sessionTp(s) != activeTp) return false;
+      if (activeSem != null && _sessionSem(s) != activeSem) return false;
+      if (activeMapel != null &&
+          (s['mata_pelajaran']?.toString() ?? '-') != activeMapel) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    // Kelompokkan: Tahun Pelajaran & Semester -> Mata Pelajaran
+    final byPeriod = <String, List<Map<String, dynamic>>>{};
+    for (final s in filtered) {
+      final periodKey = 'TP ${_sessionTp(s)} • ${_sessionSem(s)}';
+      byPeriod.putIfAbsent(periodKey, () => []).add(s);
+    }
+
+    if (_expandedHarianPeriods.isEmpty && byPeriod.isNotEmpty) {
+      _expandedHarianPeriods.add(byPeriod.keys.first);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Filter Tahun Pelajaran, Semester, Mata Pelajaran
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: AppTheme.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppTheme.cardBorder),
+          ),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: _compactDropdown(
+                      label: 'Tahun Pelajaran',
+                      value: activeTp,
+                      items: tpList,
+                      onChanged: (v) => setState(() => _harianTp = v),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _compactDropdown(
+                      label: 'Semester',
+                      value: activeSem,
+                      items: semList,
+                      onChanged: (v) => setState(() => _harianSem = v),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              _compactDropdown(
+                label: 'Mata Pelajaran',
+                value: activeMapel,
+                items: mapelList,
+                onChanged: (v) => setState(() => _harianMapel = v),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (filtered.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Center(
+              child: Text(
+                'Tidak ada asesmen yang sesuai filter.',
+                style: TextStyle(color: AppTheme.muted, fontSize: 12.5),
+              ),
+            ),
+          )
+        else
+          ...byPeriod.entries.map((periodEntry) {
+            final periodKey = periodEntry.key;
+            final periodSessions = periodEntry.value;
+            final periodExpanded = _expandedHarianPeriods.contains(periodKey);
+
+            // Kelompokkan per Mata Pelajaran di dalam periode ini
+            final bySubject = <String, List<Map<String, dynamic>>>{};
+            for (final s in periodSessions) {
+              final m = s['mata_pelajaran']?.toString() ?? '-';
+              bySubject.putIfAbsent(m, () => []).add(s);
+            }
+            final sortedSubjects = bySubject.keys.toList()..sort();
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: AppTheme.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppTheme.cardBorder),
+              ),
+              child: Column(
+                children: [
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      setState(() {
+                        if (periodExpanded) {
+                          _expandedHarianPeriods.remove(periodKey);
+                        } else {
+                          _expandedHarianPeriods.add(periodKey);
+                        }
+                      });
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.calendar_month_rounded,
+                              size: 16, color: AppTheme.primary),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              periodKey,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                                color: AppTheme.ink,
+                              ),
+                            ),
+                          ),
+                          _badge(
+                            '${periodSessions.length} Sesi',
+                            const Color(0xFFE0E7FF),
+                            const Color(0xFF3730A3),
+                          ),
+                          const SizedBox(width: 6),
+                          Icon(
+                            periodExpanded
+                                ? Icons.keyboard_arrow_up_rounded
+                                : Icons.keyboard_arrow_down_rounded,
+                            size: 18,
+                            color: AppTheme.muted,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (periodExpanded)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                      child: Column(
+                        children: sortedSubjects.map((subj) {
+                          final subjSessions = bySubject[subj]!;
+                          final subjKey = '$periodKey|$subj';
+                          final subjExpanded =
+                              _expandedHarianSubjects.contains(subjKey);
+
+                          double sum = 0;
+                          int tuntas = 0;
+                          for (final s in subjSessions) {
+                            final v = s['skor'];
+                            sum += v is num
+                                ? v.toDouble()
+                                : double.tryParse('$v') ?? 0;
+                            if (s['lulus'] == true) tuntas += 1;
+                          }
+                          final avg =
+                              _fmtScore(sum / subjSessions.length);
+
+                          return Container(
+                            margin: const EdgeInsets.only(top: 8),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppTheme.cardBorder),
+                            ),
+                            child: Column(
+                              children: [
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: () {
+                                    setState(() {
+                                      if (subjExpanded) {
+                                        _expandedHarianSubjects
+                                            .remove(subjKey);
+                                      } else {
+                                        _expandedHarianSubjects.add(subjKey);
+                                      }
+                                    });
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 10),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                subj,
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 13,
+                                                  color: AppTheme.primary,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 3),
+                                              Text(
+                                                '${subjSessions.length} asesmen • Tuntas $tuntas/${subjSessions.length} • Rata-rata $avg',
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                  color: AppTheme.muted,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Icon(
+                                          subjExpanded
+                                              ? Icons.keyboard_arrow_up_rounded
+                                              : Icons
+                                                  .keyboard_arrow_down_rounded,
+                                          size: 18,
+                                          color: AppTheme.muted,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                if (subjExpanded)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                        10, 0, 10, 4),
+                                    child: Column(
+                                      children: subjSessions
+                                          .map(_buildSessionRow)
+                                          .toList(),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
+  Widget _compactDropdown({
+    required String label,
+    required String? value,
+    required List<String> items,
+    required ValueChanged<String?> onChanged,
+  }) {
+    return DropdownButtonFormField<String?>(
+      key: ValueKey('harian_dd_${label}_${value ?? "all"}'),
+      initialValue: value,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: const TextStyle(fontSize: 11.5, color: AppTheme.muted),
+        isDense: true,
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppTheme.cardBorder),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppTheme.cardBorder),
+        ),
+      ),
+      style: const TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w700,
+        color: AppTheme.ink,
+      ),
+      items: [
+        const DropdownMenuItem<String?>(
+          value: null,
+          child: Text('Semua', overflow: TextOverflow.ellipsis),
+        ),
+        ...items.map(
+          (item) => DropdownMenuItem<String?>(
+            value: item,
+            child: Text(item, overflow: TextOverflow.ellipsis),
+          ),
+        ),
+      ],
+      onChanged: onChanged,
     );
   }
 
