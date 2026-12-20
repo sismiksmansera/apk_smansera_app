@@ -221,6 +221,59 @@ class _DeltaTeacherSessionsScreenState
     );
   }
 
+  Future<void> _showRombelsModal(
+      String sessionName, List<Map<String, dynamic>> rombels) async {
+    final totalSiswa = rombels.fold<int>(
+        0, (sum, r) => sum + safeJsonInt(r['count']));
+    await showBkFormModal<void>(
+      context: context,
+      title: 'Rombel Peserta',
+      subtitle: '$sessionName • ${rombels.length} rombel ($totalSiswa siswa)',
+      child: Column(
+        children: rombels
+            .map((r) {
+              final rb = (r['rombel'] ?? '-').toString();
+              final cnt = safeJsonInt(r['count']);
+              return ListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                leading: CircleAvatar(
+                  radius: 16,
+                  backgroundColor: AppTheme.secondary.withValues(alpha: 0.12),
+                  child: const Icon(
+                    Icons.groups_rounded,
+                    size: 16,
+                    color: AppTheme.secondary,
+                  ),
+                ),
+                title: Text(
+                  rb,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13.5,
+                    color: AppTheme.ink,
+                  ),
+                ),
+                subtitle: Text(
+                  '$cnt siswa terdaftar',
+                  style: const TextStyle(fontSize: 11.5, color: AppTheme.muted),
+                ),
+                trailing: const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: AppTheme.muted,
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _showRombelStudentsModal(sessionName, rb);
+                },
+              );
+            })
+            .toList(),
+      ),
+    );
+  }
+
   Future<void> _showRombelStudentsModal(
       String sessionName, String rombel) async {
     final repo = ref.read(deltaRepositoryProvider);
@@ -733,55 +786,84 @@ class _DeltaTeacherSessionsScreenState
                                             ],
                                             const SizedBox(height: 10),
                                             Container(
-                                              padding: const EdgeInsets.all(10),
+                                              width: double.infinity,
+                                              padding: const EdgeInsets.symmetric(
+                                                  horizontal: 11, vertical: 9),
                                               decoration: BoxDecoration(
                                                 color: AppTheme.surface,
                                                 borderRadius:
                                                     BorderRadius.circular(12),
+                                                border: Border.all(
+                                                  color: AppTheme.cardBorder
+                                                      .withValues(alpha: 0.7),
+                                                ),
                                               ),
-                                              child: Row(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
                                                 children: [
-                                                  const Icon(
-                                                    Icons.schedule_rounded,
-                                                    size: 16,
-                                                    color: AppTheme.primary,
-                                                  ),
-                                                  const SizedBox(width: 8),
-                                                  Expanded(
-                                                    child: Text(
-                                                      '${_formatDateTime(s['waktu_mulai'])} — ${_formatDateTime(s['waktu_selesai'])}',
-                                                      style: const TextStyle(
-                                                        fontSize: 11.5,
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                        color: AppTheme.ink,
+                                                  Row(
+                                                    children: [
+                                                      const Icon(
+                                                        Icons.schedule_rounded,
+                                                        size: 15,
+                                                        color: AppTheme.primary,
                                                       ),
-                                                    ),
-                                                  ),
-                                                  Container(
-                                                    padding: const EdgeInsets
-                                                        .symmetric(
-                                                        horizontal: 8,
-                                                        vertical: 3),
-                                                    decoration: BoxDecoration(
-                                                      color: Colors.white,
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              8),
-                                                      border: Border.all(
-                                                          color: AppTheme
-                                                              .cardBorder),
-                                                    ),
-                                                    child: Text(
-                                                      '$durasi mnt',
-                                                      style: const TextStyle(
-                                                        fontSize: 11,
-                                                        fontWeight:
-                                                            FontWeight.w800,
-                                                        color:
-                                                            AppTheme.primaryDark,
+                                                      const SizedBox(width: 7),
+                                                      Expanded(
+                                                        child: Text(
+                                                          '${_formatDateTime(s['waktu_mulai'])} — ${_formatDateTime(s['waktu_selesai'])}',
+                                                          style:
+                                                              const TextStyle(
+                                                            fontSize: 11.5,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                            color: AppTheme.ink,
+                                                          ),
+                                                        ),
                                                       ),
-                                                    ),
+                                                    ],
+                                                  ),
+                                                  const SizedBox(height: 6),
+                                                  Row(
+                                                    children: [
+                                                      const Icon(
+                                                        Icons.timer_outlined,
+                                                        size: 14,
+                                                        color: AppTheme.muted,
+                                                      ),
+                                                      const SizedBox(width: 6),
+                                                      Container(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                          horizontal: 8,
+                                                          vertical: 2.5,
+                                                        ),
+                                                        decoration:
+                                                            BoxDecoration(
+                                                          color: Colors.white,
+                                                          borderRadius:
+                                                              BorderRadius
+                                                                  .circular(8),
+                                                          border: Border.all(
+                                                            color: AppTheme
+                                                                .cardBorder,
+                                                          ),
+                                                        ),
+                                                        child: Text(
+                                                          'Durasi $durasi menit',
+                                                          style:
+                                                              const TextStyle(
+                                                            fontSize: 11,
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                            color: AppTheme
+                                                                .primaryDark,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
                                                   ),
                                                 ],
                                               ),
@@ -847,49 +929,91 @@ class _DeltaTeacherSessionsScreenState
                                                           ),
                                                         ),
                                                       )),
-                                                  ...rombels.map((r) {
-                                                    final rb =
-                                                        (r['rombel'] ?? '-')
-                                                            .toString();
-                                                    final cnt =
-                                                        safeJsonInt(r['count']);
-                                                    return InkWell(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              9),
-                                                      onTap: () =>
-                                                          _showRombelStudentsModal(
-                                                              nama, rb),
-                                                      child: Container(
-                                                        padding:
-                                                            const EdgeInsets
-                                                                .symmetric(
-                                                                horizontal: 8,
-                                                                vertical: 4),
-                                                        decoration:
-                                                            BoxDecoration(
-                                                          color: AppTheme
-                                                              .secondary
-                                                              .withValues(
-                                                                  alpha: 0.10),
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(9),
+                                                  if (rombels.isNotEmpty)
+                                                    Builder(builder: (_) {
+                                                      final totalSiswa =
+                                                          rombels.fold<int>(
+                                                        0,
+                                                        (sum, r) =>
+                                                            sum +
+                                                            safeJsonInt(
+                                                                r['count']),
+                                                      );
+                                                      return InkWell(
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(9),
+                                                        onTap: () =>
+                                                            _showRombelsModal(
+                                                          nama,
+                                                          rombels,
                                                         ),
-                                                        child: Text(
-                                                          '$rb ($cnt)',
-                                                          style:
-                                                              const TextStyle(
-                                                            fontSize: 11,
-                                                            fontWeight:
-                                                                FontWeight.w700,
+                                                        child: Container(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                            horizontal: 9,
+                                                            vertical: 4.5,
+                                                          ),
+                                                          decoration:
+                                                              BoxDecoration(
                                                             color: AppTheme
-                                                                .secondary,
+                                                                .secondary
+                                                                .withValues(
+                                                                    alpha:
+                                                                        0.10),
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                                        9),
+                                                            border: Border.all(
+                                                              color: AppTheme
+                                                                  .secondary
+                                                                  .withValues(
+                                                                      alpha:
+                                                                          0.25),
+                                                            ),
+                                                          ),
+                                                          child: Row(
+                                                            mainAxisSize:
+                                                                MainAxisSize
+                                                                    .min,
+                                                            children: [
+                                                              const Icon(
+                                                                Icons
+                                                                    .groups_rounded,
+                                                                size: 13,
+                                                                color: AppTheme
+                                                                    .secondary,
+                                                              ),
+                                                              const SizedBox(
+                                                                  width: 5),
+                                                              Text(
+                                                                '${rombels.length} Rombel ($totalSiswa)',
+                                                                style:
+                                                                    const TextStyle(
+                                                                  fontSize: 11,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w700,
+                                                                  color: AppTheme
+                                                                      .secondary,
+                                                                ),
+                                                              ),
+                                                              const SizedBox(
+                                                                  width: 2),
+                                                              const Icon(
+                                                                Icons
+                                                                    .keyboard_arrow_down_rounded,
+                                                                size: 14,
+                                                                color: AppTheme
+                                                                    .secondary,
+                                                              ),
+                                                            ],
                                                           ),
                                                         ),
-                                                      ),
-                                                    );
-                                                  }),
+                                                      );
+                                                    }),
                                                 ],
                                               ),
                                             ],
