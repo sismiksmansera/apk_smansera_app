@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/api_config.dart';
@@ -18,6 +20,17 @@ class PustakaRepository {
   final OfflineRepository offline;
   final ApiClientBundle clients;
   final ConnectivityService connectivity;
+
+  static String? coverUrl(dynamic sampul) {
+    final raw = sampul?.toString().trim() ?? '';
+    if (raw.isEmpty) return null;
+    if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+    final origin =
+        ApiConfig.pustakaBaseUrl.replaceFirst(RegExp(r'/api/?$'), '');
+    final cleaned = raw.replaceFirst(RegExp(r'^/+'), '');
+    if (cleaned.startsWith('storage/')) return '$origin/$cleaned';
+    return '$origin/storage/$cleaned';
+  }
 
   // ==================== KATALOG & BERANDA ====================
 
@@ -113,6 +126,35 @@ class PustakaRepository {
   }
 
   // ==================== DIGITAL PDF READER ====================
+
+  Future<Uint8List> fetchPdfBytes(int assetId) async {
+    final resp = await clients.pustaka.get<List<int>>(
+      '/digital/$assetId/stream',
+      options: Options(responseType: ResponseType.bytes),
+    );
+    final raw = resp.data;
+    if (raw == null || raw.isEmpty) {
+      throw Exception('Berkas PDF kosong.');
+    }
+    final bytes = Uint8List.fromList(raw);
+    // Validasi signature PDF ("%PDF") agar error HTML/JSON tidak masuk ke pdfrx
+    if (bytes.length < 4 ||
+        bytes[0] != 0x25 ||
+        bytes[1] != 0x50 ||
+        bytes[2] != 0x44 ||
+        bytes[3] != 0x46) {
+      String msg = 'Server tidak mengembalikan berkas PDF yang valid.';
+      try {
+        final text = utf8.decode(bytes, allowMalformed: true);
+        final decoded = jsonDecode(text);
+        if (decoded is Map && decoded['message'] != null) {
+          msg = decoded['message'].toString();
+        }
+      } catch (_) {}
+      throw Exception(msg);
+    }
+    return bytes;
+  }
 
   Future<String?> getOrDownloadPdfPath(int assetId) async {
     if (kIsWeb) return null;
