@@ -27,6 +27,7 @@ class _StudentPeriodicResultsScreenState
   Map<String, dynamic> _ringkasan = const {};
   List<Map<String, dynamic>> _activities = const [];
   final Set<int> _expandedActivities = {};
+  int? _selectedActivityId;
 
   @override
   void initState() {
@@ -53,6 +54,11 @@ class _StudentPeriodicResultsScreenState
         if (_expandedActivities.isEmpty && list.isNotEmpty) {
           _expandedActivities.add(safeJsonInt(list.first['activity_id']));
         }
+        if (_selectedActivityId != null &&
+            !list.any(
+                (a) => safeJsonInt(a['activity_id']) == _selectedActivityId)) {
+          _selectedActivityId = null;
+        }
         _loading = false;
       });
     } catch (e) {
@@ -75,13 +81,26 @@ class _StudentPeriodicResultsScreenState
     return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
   }
 
+  String _fmtScore(dynamic raw) {
+    if (raw == null) return '0';
+    final d = raw is num ? raw.toDouble() : double.tryParse(raw.toString()) ?? 0;
+    if (d == d.roundToDouble()) return d.toInt().toString();
+    return d.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+  }
+
   @override
   Widget build(BuildContext context) {
+    final visibleActivities = _selectedActivityId == null
+        ? _activities
+        : _activities
+            .where((a) => safeJsonInt(a['activity_id']) == _selectedActivityId)
+            .toList();
+
     return Scaffold(
       backgroundColor: AppTheme.surface,
       appBar: AuroraGlassAppBar(
         title: 'Hasil Asesmen Periodik',
-        subtitle: 'Rekap hasil ujian tiap kegiatan',
+        subtitle: 'Rekap nilai & detail ujian siswa',
         gradient: AppTheme.deltaGradient,
         actions: [
           IconButton(
@@ -99,11 +118,25 @@ class _StudentPeriodicResultsScreenState
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(_error!, textAlign: TextAlign.center),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEE2E2),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Icon(
+                            Icons.cloud_off_rounded,
+                            color: Color(0xFFDC2626),
+                            size: 28,
+                          ),
+                        ),
                         const SizedBox(height: 12),
-                        FilledButton(
+                        Text(_error!, textAlign: TextAlign.center),
+                        const SizedBox(height: 14),
+                        FilledButton.icon(
                           onPressed: _load,
-                          child: const Text('Coba Lagi'),
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          label: const Text('Coba Lagi'),
                         ),
                       ],
                     ),
@@ -112,7 +145,7 @@ class _StudentPeriodicResultsScreenState
               : RefreshIndicator(
                   onRefresh: _load,
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                     children: [
                       if (_fromCache)
                         Padding(
@@ -123,8 +156,12 @@ class _StudentPeriodicResultsScreenState
                           ),
                         ),
                       _buildSummaryCard(),
+                      if (_activities.length > 1) ...[
+                        const SizedBox(height: 12),
+                        _buildActivityFilterRow(),
+                      ],
                       const SizedBox(height: 14),
-                      if (_activities.isEmpty)
+                      if (visibleActivities.isEmpty)
                         const ModernCard(
                           child: Padding(
                             padding: EdgeInsets.symmetric(vertical: 28),
@@ -137,7 +174,7 @@ class _StudentPeriodicResultsScreenState
                           ),
                         )
                       else
-                        ..._activities.map(_buildActivityCard),
+                        ...visibleActivities.map(_buildActivityCard),
                     ],
                   ),
                 ),
@@ -148,47 +185,113 @@ class _StudentPeriodicResultsScreenState
     final totalKegiatan = safeJsonInt(_ringkasan['total_kegiatan']);
     final totalSesi = safeJsonInt(_ringkasan['total_sesi']);
     final totalLulus = safeJsonInt(_ringkasan['total_lulus']);
-    final rataRata = (_ringkasan['rata_rata'] ?? 0).toString();
+    final rataRata = _fmtScore(_ringkasan['rata_rata']);
+    final ratio = totalSesi > 0 ? (totalLulus / totalSesi).clamp(0.0, 1.0) : 0.0;
+    final pct = (ratio * 100).round();
 
     return HeroAuroraCard(
       gradient: AppTheme.deltaGradient,
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Ringkasan Asesmen Periodik',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 12),
           Row(
             children: [
-              _kpiBox('Kegiatan', '$totalKegiatan'),
-              const SizedBox(width: 8),
-              _kpiBox('Sesi Ujian', '$totalSesi'),
-              const SizedBox(width: 8),
-              _kpiBox('Lulus', '$totalLulus'),
-              const SizedBox(width: 8),
-              _kpiBox('Rata-Rata', rataRata),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.analytics_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Capaian Asesmen Periodik',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      'Akumulasi seluruh kegiatan ujian',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.25),
+                  ),
+                ),
+                child: Text(
+                  '$pct% Tuntas',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
             ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _kpiBox(Icons.event_note_rounded, 'Kegiatan', '$totalKegiatan'),
+              const SizedBox(width: 8),
+              _kpiBox(Icons.quiz_rounded, 'Sesi', '$totalSesi'),
+              const SizedBox(width: 8),
+              _kpiBox(Icons.verified_rounded, 'Lulus', '$totalLulus'),
+              const SizedBox(width: 8),
+              _kpiBox(Icons.insights_rounded, 'Rata-Rata', rataRata),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: ratio,
+              minHeight: 6,
+              backgroundColor: Colors.white.withValues(alpha: 0.18),
+              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF34D399)),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _kpiBox(String label, String value) => Expanded(
+  Widget _kpiBox(IconData icon, String label, String value) => Expanded(
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.16),
-            borderRadius: BorderRadius.circular(10),
+            color: Colors.white.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
           ),
           child: Column(
             children: [
+              Icon(icon, size: 14, color: Colors.white70),
+              const SizedBox(height: 4),
               Text(
                 value,
                 style: const TextStyle(
@@ -197,7 +300,7 @@ class _StudentPeriodicResultsScreenState
                   fontSize: 15,
                 ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 1),
               Text(
                 label,
                 textAlign: TextAlign.center,
@@ -212,6 +315,66 @@ class _StudentPeriodicResultsScreenState
         ),
       );
 
+  Widget _buildActivityFilterRow() {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          _filterChip(
+            label: 'Semua (${_activities.length})',
+            selected: _selectedActivityId == null,
+            onTap: () => setState(() => _selectedActivityId = null),
+          ),
+          ..._activities.map((a) {
+            final id = safeJsonInt(a['activity_id']);
+            return Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: _filterChip(
+                label: a['nama_kegiatan']?.toString() ?? 'Kegiatan',
+                selected: _selectedActivityId == id,
+                onTap: () {
+                  setState(() {
+                    _selectedActivityId = id;
+                    _expandedActivities.add(id);
+                  });
+                },
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _filterChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? AppTheme.primary : Colors.white,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? AppTheme.primary : AppTheme.cardBorder,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: selected ? Colors.white : AppTheme.ink,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildActivityCard(Map<String, dynamic> act) {
     final actId = safeJsonInt(act['activity_id']);
     final expanded = _expandedActivities.contains(actId);
@@ -222,13 +385,26 @@ class _StudentPeriodicResultsScreenState
     final tglMulai = act['tanggal_pelaksanaan'];
     final tglSelesai = act['tanggal_selesai'];
 
+    double sumSkor = 0;
+    int lulusCount = 0;
+    for (final s in sessions) {
+      final v = s['skor'];
+      sumSkor += v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
+      if (s['lulus'] == true) lulusCount += 1;
+    }
+    final avgAct = sessions.isNotEmpty
+        ? _fmtScore(sumSkor / sessions.length)
+        : '0';
+
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 14),
       child: ModernCard(
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             InkWell(
+              borderRadius: BorderRadius.circular(12),
               onTap: () {
                 setState(() {
                   if (expanded) {
@@ -239,67 +415,112 @@ class _StudentPeriodicResultsScreenState
                 });
               },
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      gradient: AppTheme.deltaGradient,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.assignment_turned_in_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          act['nama_kegiatan']?.toString() ??
-                              'Kegiatan Ujian',
+                          act['nama_kegiatan']?.toString() ?? 'Kegiatan Ujian',
                           style: const TextStyle(
                             fontWeight: FontWeight.w800,
-                            fontSize: 14.5,
+                            fontSize: 15,
+                            color: AppTheme.ink,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 3),
+                        Text(
+                          [
+                            if (jenis != '-') jenis,
+                            if (tp != '-' || semester != '-')
+                              'TP $tp • $semester',
+                          ].join(' • '),
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppTheme.muted,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (tglMulai != null) ...[
+                          const SizedBox(height: 2),
+                          Row(
+                            children: [
+                              const Icon(Icons.calendar_today_rounded,
+                                  size: 11, color: AppTheme.muted),
+                              const SizedBox(width: 4),
+                              Text(
+                                '${_fmtDate(tglMulai)}${tglSelesai != null ? ' – ${_fmtDate(tglSelesai)}' : ''}',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: AppTheme.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        const SizedBox(height: 8),
                         Wrap(
                           spacing: 6,
                           runSpacing: 4,
                           children: [
-                            if (jenis != '-')
-                              _badge(
-                                jenis,
-                                const Color(0xFFE0E7FF),
-                                const Color(0xFF3730A3),
-                              ),
-                            if (tp != '-' || semester != '-')
-                              _badge(
-                                'TP $tp • $semester',
-                                const Color(0xFFF1F5F9),
-                                AppTheme.ink,
-                              ),
                             _badge(
                               '${sessions.length} Sesi',
+                              const Color(0xFFE0E7FF),
+                              const Color(0xFF3730A3),
+                            ),
+                            _badge(
+                              'Lulus $lulusCount/${sessions.length}',
                               const Color(0xFFD1FAE5),
                               const Color(0xFF065F46),
                             ),
+                            _badge(
+                              'Rata-rata $avgAct',
+                              const Color(0xFFFEF3C7),
+                              const Color(0xFF92400E),
+                            ),
                           ],
                         ),
-                        if (tglMulai != null) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            '${_fmtDate(tglMulai)}${tglSelesai != null ? ' – ${_fmtDate(tglSelesai)}' : ''}',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              color: AppTheme.muted,
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                   ),
-                  Icon(
-                    expanded
-                        ? Icons.expand_less_rounded
-                        : Icons.expand_more_rounded,
-                    color: AppTheme.muted,
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surface,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      expanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      color: AppTheme.ink,
+                      size: 20,
+                    ),
                   ),
                 ],
               ),
             ),
             if (expanded) ...[
-              const Divider(height: 20),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Divider(height: 1, color: AppTheme.cardBorder),
+              ),
               ...sessions.map(_buildSessionRow),
             ],
           ],
@@ -309,7 +530,7 @@ class _StudentPeriodicResultsScreenState
   }
 
   Widget _badge(String text, Color bg, Color fg) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(999),
@@ -318,7 +539,7 @@ class _StudentPeriodicResultsScreenState
           text,
           style: TextStyle(
             fontSize: 10.5,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
             color: fg,
           ),
         ),
@@ -328,23 +549,44 @@ class _StudentPeriodicResultsScreenState
     final sessionId = safeJsonInt(s['session_id']);
     final showResult = s['show_result'] == true;
     final lulus = s['lulus'] == true;
-    final skor = s['skor'];
+    final skorText = _fmtScore(s['skor']);
     final mode = s['mode']?.toString() ?? 'online';
+    final totalSoal = safeJsonInt(s['total_soal']);
+    final benar = safeJsonInt(s['benar']);
+    final dijawab = safeJsonInt(s['dijawab']);
+    final accuracy = totalSoal > 0 ? (benar / totalSoal).clamp(0.0, 1.0) : 0.0;
+
+    final accentColor = !showResult
+        ? AppTheme.muted
+        : lulus
+            ? const Color(0xFF059669)
+            : const Color(0xFFDC2626);
+    final scoreBg = !showResult
+        ? const Color(0xFFF1F5F9)
+        : lulus
+            ? const Color(0xFFECFDF5)
+            : const Color(0xFFFEF2F2);
+    final scoreBorder = !showResult
+        ? AppTheme.cardBorder
+        : lulus
+            ? const Color(0xFFA7F3D0)
+            : const Color(0xFFFECACA);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           onTap: sessionId > 0
               ? () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => _PeriodicAnswerDetailScreen(
                         sessionId: sessionId,
-                        namaSesi: s['nama_sesi']?.toString() ?? 'Detail Hasil Ujian',
+                        namaSesi:
+                            s['nama_sesi']?.toString() ?? 'Detail Hasil Ujian',
                         sessionSummary: s,
                       ),
                     ),
@@ -352,72 +594,168 @@ class _StudentPeriodicResultsScreenState
                 }
               : null,
           child: Container(
-            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.black12),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppTheme.cardBorder),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.03),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ],
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Container(width: 4.5, color: accentColor),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            s['mata_pelajaran']?.toString() ?? '-',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 13.5,
-                              color: AppTheme.primary,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        s['mata_pelajaran']?.toString() ?? '-',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 13.5,
+                                          color: AppTheme.primary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        s['nama_sesi']?.toString() ??
+                                            'Sesi Ujian',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12.5,
+                                          color: AppTheme.ink,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Container(
+                                  constraints:
+                                      const BoxConstraints(minWidth: 64),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: scoreBg,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: scoreBorder),
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        showResult ? skorText : '-',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 15,
+                                          color: accentColor,
+                                          height: 1.1,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 1),
+                                      Text(
+                                        !showResult
+                                            ? 'TERTUTUP'
+                                            : lulus
+                                                ? 'LULUS'
+                                                : 'REMIDI',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 9,
+                                          letterSpacing: 0.4,
+                                          color: accentColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 18,
+                                  color: AppTheme.muted,
+                                ),
+                              ],
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            s['nama_sesi']?.toString() ?? 'Sesi Ujian',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 12.5,
-                            ),
-                          ),
-                        ],
+                            if (totalSoal > 0) ...[
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Icon(
+                                    mode == 'paper'
+                                        ? Icons.description_outlined
+                                        : Icons.laptop_chromebook_rounded,
+                                    size: 12.5,
+                                    color: AppTheme.muted,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    mode == 'paper' ? 'LJK' : 'CBT',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppTheme.muted,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  const Icon(Icons.check_circle_outline_rounded,
+                                      size: 12.5, color: Color(0xFF059669)),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    'Benar $benar/$totalSoal',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTheme.ink,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    'Dijawab $dijawab/$totalSoal',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppTheme.muted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(999),
+                                child: LinearProgressIndicator(
+                                  value: accuracy,
+                                  minHeight: 4,
+                                  backgroundColor: const Color(0xFFF1F5F9),
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                      accentColor),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
-                    ),
-                    if (showResult)
-                      _badge(
-                        'Skor ${skor ?? 0}',
-                        lulus
-                            ? const Color(0xFFD1FAE5)
-                            : const Color(0xFFFEE2E2),
-                        lulus
-                            ? const Color(0xFF065F46)
-                            : const Color(0xFF991B1B),
-                      )
-                    else
-                      _badge(
-                        'Nilai Disembunyikan',
-                        const Color(0xFFF1F5F9),
-                        AppTheme.muted,
-                      ),
-                    const SizedBox(width: 4),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      size: 18,
-                      color: AppTheme.muted,
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  safeJsonInt(s['total_soal']) > 0
-                      ? 'Mode: ${mode == 'paper' ? 'Kertas (LJK)' : 'Online CBT'} • Dijawab ${s['dijawab'] ?? 0}/${s['total_soal'] ?? 0}'
-                          '${showResult && s['benar'] != null ? ' • Benar ${s['benar']}' : ''}'
-                      : 'Ketuk untuk lihat detail hasil ujian',
-                  style: const TextStyle(fontSize: 11.5, color: AppTheme.muted),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -448,6 +786,7 @@ class _PeriodicAnswerDetailScreenState
   String? _error;
   Map<String, dynamic> _result = const {};
   List<Map<String, dynamic>> _questions = const [];
+  String _filter = 'all'; // all | correct | wrong
 
   @override
   void initState() {
@@ -468,7 +807,8 @@ class _PeriodicAnswerDetailScreenState
       if (res['success'] != true) {
         setState(() {
           _loading = false;
-          _error = res['message']?.toString() ?? 'Detail hasil belum tersedia.';
+          _error =
+              res['message']?.toString() ?? 'Detail hasil belum tersedia.';
         });
         return;
       }
@@ -486,18 +826,39 @@ class _PeriodicAnswerDetailScreenState
     }
   }
 
+  String _fmtScore(dynamic raw) {
+    if (raw == null) return '0';
+    final d = raw is num ? raw.toDouble() : double.tryParse(raw.toString()) ?? 0;
+    if (d == d.roundToDouble()) return d.toInt().toString();
+    return d.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+  }
+
   @override
   Widget build(BuildContext context) {
     final mapel = widget.sessionSummary['mata_pelajaran']?.toString() ?? '';
-    final skor = (_result['skor'] ?? widget.sessionSummary['skor'] ?? 0).toString();
+    final skor =
+        _fmtScore(_result['skor'] ?? widget.sessionSummary['skor'] ?? 0);
     final lulus = _result['lulus'] == true ||
         _result['lulus'] == 1 ||
         widget.sessionSummary['lulus'] == true;
-    final benar = safeJsonInt(_result['benar'] ?? widget.sessionSummary['benar']);
+    final benar =
+        safeJsonInt(_result['benar'] ?? widget.sessionSummary['benar']);
     final total =
         safeJsonInt(_result['total_soal'] ?? widget.sessionSummary['total_soal']);
     final dijawab =
         safeJsonInt(_result['dijawab'] ?? widget.sessionSummary['dijawab']);
+
+    final indexedQuestions = _questions.asMap().entries.where((entry) {
+      if (_filter == 'all') return true;
+      final ok =
+          entry.value['is_correct'] == true || entry.value['is_correct'] == 1;
+      return _filter == 'correct' ? ok : !ok;
+    }).toList();
+
+    final wrongCount = _questions
+        .where((q) => q['is_correct'] != true && q['is_correct'] != 1)
+        .length;
+    final rightCount = _questions.length - wrongCount;
 
     return Scaffold(
       backgroundColor: AppTheme.surface,
@@ -547,7 +908,7 @@ class _PeriodicAnswerDetailScreenState
                                       skor,
                                       style: const TextStyle(
                                         color: Colors.white,
-                                        fontSize: 30,
+                                        fontSize: 32,
                                         fontWeight: FontWeight.w900,
                                       ),
                                     ),
@@ -564,7 +925,7 @@ class _PeriodicAnswerDetailScreenState
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Text(
-                                  lulus ? 'LULUS' : 'BELUM TUNTAS',
+                                  lulus ? 'LULUS' : 'REMIDI',
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.w800,
@@ -586,7 +947,31 @@ class _PeriodicAnswerDetailScreenState
                         ],
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    if (_questions.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _detailFilterPill(
+                              'Semua (${_questions.length})',
+                              'all',
+                            ),
+                            const SizedBox(width: 8),
+                            _detailFilterPill(
+                              'Benar ($rightCount)',
+                              'correct',
+                            ),
+                            const SizedBox(width: 8),
+                            _detailFilterPill(
+                              'Salah ($wrongCount)',
+                              'wrong',
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
                     if (_questions.isEmpty)
                       const ModernCard(
                         child: Padding(
@@ -600,7 +985,7 @@ class _PeriodicAnswerDetailScreenState
                         ),
                       )
                     else
-                      ..._questions.asMap().entries.map((entry) {
+                      ...indexedQuestions.map((entry) {
                         final i = entry.key;
                         final q = entry.value;
                         final isCorrect =
@@ -628,34 +1013,42 @@ class _PeriodicAnswerDetailScreenState
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: isCorrect
-                                        ? const Color(0xFFD1FAE5)
-                                        : const Color(0xFFFEE2E2),
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    'Soal #${i + 1} • ${isCorrect ? 'Benar' : 'Salah'}',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: isCorrect
-                                          ? const Color(0xFF065F46)
-                                          : const Color(0xFF991B1B),
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: isCorrect
+                                            ? const Color(0xFFD1FAE5)
+                                            : const Color(0xFFFEE2E2),
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                      ),
+                                      child: Text(
+                                        'Soal #${i + 1} • ${isCorrect ? 'Benar' : 'Salah'}',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: isCorrect
+                                              ? const Color(0xFF065F46)
+                                              : const Color(0xFF991B1B),
+                                        ),
+                                      ),
                                     ),
-                                  ),
+                                  ],
                                 ),
-                                const SizedBox(height: 8),
+                                const SizedBox(height: 10),
                                 QuestionHtmlView(
                                   htmlContent: q['pertanyaan']?.toString() ?? '',
                                   minHeight: 36,
                                 ),
-                                const SizedBox(height: 8),
+                                const SizedBox(height: 10),
                                 if (options.isNotEmpty)
-                                  ...options.map((o) {
+                                  ...options.asMap().entries.map((optEntry) {
+                                    final idx = optEntry.key;
+                                    final o = optEntry.value;
+                                    final letter = String.fromCharCode(65 + idx);
                                     final oid = safeJsonInt(o['id']);
                                     final optCorrect = o['is_correct'] == true ||
                                         o['is_correct'] == 1;
@@ -671,33 +1064,51 @@ class _PeriodicAnswerDetailScreenState
                                             ? const Color(0xFFECFDF5)
                                             : picked
                                                 ? const Color(0xFFFEF2F2)
-                                                : Colors.transparent,
+                                                : const Color(0xFFF8FAFC),
                                         borderRadius: BorderRadius.circular(10),
                                         border: Border.all(
                                           color: optCorrect
                                               ? const Color(0xFF10B981)
                                               : picked
                                                   ? const Color(0xFFEF4444)
-                                                  : Colors.black12,
+                                                  : AppTheme.cardBorder,
                                         ),
                                       ),
                                       child: Row(
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          Icon(
-                                            optCorrect
-                                                ? Icons.check_circle_rounded
-                                                : picked
-                                                    ? Icons.cancel_rounded
-                                                    : Icons
-                                                        .radio_button_unchecked_rounded,
-                                            size: 16,
-                                            color: optCorrect
-                                                ? const Color(0xFF10B981)
-                                                : picked
-                                                    ? const Color(0xFFEF4444)
-                                                    : Colors.black26,
+                                          Container(
+                                            width: 24,
+                                            height: 24,
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: optCorrect
+                                                  ? const Color(0xFF10B981)
+                                                  : picked
+                                                      ? const Color(0xFFEF4444)
+                                                      : Colors.white,
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                              border: Border.all(
+                                                color: optCorrect
+                                                    ? const Color(0xFF10B981)
+                                                    : picked
+                                                        ? const Color(
+                                                            0xFFEF4444)
+                                                        : Colors.black26,
+                                              ),
+                                            ),
+                                            child: Text(
+                                              letter,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w800,
+                                                color: (optCorrect || picked)
+                                                    ? Colors.white
+                                                    : AppTheme.ink,
+                                              ),
+                                            ),
                                           ),
                                           const SizedBox(width: 8),
                                           Expanded(
@@ -713,22 +1124,58 @@ class _PeriodicAnswerDetailScreenState
                                     );
                                   })
                                 else
-                                  Text(
-                                    'Jawaban Anda: ${jawaban.isEmpty ? '-' : jawaban}',
-                                    style: const TextStyle(fontSize: 13),
-                                  ),
-                                if (pembahasan.isNotEmpty) ...[
-                                  const SizedBox(height: 8),
                                   Container(
                                     width: double.infinity,
                                     padding: const EdgeInsets.all(10),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFEFF6FF),
+                                      color: const Color(0xFFF8FAFC),
                                       borderRadius: BorderRadius.circular(10),
                                     ),
-                                    child: QuestionHtmlView(
-                                      htmlContent: pembahasan,
-                                      minHeight: 28,
+                                    child: Text(
+                                      'Jawaban Anda: ${jawaban.isEmpty ? '-' : jawaban}',
+                                      style: const TextStyle(fontSize: 13),
+                                    ),
+                                  ),
+                                if (pembahasan.isNotEmpty) ...[
+                                  const SizedBox(height: 10),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEFF6FF),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: const Color(0xFFBFDBFE),
+                                      ),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Row(
+                                          children: [
+                                            Icon(
+                                              Icons.lightbulb_outline_rounded,
+                                              size: 15,
+                                              color: Color(0xFF2563EB),
+                                            ),
+                                            SizedBox(width: 6),
+                                            Text(
+                                              'PEMBAHASAN',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w800,
+                                                color: Color(0xFF2563EB),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                        QuestionHtmlView(
+                                          htmlContent: pembahasan,
+                                          minHeight: 28,
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ],
@@ -739,6 +1186,32 @@ class _PeriodicAnswerDetailScreenState
                       }),
                   ],
                 ),
+    );
+  }
+
+  Widget _detailFilterPill(String label, String value) {
+    final selected = _filter == value;
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: () => setState(() => _filter = value),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? AppTheme.primary : Colors.white,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? AppTheme.primary : AppTheme.cardBorder,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: selected ? Colors.white : AppTheme.ink,
+          ),
+        ),
+      ),
     );
   }
 
