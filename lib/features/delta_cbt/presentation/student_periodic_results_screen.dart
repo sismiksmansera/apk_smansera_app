@@ -260,7 +260,7 @@ class _StudentPeriodicResultsScreenState
               const SizedBox(width: 8),
               _kpiBox(Icons.quiz_rounded, 'Sesi', '$totalSesi'),
               const SizedBox(width: 8),
-              _kpiBox(Icons.verified_rounded, 'Lulus', '$totalLulus'),
+              _kpiBox(Icons.verified_rounded, 'Tuntas', '$totalLulus'),
               const SizedBox(width: 8),
               _kpiBox(Icons.insights_rounded, 'Rata-Rata', rataRata),
             ],
@@ -484,7 +484,7 @@ class _StudentPeriodicResultsScreenState
                               const Color(0xFF3730A3),
                             ),
                             _badge(
-                              'Lulus $lulusCount/${sessions.length}',
+                              'Tuntas $lulusCount/${sessions.length}',
                               const Color(0xFFD1FAE5),
                               const Color(0xFF065F46),
                             ),
@@ -675,8 +675,8 @@ class _StudentPeriodicResultsScreenState
                                         !showResult
                                             ? 'TERTUTUP'
                                             : lulus
-                                                ? 'LULUS'
-                                                : 'REMIDI',
+                                                ? 'TUNTAS'
+                                                : 'BELUM TUNTAS',
                                         style: TextStyle(
                                           fontWeight: FontWeight.w800,
                                           fontSize: 9,
@@ -925,7 +925,7 @@ class _PeriodicAnswerDetailScreenState
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Text(
-                                  lulus ? 'LULUS' : 'REMIDI',
+                                  lulus ? 'TUNTAS' : 'BELUM TUNTAS',
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.w800,
