@@ -21,10 +21,13 @@ class PustakaRepository {
   final ApiClientBundle clients;
   final ConnectivityService connectivity;
 
-  static String? coverUrl(dynamic sampul) {
+  static String? coverUrl(dynamic sampul, {int? biblioId}) {
     final raw = sampul?.toString().trim() ?? '';
     if (raw.isEmpty) return null;
     if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+    if (biblioId != null && biblioId > 0) {
+      return '${ApiConfig.pustakaBaseUrl}/katalog/$biblioId/cover';
+    }
     final origin =
         ApiConfig.pustakaBaseUrl.replaceFirst(RegExp(r'/api/?$'), '');
     final cleaned = raw.replaceFirst(RegExp(r'^/+'), '');

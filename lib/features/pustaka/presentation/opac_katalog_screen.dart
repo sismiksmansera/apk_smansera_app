@@ -216,6 +216,7 @@ class _OpacKatalogScreenState extends ConsumerState<OpacKatalogScreen> {
                                 children: [
                                   BookCoverThumb(
                                     sampul: b['sampul'],
+                                    biblioId: id,
                                     width: 56,
                                     height: 80,
                                     hasEbook: ebookCount > 0,

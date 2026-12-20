@@ -7,6 +7,7 @@ class BookCoverThumb extends StatelessWidget {
   const BookCoverThumb({
     super.key,
     required this.sampul,
+    this.biblioId,
     this.width = 58,
     this.height = 82,
     this.borderRadius = 10,
@@ -14,6 +15,7 @@ class BookCoverThumb extends StatelessWidget {
   });
 
   final dynamic sampul;
+  final int? biblioId;
   final double width;
   final double height;
   final double borderRadius;
@@ -21,7 +23,7 @@ class BookCoverThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final url = PustakaRepository.coverUrl(sampul);
+    final url = PustakaRepository.coverUrl(sampul, biblioId: biblioId);
 
     return Container(
       width: width,

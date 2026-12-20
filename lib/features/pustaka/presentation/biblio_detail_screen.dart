@@ -134,6 +134,7 @@ class _BiblioDetailScreenState extends ConsumerState<BiblioDetailScreen> {
                         children: [
                           BookCoverThumb(
                             sampul: biblio['sampul'],
+                            biblioId: widget.biblioId,
                             width: 90,
                             height: 128,
                             borderRadius: 12,
@@ -266,6 +267,7 @@ class _BiblioDetailScreenState extends ConsumerState<BiblioDetailScreen> {
                           children: [
                             BookCoverThumb(
                               sampul: a['sampul'] ?? biblio['sampul'],
+                              biblioId: widget.biblioId,
                               width: 46,
                               height: 62,
                               borderRadius: 8,
