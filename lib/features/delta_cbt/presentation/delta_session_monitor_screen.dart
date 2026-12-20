@@ -794,7 +794,7 @@ class _DeltaSessionMonitorScreenState
                                                   (session['nama_sesi'] ?? '')
                                                       .toString(),
                                               initialRombel: rombelAktif,
-                                              rombels: rombels,
+                                              rombels: rombelList,
                                             ),
                                           ),
                                         );

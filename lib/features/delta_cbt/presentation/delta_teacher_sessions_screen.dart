@@ -222,7 +222,7 @@ class _DeltaTeacherSessionsScreenState
   }
 
   Future<void> _showRombelsModal(
-      String sessionName, List<Map<String, dynamic>> rombels) async {
+      int sessionId, String sessionName, List<Map<String, dynamic>> rombels) async {
     final totalSiswa = rombels.fold<int>(
         0, (sum, r) => sum + safeJsonInt(r['count']));
     await showBkFormModal<void>(
@@ -265,7 +265,7 @@ class _DeltaTeacherSessionsScreenState
                 ),
                 onTap: () {
                   Navigator.pop(context);
-                  _showRombelStudentsModal(sessionName, rb);
+                  _showRombelStudentsModal(sessionId, sessionName, rb);
                 },
               );
             })
@@ -275,17 +275,23 @@ class _DeltaTeacherSessionsScreenState
   }
 
   Future<void> _showRombelStudentsModal(
-      String sessionName, String rombel) async {
+      int sessionId, String sessionName, String rombel) async {
     final repo = ref.read(deltaRepositoryProvider);
-    final cd = await repo.fetchSessionCreateData();
+    final mon = await repo.fetchSessionMonitor(sessionId);
     if (!mounted) return;
-    final all = safeJsonMapList(cd['students']);
-    final students = all
-        .where((st) => (st['kelas'] ?? '').toString() == rombel)
-        .toList()
-      ..sort((a, b) => (a['nama'] ?? '')
-          .toString()
-          .compareTo((b['nama'] ?? '').toString()));
+    final raw = safeJsonMapList(mon['sessionStudents'] ?? mon['students']);
+    final students = <Map<String, dynamic>>[];
+    for (final item in raw) {
+      final nested = safeJsonMap(item['student']);
+      final st = nested.isNotEmpty ? nested : item;
+      final kelas = (st['kelas'] ?? item['kelas'] ?? '').toString().trim();
+      if (kelas == rombel.trim()) {
+        students.add(st);
+      }
+    }
+    students.sort((a, b) => (a['nama'] ?? '')
+        .toString()
+        .compareTo((b['nama'] ?? '').toString()));
 
     await showBkFormModal<void>(
       context: context,
@@ -945,6 +951,7 @@ class _DeltaTeacherSessionsScreenState
                                                                 .circular(9),
                                                         onTap: () =>
                                                             _showRombelsModal(
+                                                          id,
                                                           nama,
                                                           rombels,
                                                         ),
