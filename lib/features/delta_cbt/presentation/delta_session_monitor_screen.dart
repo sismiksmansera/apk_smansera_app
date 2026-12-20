@@ -12,6 +12,7 @@ import '../../../core/widgets/modern_widgets.dart';
 import '../../sismik/data/sismik_repository.dart';
 import '../../sismik/presentation/guru_bk_widgets.dart';
 import '../data/delta_repository.dart';
+import 'delta_category_analysis_screen.dart';
 import 'delta_student_result_screen.dart';
 import 'teacher_omr_scan_screen.dart';
 
@@ -783,6 +784,20 @@ class _DeltaSessionMonitorScreenState
                                         if (!_excelDownloading) {
                                           await _downloadExcel();
                                         }
+                                      } else if (val == 'analisis') {
+                                        await Navigator.of(context).push(
+                                          MaterialPageRoute<void>(
+                                            builder: (_) =>
+                                                DeltaCategoryAnalysisScreen(
+                                              sessionId: widget.sessionId,
+                                              sessionName:
+                                                  (session['nama_sesi'] ?? '')
+                                                      .toString(),
+                                              initialRombel: rombelAktif,
+                                              rombels: rombels,
+                                            ),
+                                          ),
+                                        );
                                       } else if (val == 'baca_ljk') {
                                         await Navigator.of(context).push(
                                           MaterialPageRoute<void>(
@@ -801,6 +816,18 @@ class _DeltaSessionMonitorScreenState
                                       }
                                     },
                                     itemBuilder: (_) => [
+                                      const PopupMenuItem(
+                                        value: 'analisis',
+                                        child: Row(
+                                          children: [
+                                            Icon(Icons.analytics_rounded,
+                                                size: 18,
+                                                color: AppTheme.indigo),
+                                            SizedBox(width: 10),
+                                            Text('Analisis Kategori Soal'),
+                                          ],
+                                        ),
+                                      ),
                                       if (modeStr == 'paper' ||
                                           modeStr == 'paper_paket')
                                         const PopupMenuItem(
@@ -1041,11 +1068,7 @@ class _DeltaSessionMonitorScreenState
                         ],
                         const SizedBox(height: 12),
 
-                        // 3. Analisis Kategori Soal (Collapsible)
-                        _buildAnalisisPanel(rombelAktif),
-                        const SizedBox(height: 12),
-
-                        // 4. Daftar Peserta
+                        // Daftar Peserta
                         ModernSectionHeader(
                           title: 'Daftar Peserta (${filtered.length})',
                           subtitle: _statusFilter == 'semua'
