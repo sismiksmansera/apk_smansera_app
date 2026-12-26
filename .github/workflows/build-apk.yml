@@ -111,6 +111,6 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: smansera-app-apk
+          name: smansera-app-apk-v1.20.0
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30
