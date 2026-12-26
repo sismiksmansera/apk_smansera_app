@@ -135,6 +135,7 @@ class SholatOfflineService {
 
   static const siswaKartuKey = 'sismik:siswa:sholat_kartu';
   static const petugasBootstrapKey = 'sismik:sholat:petugas_bootstrap';
+  static const petugasStatusKey = 'sismik:sholat:petugas_status';
   static const int bucketSeconds = 300;
   static const Map<String, String> _sesiKode = {
     'duha': 'd',
@@ -360,6 +361,25 @@ class SholatOfflineService {
     return null;
   }
 
+  Future<void> cachePetugasStatus(Map<String, dynamic> data) async {
+    AppClock.syncFromDashboard(data);
+    await db.putCache(
+      cacheKey: petugasStatusKey,
+      service: BackendService.sismik.name,
+      dataJson: jsonEncode(data),
+    );
+  }
+
+  Future<Map<String, dynamic>?> getCachedPetugasStatus() async {
+    final row = await db.getCache(petugasStatusKey);
+    if (row == null) return null;
+    try {
+      return jsonDecode(row.dataJson) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<Map<String, dynamic>?> getCachedPetugasBootstrap() async {
     final row = await db.getCache(petugasBootstrapKey);
     if (row == null) return null;
@@ -373,12 +393,19 @@ class SholatOfflineService {
   /// Bangun status petugas scan saat offline dari bootstrap cache + antrean lokal.
   Future<Map<String, dynamic>?> buildOfflinePetugasStatus() async {
     final boot = await getCachedPetugasBootstrap();
-    if (boot == null) return null;
+    final statusCache = await getCachedPetugasStatus();
+    if (boot == null &&
+        (statusCache == null || statusCache['is_petugas'] != true)) {
+      return null;
+    }
     final now = AppClock.now();
     final tanggal = DateFormat('yyyy-MM-dd').format(now);
-    final grace = (boot['toleransi_menit'] as num?)?.toInt() ?? 0;
-    final sesiConfig = boot['sesi_config'] is Map
-        ? Map<String, dynamic>.from(boot['sesi_config'] as Map)
+    final grace = (boot?['toleransi_menit'] as num?)?.toInt() ??
+        (statusCache?['toleransi_menit'] as num?)?.toInt() ??
+        0;
+    final rawSesi = boot?['sesi_config'] ?? statusCache?['sesi_info'];
+    final sesiConfig = rawSesi is Map
+        ? Map<String, dynamic>.from(rawSesi)
         : const <String, dynamic>{};
 
     final sesiInfo = <String, dynamic>{};
@@ -404,8 +431,9 @@ class SholatOfflineService {
     });
 
     final pending = await db.getPendingQueue();
-    final siswaList = (boot['siswa_list'] as List? ?? const [])
-        .whereType<Map<String, dynamic>>()
+    final siswaList = (boot?['siswa_list'] as List? ?? const [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
         .toList();
     final siswaById = {for (final s in siswaList) '${s['id']}': s};
 
@@ -454,9 +482,14 @@ class SholatOfflineService {
     return {
       'success': true,
       'offline': true,
+      'bootstrap_missing': boot == null,
       'is_petugas': true,
-      'boleh_manual_lewat_waktu': boot['boleh_manual_lewat_waktu'] == true,
-      'boleh_halangan': boot['boleh_halangan'] == true,
+      'boleh_manual_lewat_waktu':
+          (boot?['boleh_manual_lewat_waktu'] ??
+                  statusCache?['boleh_manual_lewat_waktu']) ==
+              true,
+      'boleh_halangan':
+          (boot?['boleh_halangan'] ?? statusCache?['boleh_halangan']) == true,
       'toleransi_menit': grace,
       'tanggal': tanggal,
       'hari_ini_label': DateFormat('EEEE, d MMMM yyyy').format(now),
@@ -506,7 +539,9 @@ class SholatOfflineService {
     }
 
     final boot = await getCachedPetugasBootstrap();
-    if (boot == null) {
+    final statusCache = boot == null ? await getCachedPetugasStatus() : null;
+    if (boot == null &&
+        (statusCache == null || statusCache['is_petugas'] != true)) {
       return {
         'status': 'error',
         'pesan':
@@ -514,23 +549,33 @@ class SholatOfflineService {
       };
     }
 
-    final siswaList = (boot['siswa_list'] as List? ?? const [])
-        .whereType<Map<String, dynamic>>()
+    final siswaList = (boot?['siswa_list'] as List? ?? const [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
         .toList();
     final siswa = siswaList.cast<Map<String, dynamic>?>().firstWhere(
           (s) => (s?['id'] as num?)?.toInt() == siswaId,
           orElse: () => null,
         );
-    if (siswa == null) {
+    if (boot != null && siswa == null) {
       return {
         'status': 'error',
         'pesan': 'Siswa tidak ditemukan dalam daftar presensi sholat aktif.',
       };
     }
+    final siswaInfo = siswa ??
+        <String, dynamic>{
+          'id': siswaId,
+          'nama': 'Siswa #$siswaId',
+          'rombel': '-',
+        };
 
-    final grace = (boot['toleransi_menit'] as num?)?.toInt() ?? 0;
-    final sesiConfig = boot['sesi_config'] is Map
-        ? Map<String, dynamic>.from(boot['sesi_config'] as Map)
+    final grace = (boot?['toleransi_menit'] as num?)?.toInt() ??
+        (statusCache?['toleransi_menit'] as num?)?.toInt() ??
+        0;
+    final rawSesi = boot?['sesi_config'] ?? statusCache?['sesi_info'];
+    final sesiConfig = rawSesi is Map
+        ? Map<String, dynamic>.from(rawSesi)
         : const <String, dynamic>{};
     final sesiItem = sesiConfig[sesi] is Map
         ? Map<String, dynamic>.from(sesiConfig[sesi] as Map)
@@ -558,8 +603,8 @@ class SholatOfflineService {
     if (pending.any((item) => item.entityKey == entityKey)) {
       return {
         'status': 'duplikat',
-        'pesan': '${siswa['nama']} sudah dipindai (menunggu sinkronisasi).',
-        'siswa': siswa,
+        'pesan': '${siswaInfo['nama']} sudah dipindai (menunggu sinkronisasi).',
+        'siswa': siswaInfo,
         'sesi_label': sesiLabel,
       };
     }
@@ -581,8 +626,8 @@ class SholatOfflineService {
       'status': 'ok',
       'offline_queued': true,
       'pesan':
-          'Scan ${siswa['nama']} tersimpan offline — akan otomatis terkirim saat online.',
-      'siswa': siswa,
+          'Scan ${siswaInfo['nama']} tersimpan offline — akan otomatis terkirim saat online.',
+      'siswa': siswaInfo,
       'sesi_label': sesiLabel,
     };
   }

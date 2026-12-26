@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/token_storage.dart';
 import '../../../core/sync/sholat_offline_service.dart';
+import '../../../core/sync/sync_engine.dart';
 import '../../../core/sync/teacher_bootstrap_service.dart';
 import '../data/auth_repository.dart';
 import '../domain/auth_state.dart';
@@ -64,6 +65,7 @@ class AuthController extends StateNotifier<AuthState> {
         user: refreshed.user,
         periodik: refreshed.periodik ?? state.periodik,
       );
+      _triggerGuruBootstrap();
     }
   }
 
@@ -91,11 +93,24 @@ class AuthController extends StateNotifier<AuthState> {
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
+      final prevVault = await _ref.read(tokenStorageProvider).readOfflineVault();
+      final prevUser = prevVault?['user'];
+      final prevRole = prevUser is Map ? prevUser['role']?.toString() : null;
+      final prevId = prevUser is Map ? prevUser['id']?.toString() : null;
+
       final loggedIn = await _repo.login(
         username: username,
         password: password,
         role: role,
       );
+      final nextUser = loggedIn.user;
+      if (prevRole != null &&
+          prevId != null &&
+          nextUser != null &&
+          (prevRole != nextUser.role.apiValue ||
+              prevId != nextUser.id.toString())) {
+        await _ref.read(appDatabaseProvider).clearAllUserData();
+      }
       state = loggedIn;
       _triggerGuruBootstrap(force: true);
       return true;

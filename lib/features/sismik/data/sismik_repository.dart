@@ -309,22 +309,35 @@ class SismikRepository {
 
   Future<Map<String, dynamic>> fetchPetugasSholatStatus() async {
     final online = await _offline.connectivity.isOnline();
+    Object? onlineError;
     if (online) {
       try {
         final resp = await _clients.sismik
             .get<Map<String, dynamic>>('/sholat/petugas/status');
         final data = resp.data ?? const <String, dynamic>{};
-        if (_sholatOffline != null && data['is_petugas'] == true) {
-          // Segarkan cache daftar siswa offline di latar belakang bila kadaluwarsa
-          _sholatOffline.syncPetugasBootstrap();
+        if (_sholatOffline != null) {
+          await _sholatOffline.cachePetugasStatus(data);
+          if (data['is_petugas'] == true) {
+            final existingBoot =
+                await _sholatOffline.getCachedPetugasBootstrap();
+            if (existingBoot == null) {
+              // Pastikan daftar siswa offline & aturan sesi langsung tersedia
+              await _sholatOffline.syncPetugasBootstrap();
+            } else {
+              _sholatOffline.syncPetugasBootstrap().ignore();
+            }
+          }
         }
         return data;
-      } catch (_) {}
+      } catch (e) {
+        onlineError = e;
+      }
     }
     if (_sholatOffline != null) {
       final offline = await _sholatOffline.buildOfflinePetugasStatus();
       if (offline != null) return offline;
     }
+    if (onlineError != null) throw onlineError;
     final resp = await _clients.sismik
         .get<Map<String, dynamic>>('/sholat/petugas/status');
     return resp.data ?? const <String, dynamic>{};

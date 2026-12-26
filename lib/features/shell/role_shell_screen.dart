@@ -522,7 +522,6 @@ class _AccountAndSyncTab extends ConsumerWidget {
           onPressed: auth.isLoading
               ? null
               : () async {
-                  await ref.read(appDatabaseProvider).clearAllUserData();
                   await ref.read(authControllerProvider.notifier).logout();
                 },
           style: OutlinedButton.styleFrom(

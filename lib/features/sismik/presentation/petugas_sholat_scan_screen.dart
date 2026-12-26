@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:permission_handler/permission_handler.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/modern_widgets.dart';
 import '../data/sismik_repository.dart';
@@ -15,9 +16,11 @@ class PetugasSholatScanScreen extends ConsumerStatefulWidget {
 }
 
 class _PetugasSholatScanScreenState
-    extends ConsumerState<PetugasSholatScanScreen> {
+    extends ConsumerState<PetugasSholatScanScreen>
+    with WidgetsBindingObserver {
   bool _checking = true;
   bool _isPetugas = false;
+  String? _statusError;
   bool _processing = false;
   bool _searchingSiswa = false;
   int _tabIndex = 0; // 0: Scan QR, 1: Catat Manual, 2: Riwayat
@@ -27,71 +30,136 @@ class _PetugasSholatScanScreenState
   Color _resultColor = AppTheme.ink;
   final TextEditingController _searchCtrl = TextEditingController();
   List<Map<String, dynamic>> _searchResults = [];
-  final MobileScannerController _scannerController = MobileScannerController(
-    facing: CameraFacing.back,
-    detectionSpeed: DetectionSpeed.normal,
-    formats: const [BarcodeFormat.qrCode],
-  );
+  MobileScannerController? _scannerController;
+  bool _checkingPerm = false;
+  bool _cameraPermGranted = false;
+  bool _cameraPermPermanentlyDenied = false;
   int _scannerKey = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _checkStatus();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        _isPetugas &&
+        _tabIndex == 0 &&
+        !_cameraPermGranted) {
+      _ensureCameraPermission(requestIfNeeded: false);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _searchCtrl.dispose();
-    _scannerController.dispose();
+    _scannerController?.dispose();
+    _scannerController = null;
     super.dispose();
+  }
+
+  MobileScannerController _createController() {
+    return MobileScannerController(
+      facing: CameraFacing.back,
+      detectionSpeed: DetectionSpeed.normal,
+      formats: const [BarcodeFormat.qrCode],
+    );
+  }
+
+  Future<void> _ensureCameraPermission({bool requestIfNeeded = true}) async {
+    if (_checkingPerm) return;
+    setState(() => _checkingPerm = true);
+    try {
+      var status = await Permission.camera.status;
+      if (!status.isGranted && requestIfNeeded) {
+        status = await Permission.camera.request();
+      }
+      if (!mounted) return;
+      if (status.isGranted) {
+        if (_scannerController == null) {
+          _scannerController = _createController();
+          _scannerKey++;
+        }
+        setState(() {
+          _cameraPermGranted = true;
+          _cameraPermPermanentlyDenied = false;
+          _checkingPerm = false;
+        });
+      } else {
+        _scannerController?.dispose();
+        _scannerController = null;
+        setState(() {
+          _cameraPermGranted = false;
+          _cameraPermPermanentlyDenied = status.isPermanentlyDenied;
+          _checkingPerm = false;
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _checkingPerm = false);
+    }
   }
 
   Future<void> _switchTab(int index) async {
     if (_tabIndex == index) return;
-    setState(() => _tabIndex = index);
-    if (index == 0) {
-      try {
-        await _scannerController.start();
-      } catch (_) {}
+    if (index != 0) {
+      final ctrl = _scannerController;
+      _scannerController = null;
+      setState(() => _tabIndex = index);
+      await ctrl?.dispose();
     } else {
-      try {
-        await _scannerController.stop();
-      } catch (_) {}
+      setState(() => _tabIndex = index);
+      await _ensureCameraPermission();
     }
   }
 
   Future<void> _restartCamera() async {
-    try {
-      await _scannerController.stop();
-    } catch (_) {}
+    final oldCtrl = _scannerController;
+    _scannerController = null;
+    setState(() => _checkingPerm = true);
+    await oldCtrl?.dispose();
     await Future<void>.delayed(const Duration(milliseconds: 250));
     if (!mounted) return;
-    setState(() => _scannerKey++);
-    try {
-      await _scannerController.start();
-    } catch (_) {}
+    _checkingPerm = false;
+    await _ensureCameraPermission();
   }
 
   Future<void> _checkStatus({bool silent = false}) async {
     if (!silent) {
-      setState(() => _checking = true);
+      setState(() {
+        _checking = true;
+        _statusError = null;
+      });
     }
     try {
       final res =
           await ref.read(sismikRepositoryProvider).fetchPetugasSholatStatus();
       if (!mounted) return;
+      final isPetugas = res['is_petugas'] == true;
       setState(() {
         _statusData = res;
-        _isPetugas = res['is_petugas'] == true;
+        _isPetugas = isPetugas;
+        _statusError = null;
         _checking = false;
       });
+      if (isPetugas && _tabIndex == 0 && _scannerController == null) {
+        await _ensureCameraPermission();
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _checking = false;
-        _lastResult = e.toString();
-        _resultColor = const Color(0xFFDC2626);
+        if (!_isPetugas) {
+          _statusError =
+              'Gagal memuat status petugas ($e). Hubungkan internet sekali atau coba muat ulang.';
+        } else {
+          _lastResult = e.toString();
+          _resultColor = const Color(0xFFDC2626);
+        }
       });
     }
   }
@@ -265,7 +333,30 @@ class _PetugasSholatScanScreenState
       body: ResponsiveBodyFrame(
         child: _checking
             ? const Center(child: CircularProgressIndicator())
-            : !_isPetugas
+            : _statusError != null && !_isPetugas
+                ? Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          EmptyModernState(
+                            icon: Icons.cloud_off_rounded,
+                            title: 'Data Petugas Belum Siap',
+                            subtitle: _statusError!,
+                            color: AppTheme.accentAmber,
+                          ),
+                          const SizedBox(height: 14),
+                          FilledButton.icon(
+                            onPressed: () => _checkStatus(),
+                            icon: const Icon(Icons.refresh_rounded, size: 17),
+                            label: const Text('Coba Lagi'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : !_isPetugas
                 ? const Padding(
                     padding: EdgeInsets.all(20),
                     child: EmptyModernState(
@@ -434,6 +525,7 @@ class _PetugasSholatScanScreenState
   }
 
   Widget _buildScannerView() {
+    final ctrl = _scannerController;
     return Column(
       children: [
         Expanded(
@@ -445,65 +537,141 @@ class _PetugasSholatScanScreenState
               border: Border.all(color: AppTheme.cardBorder),
             ),
             clipBehavior: Clip.antiAlias,
-            child: Stack(
-              children: [
-                MobileScanner(
-                  key: ValueKey('sholat_qr_$_scannerKey'),
-                  controller: _scannerController,
-                  onDetect: _onDetect,
-                  errorBuilder: (_, error, __) => Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
+            child: _checkingPerm
+                ? const Center(child: CircularProgressIndicator())
+                : (!_cameraPermGranted || ctrl == null)
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.no_photography_rounded,
+                                size: 42,
+                                color: AppTheme.muted,
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                _cameraPermPermanentlyDenied
+                                    ? 'Izin kamera ditolak permanen.\nAktifkan izin kamera melalui Pengaturan Aplikasi Android, atau gunakan tab Manual.'
+                                    : 'Izin kamera diperlukan untuk memindai QR presensi sholat.',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: AppTheme.muted,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              FilledButton.icon(
+                                onPressed: _cameraPermPermanentlyDenied
+                                    ? openAppSettings
+                                    : () => _ensureCameraPermission(),
+                                icon: Icon(
+                                  _cameraPermPermanentlyDenied
+                                      ? Icons.settings_rounded
+                                      : Icons.camera_alt_rounded,
+                                  size: 16,
+                                ),
+                                label: Text(
+                                  _cameraPermPermanentlyDenied
+                                      ? 'Buka Pengaturan Izin'
+                                      : 'Izinkan Kamera',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : Stack(
                         children: [
-                          const Icon(
-                            Icons.videocam_off_rounded,
-                            size: 38,
-                            color: AppTheme.muted,
+                          MobileScanner(
+                            key: ValueKey('sholat_qr_$_scannerKey'),
+                            controller: ctrl,
+                            onDetect: _onDetect,
+                            errorBuilder: (_, error) {
+                              final detail = error.errorDetails?.message;
+                              final isPermErr = error.errorCode ==
+                                  MobileScannerErrorCode.permissionDenied;
+                              return Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.videocam_off_rounded,
+                                        size: 38,
+                                        color: AppTheme.muted,
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'Kamera tidak dapat diakses (${error.errorCode.name})'
+                                        '${detail != null && detail.isNotEmpty ? '\n$detail' : ''}'
+                                        '\nGunakan tab Manual atau coba buka ulang kamera.',
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: AppTheme.muted,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
+                                        alignment: WrapAlignment.center,
+                                        children: [
+                                          FilledButton.icon(
+                                            onPressed: _restartCamera,
+                                            icon: const Icon(
+                                              Icons.refresh_rounded,
+                                              size: 16,
+                                            ),
+                                            label: const Text(
+                                              'Coba Buka Kamera Lagi',
+                                            ),
+                                          ),
+                                          if (isPermErr)
+                                            OutlinedButton.icon(
+                                              onPressed: openAppSettings,
+                                              icon: const Icon(
+                                                Icons.settings_rounded,
+                                                size: 16,
+                                              ),
+                                              label: const Text(
+                                                'Buka Pengaturan',
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Kamera tidak dapat diakses (${error.errorCode.name}).\nGunakan tab Manual atau izinkan kamera aplikasi.',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppTheme.muted,
+                          Positioned(
+                            top: 10,
+                            right: 10,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _ScannerOverlayBtn(
+                                  icon: Icons.flash_on_rounded,
+                                  tooltip: 'Lampu Kilat',
+                                  onTap: () => ctrl.toggleTorch(),
+                                ),
+                                const SizedBox(width: 8),
+                                _ScannerOverlayBtn(
+                                  icon: Icons.cameraswitch_rounded,
+                                  tooltip: 'Ganti Kamera',
+                                  onTap: () => ctrl.switchCamera(),
+                                ),
+                              ],
                             ),
-                          ),
-                          const SizedBox(height: 12),
-                          FilledButton.icon(
-                            onPressed: _restartCamera,
-                            icon: const Icon(Icons.refresh_rounded, size: 16),
-                            label: const Text('Coba Buka Kamera Lagi'),
                           ),
                         ],
                       ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 10,
-                  right: 10,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _ScannerOverlayBtn(
-                        icon: Icons.flash_on_rounded,
-                        tooltip: 'Lampu Kilat',
-                        onTap: () => _scannerController.toggleTorch(),
-                      ),
-                      const SizedBox(width: 8),
-                      _ScannerOverlayBtn(
-                        icon: Icons.cameraswitch_rounded,
-                        tooltip: 'Ganti Kamera',
-                        onTap: () => _scannerController.switchCamera(),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
         Padding(
