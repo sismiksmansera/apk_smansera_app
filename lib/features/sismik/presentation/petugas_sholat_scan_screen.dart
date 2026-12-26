@@ -27,6 +27,12 @@ class _PetugasSholatScanScreenState
   Color _resultColor = AppTheme.ink;
   final TextEditingController _searchCtrl = TextEditingController();
   List<Map<String, dynamic>> _searchResults = [];
+  final MobileScannerController _scannerController = MobileScannerController(
+    facing: CameraFacing.back,
+    detectionSpeed: DetectionSpeed.normal,
+    formats: const [BarcodeFormat.qrCode],
+  );
+  int _scannerKey = 0;
 
   @override
   void initState() {
@@ -37,11 +43,40 @@ class _PetugasSholatScanScreenState
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _scannerController.dispose();
     super.dispose();
   }
 
-  Future<void> _checkStatus() async {
-    setState(() => _checking = true);
+  Future<void> _switchTab(int index) async {
+    if (_tabIndex == index) return;
+    setState(() => _tabIndex = index);
+    if (index == 0) {
+      try {
+        await _scannerController.start();
+      } catch (_) {}
+    } else {
+      try {
+        await _scannerController.stop();
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _restartCamera() async {
+    try {
+      await _scannerController.stop();
+    } catch (_) {}
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    if (!mounted) return;
+    setState(() => _scannerKey++);
+    try {
+      await _scannerController.start();
+    } catch (_) {}
+  }
+
+  Future<void> _checkStatus({bool silent = false}) async {
+    if (!silent) {
+      setState(() => _checking = true);
+    }
     try {
       final res =
           await ref.read(sismikRepositoryProvider).fetchPetugasSholatStatus();
@@ -85,7 +120,7 @@ class _PetugasSholatScanScreenState
                 : const Color(0xFFDC2626));
       });
       if (st == 'ok' || st == 'sukses') {
-        _checkStatus();
+        _checkStatus(silent: true);
       }
     } catch (e) {
       if (!mounted) return;
@@ -182,7 +217,7 @@ class _PetugasSholatScanScreenState
         ),
       );
       if (ok) {
-        await _checkStatus();
+        await _checkStatus(silent: true);
         await _searchSiswa();
       }
     } catch (e) {
@@ -223,7 +258,7 @@ class _PetugasSholatScanScreenState
           AuroraGlassIconButton(
             icon: Icons.refresh_rounded,
             tooltip: 'Refresh Status',
-            onPressed: _checkStatus,
+            onPressed: () => _checkStatus(silent: true),
           ),
         ],
       ),
@@ -360,8 +395,7 @@ class _PetugasSholatScanScreenState
                                       label: 'Scan QR',
                                       icon: Icons.qr_code_scanner_rounded,
                                       active: _tabIndex == 0,
-                                      onTap: () =>
-                                          setState(() => _tabIndex = 0),
+                                      onTap: () => _switchTab(0),
                                     ),
                                   ),
                                   Expanded(
@@ -369,8 +403,7 @@ class _PetugasSholatScanScreenState
                                       label: 'Manual',
                                       icon: Icons.person_search_rounded,
                                       active: _tabIndex == 1,
-                                      onTap: () =>
-                                          setState(() => _tabIndex = 1),
+                                      onTap: () => _switchTab(1),
                                     ),
                                   ),
                                   Expanded(
@@ -378,8 +411,7 @@ class _PetugasSholatScanScreenState
                                       label: 'Riwayat (${riwayat.length})',
                                       icon: Icons.history_rounded,
                                       active: _tabIndex == 2,
-                                      onTap: () =>
-                                          setState(() => _tabIndex = 2),
+                                      onTap: () => _switchTab(2),
                                     ),
                                   ),
                                 ],
@@ -413,32 +445,64 @@ class _PetugasSholatScanScreenState
               border: Border.all(color: AppTheme.cardBorder),
             ),
             clipBehavior: Clip.antiAlias,
-            child: MobileScanner(
-              onDetect: _onDetect,
-              errorBuilder: (_, error, __) => Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
+            child: Stack(
+              children: [
+                MobileScanner(
+                  key: ValueKey('sholat_qr_$_scannerKey'),
+                  controller: _scannerController,
+                  onDetect: _onDetect,
+                  errorBuilder: (_, error, __) => Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.videocam_off_rounded,
+                            size: 38,
+                            color: AppTheme.muted,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Kamera tidak dapat diakses (${error.errorCode.name}).\nGunakan tab Manual atau izinkan kamera aplikasi.',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.muted,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          FilledButton.icon(
+                            onPressed: _restartCamera,
+                            icon: const Icon(Icons.refresh_rounded, size: 16),
+                            label: const Text('Coba Buka Kamera Lagi'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 10,
+                  right: 10,
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
-                        Icons.videocam_off_rounded,
-                        size: 38,
-                        color: AppTheme.muted,
+                      _ScannerOverlayBtn(
+                        icon: Icons.flash_on_rounded,
+                        tooltip: 'Lampu Kilat',
+                        onTap: () => _scannerController.toggleTorch(),
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Kamera tidak dapat diakses (${error.errorCode.name}).\nGunakan tab Manual atau izinkan kamera browser/aplikasi.',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppTheme.muted,
-                        ),
+                      const SizedBox(width: 8),
+                      _ScannerOverlayBtn(
+                        icon: Icons.cameraswitch_rounded,
+                        tooltip: 'Ganti Kamera',
+                        onTap: () => _scannerController.switchCamera(),
                       ),
                     ],
                   ),
                 ),
-              ),
+              ],
             ),
           ),
         ),
@@ -712,6 +776,37 @@ class _PetugasTabBtn extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ScannerOverlayBtn extends StatelessWidget {
+  const _ScannerOverlayBtn({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.black.withValues(alpha: 0.55),
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Tooltip(
+          message: tooltip,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Icon(icon, size: 18, color: Colors.white),
+          ),
         ),
       ),
     );
