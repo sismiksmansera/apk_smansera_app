@@ -65,12 +65,18 @@ jobs:
           python3 -c '
           p = "android/app/build.gradle.kts"
           s = open(p).read()
+          s = s.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36")
           s = s.replace("android {", "android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }", 1)
           open(p, "w").write(s)
           for gp in ["android/settings.gradle.kts", "android/build.gradle.kts"]:
               txt = open(gp).read()
               txt = txt.replace("mavenCentral()", "maven { url = uri(\"https://maven-central.storage-download.googleapis.com/maven2\") }\n        mavenCentral()")
               open(gp, "w").write(txt)
+          bp = "android/build.gradle.kts"
+          btxt = open(bp).read()
+          hook = "subprojects {\n    afterEvaluate {\n        extensions.findByType(com.android.build.gradle.BaseExtension::class.java)?.compileSdkVersion(36)\n    }\n}\n\n"
+          btxt = btxt.replace("subprojects {\n    project.evaluationDependsOn(\":app\")", hook + "subprojects {\n    project.evaluationDependsOn(\":app\")")
+          open(bp, "w").write(btxt)
           '
           cp -rn /tmp/flutter_wrap/android/app/src/main/res/* android/app/src/main/res/
           cp /tmp/flutter_wrap/android/gradlew android/gradlew
