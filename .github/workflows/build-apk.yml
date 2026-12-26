@@ -108,9 +108,12 @@ jobs:
           done
           exit 1
 
+      - name: Rename APK to smansera_app.apk
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/smansera_app.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: smansera-app-apk-v1.20.0
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/smansera_app.apk
           retention-days: 30

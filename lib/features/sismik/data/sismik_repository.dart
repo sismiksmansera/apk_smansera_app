@@ -455,13 +455,47 @@ class SismikRepository {
     required dynamic idRombel,
     required String mapel,
   }) async {
-    final res = await _offline.fetchJsonWithCache(
-      service: BackendService.sismik,
-      endpoint: '/guru/presensi-selector/rekap-data',
-      cacheKey: 'sismik:guru:rekap:$idRombel:$mapel',
-      queryParameters: {'id_rombel': idRombel, 'mapel': mapel},
-    );
-    return res.data;
+    try {
+      final res = await _offline.fetchJsonWithCache(
+        service: BackendService.sismik,
+        endpoint: '/guru/presensi-selector/rekap-data',
+        cacheKey: 'sismik:guru:rekap:$idRombel:$mapel',
+        queryParameters: {'id_rombel': idRombel, 'mapel': mapel},
+      );
+      return res.data;
+    } catch (_) {
+      if (_bootstrap != null) {
+        final siswa = await _bootstrap.getSiswaOffline(
+          idRombel: idRombel,
+          mapel: mapel,
+        );
+        if (siswa != null) {
+          final rows = siswa
+              .map((s) => <String, dynamic>{
+                    'siswa_id': s['siswa_id'] ?? s['id'],
+                    'nisn': s['nisn'],
+                    'nis': s['nis'],
+                    'nama': s['nama'] ?? '-',
+                    'initials': s['initials'] ?? 'S',
+                    'foto_exists': false,
+                    'foto_path': '',
+                    'total_presensi': 0,
+                    'persentase': 0,
+                    'warna_kartu': 'warning',
+                    'hadir': 0,
+                    'dispen': 0,
+                    'izin': 0,
+                    'sakit': 0,
+                    'alfa': 0,
+                    'bolos': 0,
+                    'offline': true,
+                  })
+              .toList();
+          return {'success': true, 'offline': true, 'data': rows};
+        }
+      }
+      rethrow;
+    }
   }
 
   Future<Map<String, dynamic>> fetchPresensiDetailSiswa({
@@ -484,11 +518,21 @@ class SismikRepository {
     required int presensiId,
     required String status,
   }) async {
-    final resp = await _clients.sismik.post<Map<String, dynamic>>(
-      '/guru/presensi-selector/update-presensi',
-      data: {'presensi_id': presensiId, 'status': status},
+    final res = await _offline.writeWithSync(
+      service: BackendService.sismik,
+      method: 'POST',
+      endpoint: '/guru/presensi-selector/update-presensi',
+      payload: {'presensi_id': presensiId, 'status': status},
+      entityKey: 'guru_presensi_update:$presensiId',
+      priority: 3,
     );
-    return resp.data ?? const <String, dynamic>{};
+    return {
+      'success': true,
+      'offline_queued': !res.syncedImmediately,
+      'message': res.syncedImmediately
+          ? 'Presensi diperbarui.'
+          : 'Perubahan presensi disimpan offline & akan dikirim otomatis saat online.',
+    };
   }
 
   Future<({List<String> tanggal, Map<String, Map<String, dynamic>> detail})>
@@ -875,11 +919,21 @@ class SismikRepository {
   Future<Map<String, dynamic>> updateSesiNilai(
     Map<String, dynamic> payload,
   ) async {
-    final resp = await _clients.sismik.post<Map<String, dynamic>>(
-      '/guru/penilaian/sesi/update',
-      data: payload,
+    final res = await _offline.writeWithSync(
+      service: BackendService.sismik,
+      method: 'POST',
+      endpoint: '/guru/penilaian/sesi/update',
+      payload: payload,
+      entityKey: 'guru_penilaian_sesi_update',
+      priority: 4,
     );
-    return resp.data ?? const <String, dynamic>{};
+    return {
+      'success': true,
+      'offline_queued': !res.syncedImmediately,
+      'message': res.syncedImmediately
+          ? 'Sesi penilaian diperbarui.'
+          : 'Perubahan sesi penilaian disimpan offline & akan dikirim otomatis saat online.',
+    };
   }
 
   Future<Map<String, dynamic>> deleteSesiNilai({
@@ -985,22 +1039,42 @@ class SismikRepository {
   Future<Map<String, dynamic>> simpanHasilAsesmenManual(
     Map<String, dynamic> payload,
   ) async {
-    final resp = await _clients.sismik.post<Map<String, dynamic>>(
-      '/guru/hasil-asesmen/input-manual/simpan',
-      data: payload,
+    final res = await _offline.writeWithSync(
+      service: BackendService.sismik,
+      method: 'POST',
+      endpoint: '/guru/hasil-asesmen/input-manual/simpan',
+      payload: payload,
+      entityKey: 'guru_asesmen_manual:${payload['kegiatan_id'] ?? ''}:${payload['id_rombel'] ?? ''}',
+      priority: 4,
     );
-    return resp.data ?? const <String, dynamic>{};
+    return {
+      'success': true,
+      'offline_queued': !res.syncedImmediately,
+      'message': res.syncedImmediately
+          ? 'Nilai manual disimpan.'
+          : 'Nilai manual disimpan offline & akan dikirim otomatis saat online.',
+    };
   }
 
   Future<Map<String, dynamic>> updateHasilAsesmenManual({
     required int id,
     required double nilai,
   }) async {
-    final resp = await _clients.sismik.post<Map<String, dynamic>>(
-      '/guru/hasil-asesmen/update-manual',
-      data: {'id': id, 'nilai': nilai},
+    final res = await _offline.writeWithSync(
+      service: BackendService.sismik,
+      method: 'POST',
+      endpoint: '/guru/hasil-asesmen/update-manual',
+      payload: {'id': id, 'nilai': nilai},
+      entityKey: 'guru_asesmen_manual_edit:$id',
+      priority: 4,
     );
-    return resp.data ?? const <String, dynamic>{};
+    return {
+      'success': true,
+      'offline_queued': !res.syncedImmediately,
+      'message': res.syncedImmediately
+          ? 'Nilai manual berhasil diperbarui.'
+          : 'Perubahan nilai disimpan offline & akan dikirim otomatis saat online.',
+    };
   }
 
   // ==================== NILAI RAPORT GURU ====================
