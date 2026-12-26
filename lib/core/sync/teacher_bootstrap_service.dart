@@ -75,7 +75,7 @@ class TeacherBootstrapService extends StateNotifier<BootstrapSyncState> {
     final existing = await db.getCache(cacheKey);
     if (!force && existing != null) {
       final age = DateTime.now().difference(existing.updatedAt);
-      if (age.inHours < 6) {
+      if (age.inHours < 6 && existing.dataJson.contains('"presensi_by_key"')) {
         _markReadyFromJson(existing.dataJson, existing.updatedAt);
         return true;
       }
@@ -513,6 +513,181 @@ class TeacherBootstrapService extends StateNotifier<BootstrapSyncState> {
       }
     }
     return result;
+  }
+
+  String _formatTanggalId(String raw) {
+    final dt = DateTime.tryParse(raw);
+    if (dt == null) return raw;
+    const bulan = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+    ];
+    final hari = _hariNames[dt.weekday] ?? '';
+    return '$hari, ${dt.day.toString().padLeft(2, '0')} ${bulan[dt.month - 1]} ${dt.year}';
+  }
+
+  /// Menyusun daftar riwayat presensi satu siswa saat offline (dari bootstrap + antrean lokal).
+  Future<List<Map<String, dynamic>>> getDetailPresensiSiswaOffline({
+    required int siswaId,
+    required dynamic idRombel,
+    required String mapel,
+  }) async {
+    final pack = await _readPack();
+    final detail = <Map<String, dynamic>>[];
+    final pendingUpdates = <int, String>{};
+
+    final pending = await db.getPendingQueue();
+    for (final item in pending) {
+      if (item.entityKey != null &&
+          item.entityKey!.startsWith('guru_presensi_update:')) {
+        try {
+          final p = jsonDecode(item.payloadJson) as Map<String, dynamic>;
+          final pid = (p['presensi_id'] as num?)?.toInt();
+          final st = p['status']?.toString();
+          if (pid != null && st != null) pendingUpdates[pid] = st;
+        } catch (_) {}
+      }
+    }
+
+    if (pack != null) {
+      final presensiByKey = pack['presensi_by_key'];
+      if (presensiByKey is Map) {
+        final key = '$idRombel:$mapel';
+        final bySiswa = presensiByKey[key];
+        if (bySiswa is Map) {
+          final list = bySiswa['$siswaId'];
+          if (list is List) {
+            for (final raw in list) {
+              if (raw is! Map) continue;
+              final pid = (raw['id'] as num?)?.toInt();
+              final tgl = raw['tgl']?.toString() ?? '';
+              final st = (pid != null && pendingUpdates.containsKey(pid))
+                  ? pendingUpdates[pid]!
+                  : (raw['st']?.toString() ?? '-');
+              detail.add({
+                'id': pid,
+                'tanggal_presensi': tgl,
+                'tanggal_format': _formatTanggalId(tgl),
+                'presensi': st,
+                'mata_pelajaran': mapel,
+                'guru_pengajar': raw['guru']?.toString() ?? '-',
+                'nama_rombel': raw['rb']?.toString() ?? '-',
+                'jam_ke_str': raw['jam']?.toString() ?? '-',
+                'is_empty': false,
+              });
+            }
+          }
+        }
+      }
+    }
+
+    // Tambahkan presensi baru dari antrean offline yang belum terkirim ke server
+    final prefix = 'guru_presensi:$idRombel:';
+    for (final item in pending) {
+      if (item.entityKey == null || !item.entityKey!.startsWith(prefix)) continue;
+      try {
+        final p = jsonDecode(item.payloadJson) as Map<String, dynamic>;
+        if (p['mata_pelajaran']?.toString() != mapel) continue;
+        final tgl = p['tanggal']?.toString() ?? '';
+        final jamKe = p['jam_ke']?.toString() ?? '-';
+        final rows = p['data'] as List? ?? const [];
+        for (final row in rows) {
+          if (row is! Map) continue;
+          final rowSid = (row['siswa_id'] as num?)?.toInt();
+          if (rowSid != siswaId) continue;
+          detail.add({
+            'id': null,
+            'tanggal_presensi': tgl,
+            'tanggal_format': '${_formatTanggalId(tgl)} (Menunggu Sync)',
+            'presensi': row['presensi']?.toString() ?? 'H',
+            'mata_pelajaran': mapel,
+            'guru_pengajar': 'Offline Queue',
+            'nama_rombel': '-',
+            'jam_ke_str': 'Jam ke-$jamKe',
+            'is_empty': false,
+          });
+        }
+      } catch (_) {}
+    }
+
+    detail.sort((a, b) => (a['tanggal_presensi']?.toString() ?? '')
+        .compareTo(b['tanggal_presensi']?.toString() ?? ''));
+    return detail;
+  }
+
+  /// Menyusun rekap presensi seluruh siswa rombel saat offline (dari bootstrap + antrean lokal).
+  Future<List<Map<String, dynamic>>?> getRekapPresensiOffline({
+    required dynamic idRombel,
+    required String mapel,
+  }) async {
+    final siswaList = await getSiswaOffline(idRombel: idRombel, mapel: mapel);
+    if (siswaList == null) return null;
+
+    final rows = <Map<String, dynamic>>[];
+    for (final s in siswaList) {
+      final sid = (s['siswa_id'] ?? s['id'] as num?)?.toInt() ?? 0;
+      final detail = sid > 0
+          ? await getDetailPresensiSiswaOffline(
+              siswaId: sid,
+              idRombel: idRombel,
+              mapel: mapel,
+            )
+          : const <Map<String, dynamic>>[];
+
+      var hadir = 0, dispen = 0, izin = 0, sakit = 0, alfa = 0, bolos = 0;
+      for (final d in detail) {
+        switch (d['presensi']?.toString().trim().toUpperCase()) {
+          case 'H':
+            hadir++;
+            break;
+          case 'D':
+            dispen++;
+            break;
+          case 'I':
+            izin++;
+            break;
+          case 'S':
+            sakit++;
+            break;
+          case 'A':
+            alfa++;
+            break;
+          case 'B':
+            bolos++;
+            break;
+        }
+      }
+      final total = detail.length;
+      final pct = total > 0 ? (((hadir + dispen) / total) * 100).round() : 0;
+      final warna = total == 0
+          ? 'warning'
+          : pct >= 75
+              ? 'success'
+              : pct >= 50
+                  ? 'warning'
+                  : 'danger';
+
+      rows.add({
+        'siswa_id': sid,
+        'nisn': s['nisn'],
+        'nis': s['nis'],
+        'nama': s['nama'] ?? '-',
+        'initials': s['initials'] ?? 'S',
+        'foto_exists': false,
+        'foto_path': '',
+        'total_presensi': total,
+        'persentase': pct,
+        'warna_kartu': warna,
+        'hadir': hadir,
+        'dispen': dispen,
+        'izin': izin,
+        'sakit': sakit,
+        'alfa': alfa,
+        'bolos': bolos,
+        'offline': true,
+      });
+    }
+    return rows;
   }
 
   void clear() {

@@ -465,32 +465,11 @@ class SismikRepository {
       return res.data;
     } catch (_) {
       if (_bootstrap != null) {
-        final siswa = await _bootstrap.getSiswaOffline(
+        final rows = await _bootstrap.getRekapPresensiOffline(
           idRombel: idRombel,
           mapel: mapel,
         );
-        if (siswa != null) {
-          final rows = siswa
-              .map((s) => <String, dynamic>{
-                    'siswa_id': s['siswa_id'] ?? s['id'],
-                    'nisn': s['nisn'],
-                    'nis': s['nis'],
-                    'nama': s['nama'] ?? '-',
-                    'initials': s['initials'] ?? 'S',
-                    'foto_exists': false,
-                    'foto_path': '',
-                    'total_presensi': 0,
-                    'persentase': 0,
-                    'warna_kartu': 'warning',
-                    'hadir': 0,
-                    'dispen': 0,
-                    'izin': 0,
-                    'sakit': 0,
-                    'alfa': 0,
-                    'bolos': 0,
-                    'offline': true,
-                  })
-              .toList();
+        if (rows != null) {
           return {'success': true, 'offline': true, 'data': rows};
         }
       }
@@ -516,6 +495,14 @@ class SismikRepository {
       );
       return res.data;
     } catch (_) {
+      if (_bootstrap != null) {
+        final detail = await _bootstrap.getDetailPresensiSiswaOffline(
+          siswaId: siswaId,
+          idRombel: idRombel,
+          mapel: mapel,
+        );
+        return {'success': true, 'offline': true, 'detail': detail};
+      }
       return const {'success': true, 'offline': true, 'detail': []};
     }
   }
