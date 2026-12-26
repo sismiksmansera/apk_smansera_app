@@ -411,8 +411,27 @@ class SholatOfflineService {
 
     final riwayatPending = <Map<String, dynamic>>[];
     for (final item in pending) {
-      if (item.entityKey != null && item.entityKey!.startsWith('sholat_scan:')) {
+      if (item.entityKey != null &&
+          (item.entityKey!.startsWith('sholat_scan:') ||
+              item.entityKey!.startsWith('sholat_manual:'))) {
         final parts = item.entityKey!.split(':');
+        if (item.entityKey!.startsWith('sholat_manual:') && parts.length >= 3) {
+          final sid = parts[1];
+          final sesi = parts[2];
+          final s = siswaById[sid];
+          final cfg = sesiInfo[sesi];
+          if (cfg is Map) {
+            cfg['hadir'] = ((cfg['hadir'] as num?)?.toInt() ?? 0) + 1;
+          }
+          riwayatPending.add({
+            'nama': s?['nama'] ?? 'Siswa #$sid',
+            'rombel': s?['rombel'] ?? '-',
+            'sesi_label': (cfg is Map ? cfg['label'] : null) ?? sesi,
+            'metode': 'manual (antrean offline)',
+            'waktu_scan': DateFormat('HH:mm').format(item.createdAt),
+          });
+          continue;
+        }
         if (parts.length >= 4 && parts[2] == tanggal) {
           final sid = parts[1];
           final sesi = parts[3];

@@ -40,19 +40,101 @@ class AuthRepository {
     );
   }
 
+  String _hashCred(String role, String username, String password) {
+    // FNV-1a 64-bit ganda untuk verifikasi kredensial offline di dalam SecureStorage
+    final input = '$role\x00${username.trim().toLowerCase()}\x00$password';
+    var h1 = 0xcbf29ce484222325;
+    var h2 = 0x84222325cbf29ce4;
+    for (final unit in input.codeUnits) {
+      h1 ^= unit;
+      h1 = (h1 * 0x100000001b3) & 0x7fffffffffffffff;
+      h2 ^= (unit + 31);
+      h2 = (h2 * 0x100000001b3) & 0x7fffffffffffffff;
+    }
+    return '${h1.toRadixString(16)}:${h2.toRadixString(16)}';
+  }
+
+  bool _isNetworkError(Object e) {
+    if (e is DioException) {
+      return e.type == DioExceptionType.connectionError ||
+          e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.receiveTimeout ||
+          e.type == DioExceptionType.sendTimeout ||
+          (e.type == DioExceptionType.unknown && e.response == null);
+    }
+    return false;
+  }
+
   Future<AuthState> login({
     required String username,
     required String password,
     required UserRole role,
   }) async {
-    final response = await clients.sismik.post<Map<String, dynamic>>(
-      '/login',
-      data: {
-        'username': username.trim(),
-        'password': password,
-        'role': role.apiValue,
-      },
-    );
+    final trimmedUser = username.trim();
+    late final Response<Map<String, dynamic>> response;
+    try {
+      response = await clients.sismik.post<Map<String, dynamic>>(
+        '/login',
+        data: {
+          'username': trimmedUser,
+          'password': password,
+          'role': role.apiValue,
+        },
+      );
+    } catch (e) {
+      if (_isNetworkError(e)) {
+        final vault = await tokenStorage.readOfflineVault();
+        if (vault != null) {
+          final expectedHash = vault['cred_hash']?.toString();
+          final actualHash = _hashCred(role.apiValue, trimmedUser, password);
+          if (expectedHash == actualHash) {
+            final sismikToken = vault['sismik_token']?.toString() ?? '';
+            final rawProfile = vault['user'] as Map<String, dynamic>?;
+            if (sismikToken.isNotEmpty && rawProfile != null) {
+              final deltaToken = vault['delta_token']?.toString();
+              final pustakaToken = vault['pustaka_token']?.toString();
+              final periodik = vault['periodik'] as Map<String, dynamic>?;
+              final pustakaMember =
+                  vault['pustaka_member'] as Map<String, dynamic>?;
+              final offsetMs =
+                  (vault['delta_time_offset_ms'] as num?)?.toInt() ?? 0;
+
+              await tokenStorage.saveToken(BackendService.sismik, sismikToken);
+              if (deltaToken != null && deltaToken.isNotEmpty) {
+                await tokenStorage.saveToken(BackendService.delta, deltaToken);
+              }
+              if (pustakaToken != null && pustakaToken.isNotEmpty) {
+                await tokenStorage.saveToken(
+                    BackendService.pustaka, pustakaToken);
+              }
+              await tokenStorage.saveUserProfile(rawProfile);
+              await tokenStorage.savePeriodik(periodik);
+              await tokenStorage.savePustakaMember(pustakaMember);
+              await tokenStorage.saveDeltaTimeOffsetMs(offsetMs);
+
+              return AuthState(
+                initialized: true,
+                user: UserProfile.fromJson(rawProfile),
+                periodik: periodik,
+                pustakaMember: pustakaMember,
+                sismikConnected: true,
+                deltaConnected: deltaToken != null && deltaToken.isNotEmpty,
+                pustakaConnected:
+                    pustakaToken != null && pustakaToken.isNotEmpty,
+                deltaTimeOffsetMs: offsetMs,
+              );
+            }
+          }
+          throw Exception(
+            'Perangkat sedang offline. Username, role, atau password tidak cocok dengan akun yang tersimpan.',
+          );
+        }
+        throw Exception(
+          'Tidak ada koneksi internet dan belum ada riwayat login offline di perangkat ini.',
+        );
+      }
+      rethrow;
+    }
 
     final data = response.data ?? const <String, dynamic>{};
     final sismikToken = data['token']?.toString();
@@ -77,6 +159,20 @@ class AuthRepository {
     await tokenStorage.savePeriodik(periodik);
 
     final bridgeResult = await exchangeSsoBridges();
+    final deltaToken = await tokenStorage.readToken(BackendService.delta);
+    final pustakaToken = await tokenStorage.readToken(BackendService.pustaka);
+
+    await tokenStorage.saveOfflineVault({
+      'cred_hash': _hashCred(role.apiValue, trimmedUser, password),
+      'sismik_token': sismikToken,
+      if (deltaToken != null) 'delta_token': deltaToken,
+      if (pustakaToken != null) 'pustaka_token': pustakaToken,
+      'user': user.toJson(),
+      if (periodik != null) 'periodik': periodik,
+      if (bridgeResult.pustakaMember != null)
+        'pustaka_member': bridgeResult.pustakaMember,
+      'delta_time_offset_ms': bridgeResult.deltaTimeOffsetMs,
+    });
 
     return AuthState(
       initialized: true,
@@ -234,13 +330,10 @@ class AuthRepository {
   }
 
   Future<void> logout() async {
-    try {
-      await clients.sismik.post('/logout');
-    } catch (_) {}
-    try {
-      await clients.pustaka.post('/auth/logout');
-    } catch (_) {}
-    await tokenStorage.clearAll();
+    // Hapus sesi aktif lokal namun pertahankan brankas login offline & token
+    // agar jika user login kembali secara offline lalu kembali online,
+    // antrean sinkronisasi tetap dapat terkirim.
+    await tokenStorage.clearSession();
     AppClock.reset();
   }
 }

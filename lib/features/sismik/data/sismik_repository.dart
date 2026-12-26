@@ -377,11 +377,21 @@ class SismikRepository {
     required int siswaId,
     required String sesi,
   }) async {
-    final resp = await _clients.sismik.post<Map<String, dynamic>>(
-      '/sholat/petugas/catat-manual',
-      data: {'siswa_id': siswaId, 'sesi': sesi},
+    final res = await _offline.writeWithSync(
+      service: BackendService.sismik,
+      method: 'POST',
+      endpoint: '/sholat/petugas/catat-manual',
+      payload: {'siswa_id': siswaId, 'sesi': sesi},
+      entityKey: 'sholat_manual:$siswaId:$sesi',
+      priority: 2,
     );
-    return resp.data ?? const <String, dynamic>{};
+    return {
+      'status': 'ok',
+      'offline': !res.syncedImmediately,
+      'pesan': res.syncedImmediately
+          ? 'Presensi sholat manual tercatat.'
+          : 'Presensi manual disimpan offline & akan dikirim otomatis saat online.',
+    };
   }
 
   // ==================== GURU ====================

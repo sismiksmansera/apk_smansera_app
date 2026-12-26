@@ -18,6 +18,7 @@ class TokenStorage {
   static const _kPeriodik = 'periodik_json';
   static const _kPustakaMember = 'pustaka_member_json';
   static const _kDeltaTimeOffset = 'delta_time_offset_ms';
+  static const _kOfflineVault = 'offline_auth_vault_json';
 
   Future<void> saveToken(BackendService service, String token) async {
     await _storage.write(key: _keyFor(service), value: token);
@@ -76,6 +77,28 @@ class TokenStorage {
   Future<int> readDeltaTimeOffsetMs() async {
     final raw = await _storage.read(key: _kDeltaTimeOffset);
     return int.tryParse(raw ?? '') ?? 0;
+  }
+
+  Future<void> saveOfflineVault(Map<String, dynamic> vault) async {
+    await _storage.write(key: _kOfflineVault, value: jsonEncode(vault));
+  }
+
+  Future<Map<String, dynamic>?> readOfflineVault() async {
+    final raw = await _storage.read(key: _kOfflineVault);
+    if (raw == null || raw.isEmpty) return null;
+    return jsonDecode(raw) as Map<String, dynamic>;
+  }
+
+  /// Menghapus sesi aktif saat logout sambil tetap mempertahankan brankas
+  /// kredensial offline agar user yang sama dapat login kembali saat offline.
+  Future<void> clearSession() async {
+    await _storage.delete(key: _kSismikToken);
+    await _storage.delete(key: _kDeltaToken);
+    await _storage.delete(key: _kPustakaToken);
+    await _storage.delete(key: _kUserProfile);
+    await _storage.delete(key: _kPeriodik);
+    await _storage.delete(key: _kPustakaMember);
+    await _storage.delete(key: _kDeltaTimeOffset);
   }
 
   Future<void> clearAll() async {
