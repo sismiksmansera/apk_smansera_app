@@ -503,15 +503,21 @@ class SismikRepository {
     required dynamic idRombel,
     required String mapel,
   }) async {
-    final resp = await _clients.sismik.get<Map<String, dynamic>>(
-      '/guru/presensi-selector/detail-siswa',
-      queryParameters: {
-        'siswa_id': siswaId,
-        'id_rombel': idRombel,
-        'mapel': mapel,
-      },
-    );
-    return resp.data ?? const <String, dynamic>{};
+    try {
+      final res = await _offline.fetchJsonWithCache(
+        service: BackendService.sismik,
+        endpoint: '/guru/presensi-selector/detail-siswa',
+        cacheKey: 'sismik:guru:presensi_detail:$siswaId:$idRombel:$mapel',
+        queryParameters: {
+          'siswa_id': siswaId,
+          'id_rombel': idRombel,
+          'mapel': mapel,
+        },
+      );
+      return res.data;
+    } catch (_) {
+      return const {'success': true, 'offline': true, 'detail': []};
+    }
   }
 
   Future<Map<String, dynamic>> updatePresensiStatus({
@@ -887,11 +893,17 @@ class SismikRepository {
     required String mapel,
     required String namaRombel,
   }) async {
-    final resp = await _clients.sismik.get<Map<String, dynamic>>(
-      '/guru/penilaian/sesi',
-      queryParameters: {'mapel': mapel, 'nama_rombel': namaRombel},
-    );
-    return resp.data ?? const <String, dynamic>{};
+    try {
+      final res = await _offline.fetchJsonWithCache(
+        service: BackendService.sismik,
+        endpoint: '/guru/penilaian/sesi',
+        cacheKey: 'sismik:guru:penilaian_sesi:$namaRombel:$mapel',
+        queryParameters: {'mapel': mapel, 'nama_rombel': namaRombel},
+      );
+      return res.data;
+    } catch (_) {
+      return const {'success': true, 'offline': true, 'sesi': []};
+    }
   }
 
   Future<Map<String, dynamic>> fetchSesiDetail({
@@ -902,18 +914,25 @@ class SismikRepository {
     String? materi,
     String tipeRombel = 'reguler',
   }) async {
-    final resp = await _clients.sismik.get<Map<String, dynamic>>(
-      '/guru/penilaian/sesi/detail',
-      queryParameters: {
-        'id_rombel': idRombel,
-        'mapel': mapel,
-        'nama_rombel': namaRombel,
-        'tanggal': tanggal,
-        'materi': materi ?? '',
-        'tipe_rombel': tipeRombel,
-      },
-    );
-    return resp.data ?? const <String, dynamic>{};
+    try {
+      final res = await _offline.fetchJsonWithCache(
+        service: BackendService.sismik,
+        endpoint: '/guru/penilaian/sesi/detail',
+        cacheKey:
+            'sismik:guru:penilaian_sesi_detail:$idRombel:$mapel:$tanggal:${materi ?? ''}',
+        queryParameters: {
+          'id_rombel': idRombel,
+          'mapel': mapel,
+          'nama_rombel': namaRombel,
+          'tanggal': tanggal,
+          'materi': materi ?? '',
+          'tipe_rombel': tipeRombel,
+        },
+      );
+      return res.data;
+    } catch (_) {
+      return const {'success': true, 'offline': true, 'data': []};
+    }
   }
 
   Future<Map<String, dynamic>> updateSesiNilai(
